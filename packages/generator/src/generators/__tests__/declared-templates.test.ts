@@ -71,7 +71,7 @@ const TEMPLATE_ROOTS = [
  * template, `templates/common/field-logic.ts`, itself held byte-identical to
  * `common/language/field-logic.ts` by `field-logic.test.ts`. One source, two outputs.
  *
- * `src/common/i18n-catalogue.ts` and `src/common/i18n-store.ts` likewise: they are written
+ * `src/common/i18n-catalogue.ts`, `i18n-store.ts`, `i18n-help.ts` and `i18n-translations.ts` likewise: they are written
  * from `templates/common/`, the first held byte-identical to `src/i18n/catalogue.ts` by
  * `labels-from-catalogue.test.ts`.
  *
@@ -83,7 +83,9 @@ const OUTPUT_ONLY_PATHS = new Set([
   "src/common/state-fields.ts",
   "src/common/field-logic.ts",
   "src/common/i18n-catalogue.ts",
+  "src/common/i18n-translations.ts",
   "src/common/i18n-store.ts",
+  "src/common/i18n-help.ts",
   // The API's words: `backend/src/common/api.en.json` and the error catalogue's own, as one module.
   "src/common/api-en.ts",
   "src/lib/field-logic.ts",

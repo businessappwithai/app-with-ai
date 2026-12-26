@@ -66,8 +66,8 @@ function UsersPage() {
       <header className="sticky top-0 z-10 bg-card border-b border-border">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb levels={[
-            { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-            { label: 'User Management' },
+            { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+            { label: t('adminPages.userManagement') },
           ]} />
         </div>
         <div className="container-swiss">
@@ -81,7 +81,7 @@ function UsersPage() {
             <button
               type="button"
               onClick={() => setShowForm((open) => !open)}
-              className="ml-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+              className="ms-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
             >
               <Plus className="w-4 h-4" />
               {showForm ? t('common.cancel') : t('users.newUser')}
@@ -178,10 +178,10 @@ function UsersPage() {
             <table className="w-full min-w-[44rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.name')}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.email')}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.role')}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.status')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('common.name')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('common.email')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('common.role')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('common.status')}</th>
                   <th className="px-4 py-3"><span className="sr-only">{t('common.actions')}</span></th>
                 </tr>
               </thead>

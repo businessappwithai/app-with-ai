@@ -212,7 +212,7 @@ function StateGraphView({ mermaid }: { mermaid: string }) {
       <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
         <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> {t("common.initial")}</span>
         <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t("common.terminal")}</span>
-        <span className="ml-auto text-muted-foreground/60">{t("common.statesTransitions", { states: parsed.states.length, transitions: parsed.edges.length })}</span>
+        <span className="ms-auto text-muted-foreground/60">{t("common.statesTransitions", { states: parsed.states.length, transitions: parsed.edges.length })}</span>
       </div>
     </div>
   );
@@ -414,7 +414,7 @@ function InlineStateFlowEditor({
                 <button
                   type="button"
                   onClick={() => removeEdge(i)}
-                  className="ml-auto p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="ms-auto p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -593,7 +593,7 @@ function NewWorkflowPage() {
           <div className="flex items-center gap-4">
             <Link to={isState ? "/admin/state-flows" : "/admin/workflows-list"}>
               <Button variant="ghost" size="sm" className="rounded-none">
-                <ArrowLeft className="h-4 w-4 mr-1" />
+                <ArrowLeft className="h-4 w-4 me-1" />
                 {t("common.back")}
               </Button>
             </Link>
@@ -659,7 +659,7 @@ function NewWorkflowPage() {
                 className="rounded-none bg-blue-600 hover:bg-blue-700 text-white"
                 onClick={() => navigate({ to: "/admin/workflow-definitions/$id/edit", params: { id: (existingFlow as any).id } })}
               >
-                <Edit3 className="h-3.5 w-3.5 mr-1.5" />
+                <Edit3 className="h-3.5 w-3.5 me-1.5" />
                 {t("workflowNew.editFlow")}
               </Button>
             </div>
@@ -698,7 +698,7 @@ function NewWorkflowPage() {
                       <div key={stateInfo.state} className="flex items-center gap-3">
                         <div className="flex-1">
                           <span className="text-sm font-medium">{stateInfo.state}</span>
-                          <span className="text-xs text-muted-foreground ml-2">
+                          <span className="text-xs text-muted-foreground ms-2">
                             ({t("common.recordCount", { count: Number(stateInfo.records) })})
                           </span>
                         </div>
@@ -729,9 +729,9 @@ function NewWorkflowPage() {
                       className="bg-amber-600 hover:bg-amber-700 text-white rounded-none"
                     >
                       {createMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 me-2 animate-spin" />
                       ) : (
-                        <Save className="h-4 w-4 mr-2" />
+                        <Save className="h-4 w-4 me-2" />
                       )}
                       {t("workflowNew.migrateCreate")}
                     </Button>
@@ -806,8 +806,8 @@ function NewWorkflowPage() {
                         onChange={(e) => setName(e.target.value)}
                         placeholder={
                           isState
-                            ? "e.g. Patient Admission Flow"
-                            : "e.g. Auto-assign Department"
+                            ? t("workflowNew.namePlaceholderStateFlow")
+                            : t("workflowNew.namePlaceholderWorkflow")
                         }
                         className="mt-1 border-2 border-border rounded-none"
                       />
@@ -879,7 +879,7 @@ function NewWorkflowPage() {
                         <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                           {t("workflowNew.entityStateFlow")}
                         </span>
-                        <span className="text-xs text-muted-foreground ml-auto">
+                        <span className="text-xs text-muted-foreground ms-auto">
                           {t("common.statesTransitions", { states: entityStates!.states.length, transitions: entityStates!.edges.length })}
                         </span>
                       </div>
@@ -951,9 +951,9 @@ function NewWorkflowPage() {
                   className="bg-foreground text-background hover:bg-foreground/90 rounded-none px-8"
                 >
                   {createMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
                   ) : (
-                    <Save className="h-4 w-4 mr-2" />
+                    <Save className="h-4 w-4 me-2" />
                   )}
                   {createMutation.isPending ? t("common.creating") : t("workflowNew.create", { title })}
                 </Button>

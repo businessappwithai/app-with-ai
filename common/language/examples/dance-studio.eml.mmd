@@ -21,6 +21,8 @@
 %% ============================================================================
 
 %%meta name: Acme Dance Studio
+
+%%meta languages: zh, hi, es, fr, ar
 %%meta kind: erd
 %%meta version: 1.0.0
 %%category name: Scheduling; icon: calendar; entities: ClassOffering, ClassSession, Room
@@ -289,40 +291,40 @@ erDiagram
 %% looks — so each can do its whole job from what it can see.
 
 %% -- member: their own classes and credits -----------------------------------
-    %%report member-upcoming-bookings title: Places held for upcoming classes entity: Booking help: The screen a member opens to check what they have committed to this week. A held place is a seat nobody else can take, so a member who has forgotten one costs the studio the room. sql: SELECT m.full_name AS member, o.name AS class, i.full_name AS instructor, s.starts_at FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id WHERE b.deleted_at IS NULL AND s.deleted_at IS NULL AND b.status = 'held' AND s.starts_at > now() ORDER BY s.starts_at
-    %%report member-classes-with-places title: Upcoming classes that still have room entity: ClassSession help: What a member actually wants: not a list of classes, but the ones they can still get into. Capacity minus places already held, so a full class never appears. sql: SELECT o.name AS class, o.level, i.full_name AS instructor, s.starts_at, s.capacity - COUNT(b.id) AS places_left FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at > now() GROUP BY s.id, o.name, o.level, i.full_name, s.starts_at, s.capacity HAVING s.capacity - COUNT(b.id) > 0 ORDER BY s.starts_at
-    %%report member-credits-expiring title: Credits about to expire unused entity: ClassPack help: A pack expires on a date nobody is told about, and the credits simply stop existing. Thirty days is enough notice to book them and not so much that the warning is ignored. sql: SELECT m.full_name AS member, p.credits_remaining, p.expires_on, (p.expires_on - now()::date) AS days_left FROM bus_class_pack p JOIN bus_member m ON m.id = p.member_id WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.credits_remaining > 0 AND p.expires_on BETWEEN now()::date AND (now() + interval '30 days')::date ORDER BY p.expires_on
-    %%report member-waitlist-standing title: Where each member sits on a waitlist entity: WaitlistEntry help: A member on a waitlist wants one number: how many people are ahead of them. Without it they book a second class they do not need, and then cancel one of the two late. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at, w.queue_position FROM bus_waitlist_entry w JOIN bus_member m ON m.id = w.member_id JOIN bus_class_session s ON s.id = w.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.status = 'waiting' AND s.starts_at > now() ORDER BY s.starts_at, w.queue_position
+    %%report member-upcoming-bookings title: Places held for upcoming classes entity: Booking help: The screen a member opens to check what they have committed to this week. A held place is a seat nobody else can take, so a member who has forgotten one costs the studio the room. sql: SELECT m.full_name AS member, o.name AS class, i.full_name AS instructor, s.starts_at AS class_session_starts_at FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id WHERE b.deleted_at IS NULL AND s.deleted_at IS NULL AND b.status = 'held' AND s.starts_at > now() ORDER BY s.starts_at
+    %%report member-classes-with-places title: Upcoming classes that still have room entity: ClassSession help: What a member actually wants: not a list of classes, but the ones they can still get into. Capacity minus places already held, so a full class never appears. sql: SELECT o.name AS class, o.level AS class_offering_level, i.full_name AS instructor, s.starts_at AS class_session_starts_at, s.capacity - COUNT(b.id) AS places_left FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at > now() GROUP BY s.id, o.name, o.level, i.full_name, s.starts_at, s.capacity HAVING s.capacity - COUNT(b.id) > 0 ORDER BY s.starts_at
+    %%report member-credits-expiring title: Credits about to expire unused entity: ClassPack help: A pack expires on a date nobody is told about, and the credits simply stop existing. Thirty days is enough notice to book them and not so much that the warning is ignored. sql: SELECT m.full_name AS member, p.credits_remaining AS class_pack_credits_remaining, p.expires_on AS class_pack_expires_on, (p.expires_on - now()::date) AS days_left FROM bus_class_pack p JOIN bus_member m ON m.id = p.member_id WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.credits_remaining > 0 AND p.expires_on BETWEEN now()::date AND (now() + interval '30 days')::date ORDER BY p.expires_on
+    %%report member-waitlist-standing title: Where each member sits on a waitlist entity: WaitlistEntry help: A member on a waitlist wants one number: how many people are ahead of them. Without it they book a second class they do not need, and then cancel one of the two late. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at AS class_session_starts_at, w.queue_position AS waitlist_entry_queue_position FROM bus_waitlist_entry w JOIN bus_member m ON m.id = w.member_id JOIN bus_class_session s ON s.id = w.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.status = 'waiting' AND s.starts_at > now() ORDER BY s.starts_at, w.queue_position
 
 %% -- receptionist: the desk, today -------------------------------------------
-    %%report reception-today-roster title: Today's classes and who is coming entity: ClassSession help: The first thing opened at the desk each morning, and the sheet the register is taken from. Held rather than attended, because attendance is what the day is about to record. sql: SELECT o.name AS class, i.full_name AS instructor, r.name AS room, s.starts_at, s.capacity, COUNT(b.id) AS booked FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_room r ON r.id = s.room_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status IN ('scheduled', 'running') AND s.starts_at >= date_trunc('day', now()) AND s.starts_at < date_trunc('day', now()) + interval '1 day' GROUP BY s.id, o.name, i.full_name, r.name, s.starts_at, s.capacity ORDER BY s.starts_at
-    %%report reception-waitlist-with-space title: People waiting for a class that has room entity: WaitlistEntry help: The exception that should never exist. Somebody is waiting on a session with an empty place, which means the promotion saga did not run or a cancellation freed a seat nobody handed on. Fix it by hand today. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at, w.queue_position, s.capacity - COUNT(b.id) AS places_free FROM bus_waitlist_entry w JOIN bus_member m ON m.id = w.member_id JOIN bus_class_session s ON s.id = w.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.status = 'waiting' AND s.status = 'scheduled' AND s.starts_at > now() GROUP BY w.id, m.full_name, o.name, s.starts_at, w.queue_position, s.capacity HAVING s.capacity - COUNT(b.id) > 0 ORDER BY s.starts_at, w.queue_position
-    %%report reception-packs-without-payment title: Class packs with no payment recorded entity: ClassPack help: Credits were issued and no money was ever attached to them. Almost always a card that failed after the pack was created, and it is invisible from the member screen. sql: SELECT m.full_name AS member, p.credits_purchased, p.purchased_on, p.status FROM bus_class_pack p JOIN bus_member m ON m.id = p.member_id LEFT JOIN bus_payment y ON y.class_pack_id = p.id AND y.deleted_at IS NULL WHERE p.deleted_at IS NULL GROUP BY p.id, m.full_name, p.credits_purchased, p.purchased_on, p.status HAVING COUNT(y.id) = 0 ORDER BY p.purchased_on DESC
-    %%report reception-lapsed-holding-credits title: Lapsed members who still hold credits entity: Member help: Someone stopped coming while still owning classes they paid for. It is the cheapest call the desk can make, and the member is usually glad to be reminded. sql: SELECT m.full_name AS member, m.email, m.phone, SUM(p.credits_remaining) AS credits, MIN(p.expires_on) AS first_expiry FROM bus_member m JOIN bus_class_pack p ON p.member_id = m.id AND p.deleted_at IS NULL AND p.status = 'active' AND p.credits_remaining > 0 WHERE m.deleted_at IS NULL AND m.status = 'lapsed' GROUP BY m.id, m.full_name, m.email, m.phone ORDER BY credits DESC
-    %%report reception-recent-no-shows title: No-shows worth a phone call entity: Booking help: A no-show costs the studio a seat and usually costs the member a credit. Called the same week it is a courtesy; called a month later it is an argument about a refund. sql: SELECT m.full_name AS member, m.phone, o.name AS class, s.starts_at, b.fee_waived FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE b.deleted_at IS NULL AND b.status = 'no_show' AND s.starts_at > now() - interval '14 days' ORDER BY s.starts_at DESC
+    %%report reception-today-roster title: Today's classes and who is coming entity: ClassSession help: The first thing opened at the desk each morning, and the sheet the register is taken from. Held rather than attended, because attendance is what the day is about to record. sql: SELECT o.name AS class, i.full_name AS instructor, r.name AS room, s.starts_at AS class_session_starts_at, s.capacity AS class_session_capacity, COUNT(b.id) AS booked FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_room r ON r.id = s.room_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status IN ('scheduled', 'running') AND s.starts_at >= date_trunc('day', now()) AND s.starts_at < date_trunc('day', now()) + interval '1 day' GROUP BY s.id, o.name, i.full_name, r.name, s.starts_at, s.capacity ORDER BY s.starts_at
+    %%report reception-waitlist-with-space title: People waiting for a class that has room entity: WaitlistEntry help: The exception that should never exist. Somebody is waiting on a session with an empty place, which means the promotion saga did not run or a cancellation freed a seat nobody handed on. Fix it by hand today. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at AS class_session_starts_at, w.queue_position AS waitlist_entry_queue_position, s.capacity - COUNT(b.id) AS places_free FROM bus_waitlist_entry w JOIN bus_member m ON m.id = w.member_id JOIN bus_class_session s ON s.id = w.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.status = 'waiting' AND s.status = 'scheduled' AND s.starts_at > now() GROUP BY w.id, m.full_name, o.name, s.starts_at, w.queue_position, s.capacity HAVING s.capacity - COUNT(b.id) > 0 ORDER BY s.starts_at, w.queue_position
+    %%report reception-packs-without-payment title: Class packs with no payment recorded entity: ClassPack help: Credits were issued and no money was ever attached to them. Almost always a card that failed after the pack was created, and it is invisible from the member screen. sql: SELECT m.full_name AS member, p.credits_purchased AS class_pack_credits_purchased, p.purchased_on AS class_pack_purchased_on, p.status AS class_pack_status FROM bus_class_pack p JOIN bus_member m ON m.id = p.member_id LEFT JOIN bus_payment y ON y.class_pack_id = p.id AND y.deleted_at IS NULL WHERE p.deleted_at IS NULL GROUP BY p.id, m.full_name, p.credits_purchased, p.purchased_on, p.status HAVING COUNT(y.id) = 0 ORDER BY p.purchased_on DESC
+    %%report reception-lapsed-holding-credits title: Lapsed members who still hold credits entity: Member help: Someone stopped coming while still owning classes they paid for. It is the cheapest call the desk can make, and the member is usually glad to be reminded. sql: SELECT m.full_name AS member, m.email AS member_email, m.phone AS member_phone, SUM(p.credits_remaining) AS credits, MIN(p.expires_on) AS first_expiry FROM bus_member m JOIN bus_class_pack p ON p.member_id = m.id AND p.deleted_at IS NULL AND p.status = 'active' AND p.credits_remaining > 0 WHERE m.deleted_at IS NULL AND m.status = 'lapsed' GROUP BY m.id, m.full_name, m.email, m.phone ORDER BY credits DESC
+    %%report reception-recent-no-shows title: No-shows worth a phone call entity: Booking help: A no-show costs the studio a seat and usually costs the member a credit. Called the same week it is a courtesy; called a month later it is an argument about a refund. sql: SELECT m.full_name AS member, m.phone AS member_phone, o.name AS class, s.starts_at AS class_session_starts_at, b.fee_waived AS booking_fee_waived FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE b.deleted_at IS NULL AND b.status = 'no_show' AND s.starts_at > now() - interval '14 days' ORDER BY s.starts_at DESC
 
 %% -- instructor: the room they are about to walk into ------------------------
-    %%report instructor-upcoming-roster title: Each instructor's next classes and headcount entity: ClassSession help: What an instructor checks the night before. Numbers change how a class is taught — four people is a workshop, twenty is a routine — and the room assignment is how they know where to go. sql: SELECT i.full_name AS instructor, o.name AS class, o.level, r.name AS room, s.starts_at, COUNT(b.id) AS booked, s.capacity FROM bus_class_session s JOIN bus_instructor i ON i.id = s.instructor_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_room r ON r.id = s.room_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at BETWEEN now() AND now() + interval '7 days' GROUP BY s.id, i.full_name, o.name, o.level, r.name, s.starts_at, s.capacity ORDER BY s.starts_at
-    %%report instructor-under-filled-sessions title: Classes too empty to run entity: ClassSession help: A class within three days that has almost nobody in it is a decision — cancel it now and free the instructor, or promote it. Left alone it runs at a loss and the instructor finds out on arrival. sql: SELECT o.name AS class, i.full_name AS instructor, s.starts_at, COUNT(b.id) AS booked, s.capacity FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at BETWEEN now() AND now() + interval '3 days' GROUP BY s.id, o.name, i.full_name, s.starts_at, s.capacity HAVING COUNT(b.id) < 3 ORDER BY s.starts_at
+    %%report instructor-upcoming-roster title: Each instructor's next classes and headcount entity: ClassSession help: What an instructor checks the night before. Numbers change how a class is taught — four people is a workshop, twenty is a routine — and the room assignment is how they know where to go. sql: SELECT i.full_name AS instructor, o.name AS class, o.level AS class_offering_level, r.name AS room, s.starts_at AS class_session_starts_at, COUNT(b.id) AS booked, s.capacity AS class_session_capacity FROM bus_class_session s JOIN bus_instructor i ON i.id = s.instructor_id JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_room r ON r.id = s.room_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at BETWEEN now() AND now() + interval '7 days' GROUP BY s.id, i.full_name, o.name, o.level, r.name, s.starts_at, s.capacity ORDER BY s.starts_at
+    %%report instructor-under-filled-sessions title: Classes too empty to run entity: ClassSession help: A class within three days that has almost nobody in it is a decision — cancel it now and free the instructor, or promote it. Left alone it runs at a loss and the instructor finds out on arrival. sql: SELECT o.name AS class, i.full_name AS instructor, s.starts_at AS class_session_starts_at, COUNT(b.id) AS booked, s.capacity AS class_session_capacity FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'held' WHERE s.deleted_at IS NULL AND s.status = 'scheduled' AND s.starts_at BETWEEN now() AND now() + interval '3 days' GROUP BY s.id, o.name, i.full_name, s.starts_at, s.capacity HAVING COUNT(b.id) < 3 ORDER BY s.starts_at
     %%report instructor-attendance-rate title: Attendance against places held, by instructor entity: Instructor chart: bar x: instructor y: attendance_pct help: How many of the people who booked actually came. A consistently low rate is not the instructor's fault, but it is their signal — a class scheduled at the wrong hour, or one people book to keep a habit and skip. sql: SELECT i.full_name AS instructor, COUNT(*) FILTER (WHERE b.status = 'attended') AS attended, COUNT(*) AS places, ROUND(100.0 * COUNT(*) FILTER (WHERE b.status = 'attended') / NULLIF(COUNT(*), 0)) AS attendance_pct FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_instructor i ON i.id = s.instructor_id WHERE b.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status = 'completed' AND b.status IN ('attended', 'no_show', 'forfeited') GROUP BY i.id, i.full_name ORDER BY attendance_pct
 
 %% -- manager: whether the studio is working ----------------------------------
     %%report manager-revenue-by-month title: Money taken by month entity: Payment chart: line x: month y: revenue help: The one number the owner asks for, and the only report here that a bank would recognise. Taken from payments received rather than packs sold, so an unpaid pack never counts as income. sql: SELECT to_char(date_trunc('month', y.received_at), 'YYYY-MM') AS month, SUM(y.amount) AS revenue, COUNT(*) AS payments FROM bus_payment y WHERE y.deleted_at IS NULL AND y.received_at > now() - interval '12 months' GROUP BY 1 ORDER BY 1
     %%report manager-room-utilisation title: How full each room actually runs entity: Room chart: bar x: room y: fill_pct help: Places sold against places built, per room. A room consistently under half full is either the wrong size for what is scheduled in it or a slot nobody wants, and both are fixable from the timetable. sql: SELECT r.name AS room, r.capacity AS seats, COUNT(b.id) AS booked, ROUND(100.0 * COUNT(b.id) / NULLIF(SUM(s.capacity), 0)) AS fill_pct FROM bus_class_session s JOIN bus_room r ON r.id = s.room_id LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status IN ('held', 'attended') WHERE s.deleted_at IS NULL AND s.status IN ('scheduled', 'completed') AND s.starts_at > now() - interval '90 days' GROUP BY r.id, r.name, r.capacity ORDER BY fill_pct
-    %%report manager-cancelled-sessions title: Classes the studio cancelled, and why entity: ClassSession help: Every cancelled session is members told no. The reason column is the point: a handful of instructor illnesses is life, a pattern of under-booking is a timetable that needs changing. sql: SELECT o.name AS class, i.full_name AS instructor, s.starts_at, s.cancellation_reason FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id WHERE s.deleted_at IS NULL AND s.status = 'cancelled' AND s.starts_at > now() - interval '90 days' ORDER BY s.starts_at DESC
-    %%report manager-offering-demand title: Which classes people actually book entity: ClassOffering chart: bar x: class y: booked help: What to put more of on the timetable and what to retire. Bookings per offering over a quarter, which is long enough that one bad week does not decide it. sql: SELECT o.name AS class, o.level, COUNT(b.id) AS booked, COUNT(DISTINCT s.id) AS sessions FROM bus_class_offering o LEFT JOIN bus_class_session s ON s.class_offering_id = o.id AND s.deleted_at IS NULL AND s.starts_at > now() - interval '90 days' LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status IN ('held', 'attended') WHERE o.deleted_at IS NULL AND o.is_active GROUP BY o.id, o.name, o.level ORDER BY booked DESC
-    %%report manager-members-drifting title: Active members who have stopped coming entity: Member help: The report that rots silently. A member still marked active who has not attended in sixty days has already left; nobody has told the system and nobody has phoned them. This is the list churn is prevented from. sql: SELECT m.full_name AS member, m.email, m.joined_on, MAX(s.starts_at) AS last_attended FROM bus_member m LEFT JOIN bus_booking b ON b.member_id = m.id AND b.deleted_at IS NULL AND b.status = 'attended' LEFT JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL WHERE m.deleted_at IS NULL AND m.status = 'active' GROUP BY m.id, m.full_name, m.email, m.joined_on HAVING MAX(s.starts_at) IS NULL OR MAX(s.starts_at) < now() - interval '60 days' ORDER BY last_attended NULLS FIRST
-    %%report manager-waived-fees title: Cancellation fees written off entity: Booking help: Every waiver is money the studio chose not to take, and the reason is free text because the judgement is human. Read together they show whether the cutoff rule is being applied or quietly ignored. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at, b.waiver_reason FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE b.deleted_at IS NULL AND b.fee_waived AND b.cancelled_at > now() - interval '90 days' ORDER BY b.cancelled_at DESC
+    %%report manager-cancelled-sessions title: Classes the studio cancelled, and why entity: ClassSession help: Every cancelled session is members told no. The reason column is the point: a handful of instructor illnesses is life, a pattern of under-booking is a timetable that needs changing. sql: SELECT o.name AS class, i.full_name AS instructor, s.starts_at AS class_session_starts_at, s.cancellation_reason AS class_session_cancellation_reason FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id LEFT JOIN bus_instructor i ON i.id = s.instructor_id WHERE s.deleted_at IS NULL AND s.status = 'cancelled' AND s.starts_at > now() - interval '90 days' ORDER BY s.starts_at DESC
+    %%report manager-offering-demand title: Which classes people actually book entity: ClassOffering chart: bar x: class y: booked help: What to put more of on the timetable and what to retire. Bookings per offering over a quarter, which is long enough that one bad week does not decide it. sql: SELECT o.name AS class, o.level AS class_offering_level, COUNT(b.id) AS booked, COUNT(DISTINCT s.id) AS sessions FROM bus_class_offering o LEFT JOIN bus_class_session s ON s.class_offering_id = o.id AND s.deleted_at IS NULL AND s.starts_at > now() - interval '90 days' LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status IN ('held', 'attended') WHERE o.deleted_at IS NULL AND o.is_active GROUP BY o.id, o.name, o.level ORDER BY booked DESC
+    %%report manager-members-drifting title: Active members who have stopped coming entity: Member help: The report that rots silently. A member still marked active who has not attended in sixty days has already left; nobody has told the system and nobody has phoned them. This is the list churn is prevented from. sql: SELECT m.full_name AS member, m.email AS member_email, m.joined_on AS member_joined_on, MAX(s.starts_at) AS last_attended FROM bus_member m LEFT JOIN bus_booking b ON b.member_id = m.id AND b.deleted_at IS NULL AND b.status = 'attended' LEFT JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL WHERE m.deleted_at IS NULL AND m.status = 'active' GROUP BY m.id, m.full_name, m.email, m.joined_on HAVING MAX(s.starts_at) IS NULL OR MAX(s.starts_at) < now() - interval '60 days' ORDER BY last_attended NULLS FIRST
+    %%report manager-waived-fees title: Cancellation fees written off entity: Booking help: Every waiver is money the studio chose not to take, and the reason is free text because the judgement is human. Read together they show whether the cutoff rule is being applied or quietly ignored. sql: SELECT m.full_name AS member, o.name AS class, s.starts_at AS class_session_starts_at, b.waiver_reason AS booking_waiver_reason FROM bus_booking b JOIN bus_member m ON m.id = b.member_id JOIN bus_class_session s ON s.id = b.class_session_id JOIN bus_class_offering o ON o.id = s.class_offering_id WHERE b.deleted_at IS NULL AND b.fee_waived AND b.cancelled_at > now() - interval '90 days' ORDER BY b.cancelled_at DESC
 
 
 %% -- the whole studio: questions every role can ask of the eight tables it shares ----
 %% Payment is the one table members and instructors cannot read, so everything below
 %% except the payment reports can be run by all four roles, and counts for each of them.
-    %%report members-by-status title: Members by status entity: Member chart: pie x: status y: members help: Who the studio can still sell to. Active members may book, lapsed ones are the re-engagement list, suspended ones are barred. The proportions say whether the base is growing or quietly emptying. sql: SELECT status, COUNT(*) AS members FROM bus_member WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report members-by-status title: Members by status entity: Member chart: pie x: member_status y: members help: Who the studio can still sell to. Active members may book, lapsed ones are the re-engagement list, suspended ones are barred. The proportions say whether the base is growing or quietly emptying. sql: SELECT status AS member_status, COUNT(*) AS members FROM bus_member WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report members-joined-per-month title: New members per month entity: Member chart: line x: month y: joined help: Sign-ups are the top of the funnel. A flat or falling line six months before a new term is the early warning to start marketing, not the term itself. sql: SELECT to_char(date_trunc('month', joined_on), 'YYYY-MM') AS month, COUNT(*) AS joined FROM bus_member WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report members-marketing-opt-in-share title: How many members agreed to announcements entity: Member chart: pie x: consent y: members help: Announcements can only go to members who asked for them. The size of the opted-in group is the real reach of any campaign, whatever the size of the member list. sql: SELECT CASE WHEN marketing_opt_in THEN 'opted in' ELSE 'not opted in' END AS consent, COUNT(*) AS members FROM bus_member WHERE deleted_at IS NULL GROUP BY 1
     %%report members-tenure-bands title: How long members have been with the studio entity: Member chart: bar x: tenure y: members help: Loyalty in four bands. A studio full of members under three months old is growing fast and leaking fast; one with a heavy over-two-years band has a community worth protecting. sql: SELECT CASE WHEN joined_on > now()::date - 90 THEN '0-3 months' WHEN joined_on > now()::date - 365 THEN '3-12 months' WHEN joined_on > now()::date - 730 THEN '1-2 years' ELSE 'over 2 years' END AS tenure, COUNT(*) AS members FROM bus_member WHERE deleted_at IS NULL GROUP BY 1 ORDER BY MIN(joined_on) DESC
-    %%report members-never-booked title: Members who have never booked a class entity: Member chart: bar x: status y: members help: Signed up, never came. They cost nothing to keep and nothing is earned from them, and the first booking is the cheapest conversion the studio will ever get. Split by status to show which are still reachable. sql: SELECT m.status, COUNT(*) AS members FROM bus_member m WHERE m.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM bus_booking b WHERE b.member_id = m.id AND b.deleted_at IS NULL) GROUP BY 1 ORDER BY 2 DESC
+    %%report members-never-booked title: Members who have never booked a class entity: Member chart: bar x: member_status y: members help: Signed up, never came. They cost nothing to keep and nothing is earned from them, and the first booking is the cheapest conversion the studio will ever get. Split by status to show which are still reachable. sql: SELECT m.status AS member_status, COUNT(*) AS members FROM bus_member m WHERE m.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM bus_booking b WHERE b.member_id = m.id AND b.deleted_at IS NULL) GROUP BY 1 ORDER BY 2 DESC
     %%report members-bookings-distribution title: How many bookings members make entity: Member chart: bar x: bookings_made y: members help: A few members book constantly and most book rarely. The shape of this curve tells the studio whether it runs on regulars or on drop-ins, and which one a price change would hurt. sql: SELECT n AS bookings_made, COUNT(*) AS members FROM (SELECT m.id, COUNT(b.id) AS n FROM bus_member m LEFT JOIN bus_booking b ON b.member_id = m.id AND b.deleted_at IS NULL WHERE m.deleted_at IS NULL GROUP BY m.id) t GROUP BY 1 ORDER BY 1
     %%report members-packs-bought-distribution title: How many packs members have bought entity: Member chart: bar x: packs_bought y: members help: One pack is a trial; three is a habit. Members by number of packs bought is the simplest honest measure of repeat purchase. sql: SELECT n AS packs_bought, COUNT(*) AS members FROM (SELECT m.id, COUNT(p.id) AS n FROM bus_member m LEFT JOIN bus_class_pack p ON p.member_id = m.id AND p.deleted_at IS NULL WHERE m.deleted_at IS NULL GROUP BY m.id) t GROUP BY 1 ORDER BY 1
     %%report members-active-without-usable-pack title: Active members with no usable pack, by joining year entity: Member chart: bar x: joined_year y: members help: An active member who holds no unexpired credits cannot book, and will not tell anyone why. This is the list to offer a pack to, grouped by when they joined so old and new members can be approached differently. sql: SELECT to_char(date_trunc('year', m.joined_on), 'YYYY') AS joined_year, COUNT(*) AS members FROM bus_member m WHERE m.deleted_at IS NULL AND m.status = 'active' AND NOT EXISTS (SELECT 1 FROM bus_class_pack p WHERE p.member_id = m.id AND p.deleted_at IS NULL AND p.status = 'active' AND p.expires_on >= now()::date) GROUP BY 1 ORDER BY 1
@@ -338,14 +340,14 @@ erDiagram
     %%report rooms-sessions-hosted title: Sessions hosted per room entity: Room chart: bar x: room y: sessions help: How the timetable is spread across the building. One room carrying most of the sessions is a bottleneck waiting for a clash. sql: SELECT r.name AS room, COUNT(s.id) AS sessions FROM bus_room r LEFT JOIN bus_class_session s ON s.room_id = r.id AND s.deleted_at IS NULL WHERE r.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report rooms-idle-days title: Days since each active room last held a class entity: Room chart: bar x: room y: days_idle help: An active room nobody has taught in for a month is rent without revenue. Rooms never used show the longest bar. sql: SELECT r.name AS room, COALESCE(now()::date - MAX(s.starts_at)::date, 999) AS days_idle FROM bus_room r LEFT JOIN bus_class_session s ON s.room_id = r.id AND s.deleted_at IS NULL AND s.status <> 'cancelled' AND s.starts_at < now() WHERE r.deleted_at IS NULL AND r.is_active GROUP BY 1 ORDER BY 2 DESC
     %%report rooms-seats-given-away title: Seats a room has that its sessions never offer entity: Room chart: bar x: room y: unused_seats help: A session's capacity is seeded from its room and often lowered. The gap, averaged per room, is floor space the studio built and chooses not to sell. sql: SELECT r.name AS room, ROUND(AVG(r.capacity - s.capacity), 1) AS unused_seats FROM bus_class_session s JOIN bus_room r ON r.id = s.room_id AND r.deleted_at IS NULL WHERE s.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
-    %%report offerings-by-level title: Classes on offer by level entity: ClassOffering chart: pie x: level y: offerings help: The shape of the timetable's ambition. Too many beginner classes and nobody progresses; too few and nobody starts. sql: SELECT level, COUNT(*) AS offerings FROM bus_class_offering WHERE deleted_at IS NULL AND is_active GROUP BY 1 ORDER BY 2 DESC
+    %%report offerings-by-level title: Classes on offer by level entity: ClassOffering chart: pie x: class_offering_level y: offerings help: The shape of the timetable's ambition. Too many beginner classes and nobody progresses; too few and nobody starts. sql: SELECT level AS class_offering_level, COUNT(*) AS offerings FROM bus_class_offering WHERE deleted_at IS NULL AND is_active GROUP BY 1 ORDER BY 2 DESC
     %%report offerings-credit-cost-mix title: Classes by credit cost entity: ClassOffering chart: bar x: credits y: offerings help: What a place costs, in credits. A timetable where everything costs one credit has no premium tier, and one where everything costs three prices out the people who are still deciding. sql: SELECT credit_cost AS credits, COUNT(*) AS offerings FROM bus_class_offering WHERE deleted_at IS NULL AND is_active GROUP BY 1 ORDER BY 1
     %%report offerings-duration-mix title: Classes by length entity: ClassOffering chart: bar x: minutes y: offerings help: How long the studio's classes run. Duration decides how many sessions fit in a room in a day, so it is a capacity decision disguised as a catalogue field. sql: SELECT duration_minutes AS minutes, COUNT(*) AS offerings FROM bus_class_offering WHERE deleted_at IS NULL AND is_active GROUP BY 1 ORDER BY 1
     %%report offerings-sessions-scheduled title: Sessions scheduled per class entity: ClassOffering chart: bar x: class y: sessions help: How often each class actually runs. A popular class run once a fortnight is a missed opportunity; an unpopular one run daily is a mistake. sql: SELECT o.name AS class, COUNT(s.id) AS sessions FROM bus_class_offering o LEFT JOIN bus_class_session s ON s.class_offering_id = o.id AND s.deleted_at IS NULL WHERE o.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report offerings-average-attendance title: Average people through the door per class entity: ClassOffering chart: bar x: class y: attended help: Attendance, not bookings: who actually turned up. The gap between this and the bookings figure is the cost of no-shows and late cancellations. sql: SELECT o.name AS class, ROUND(AVG(a.attended), 1) AS attended FROM (SELECT s.class_offering_id, COUNT(b.id) FILTER (WHERE b.status = 'attended') AS attended FROM bus_class_session s LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL WHERE s.deleted_at IS NULL AND s.status = 'completed' GROUP BY s.id) a JOIN bus_class_offering o ON o.id = a.class_offering_id AND o.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report offerings-cancellation-rate title: Share of each class's sessions the studio cancelled entity: ClassOffering chart: bar x: class y: cancelled_pct help: A class that is cancelled often is being scheduled where nobody wants it. The percentage, not the count, so a busy class is not punished for its volume. sql: SELECT o.name AS class, ROUND(100.0 * COUNT(*) FILTER (WHERE s.status = 'cancelled') / NULLIF(COUNT(*), 0), 1) AS cancelled_pct FROM bus_class_session s JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE s.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report offerings-retired-still-scheduled title: Retired classes that still have sessions ahead entity: ClassOffering chart: bar x: class y: upcoming help: A class marked inactive should have no future sessions. Any that do are a timetable that disagrees with the catalogue, and a member can still book them. sql: SELECT o.name AS class, COUNT(s.id) AS upcoming FROM bus_class_offering o JOIN bus_class_session s ON s.class_offering_id = o.id AND s.deleted_at IS NULL AND s.starts_at > now() AND s.status = 'scheduled' WHERE o.deleted_at IS NULL AND NOT o.is_active GROUP BY 1 ORDER BY 2 DESC
-    %%report sessions-by-status title: Sessions by status entity: ClassSession chart: pie x: status y: sessions help: Where the timetable stands: how much is still to come, how much ran, how much was cancelled. The cancelled slice is the one to keep small. sql: SELECT status, COUNT(*) AS sessions FROM bus_class_session WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report sessions-by-status title: Sessions by status entity: ClassSession chart: pie x: class_session_status y: sessions help: Where the timetable stands: how much is still to come, how much ran, how much was cancelled. The cancelled slice is the one to keep small. sql: SELECT status AS class_session_status, COUNT(*) AS sessions FROM bus_class_session WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report sessions-per-month title: Sessions scheduled per month entity: ClassSession chart: line x: month y: sessions help: The volume of teaching the studio puts on, month by month. Read against the sign-up line to see whether supply is keeping up with demand. sql: SELECT to_char(date_trunc('month', starts_at), 'YYYY-MM') AS month, COUNT(*) AS sessions FROM bus_class_session WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report sessions-by-weekday title: Sessions by day of the week entity: ClassSession chart: bar x: weekday y: sessions help: How the week is loaded. A studio that teaches heavily on Tuesday and barely on Sunday has made that choice, deliberately or not. sql: SELECT to_char(starts_at, 'Dy') AS weekday, COUNT(*) AS sessions FROM bus_class_session WHERE deleted_at IS NULL AND status <> 'cancelled' GROUP BY 1, EXTRACT(ISODOW FROM starts_at) ORDER BY EXTRACT(ISODOW FROM starts_at)
     %%report sessions-by-start-hour title: Sessions by start hour entity: ClassSession chart: bar x: hour y: sessions help: When classes begin. Clusters at 18:00 and 19:00 are the after-work peak, and a gap in the middle of the day is either a lull or an opportunity. sql: SELECT EXTRACT(HOUR FROM starts_at)::int AS hour, COUNT(*) AS sessions FROM bus_class_session WHERE deleted_at IS NULL AND status <> 'cancelled' GROUP BY 1 ORDER BY 1
@@ -357,11 +359,11 @@ erDiagram
     %%report sessions-completed-without-attendance title: Completed classes where nobody was marked present entity: ClassSession chart: bar x: month y: sessions help: A session that ran with no attendance recorded either had an empty room or a register nobody filled in. Both are worth knowing, and the second silently falsifies every attendance figure. sql: SELECT to_char(date_trunc('month', s.starts_at), 'YYYY-MM') AS month, COUNT(*) AS sessions FROM bus_class_session s WHERE s.deleted_at IS NULL AND s.status = 'completed' AND NOT EXISTS (SELECT 1 FROM bus_booking b WHERE b.class_session_id = s.id AND b.deleted_at IS NULL AND b.status = 'attended') GROUP BY 1 ORDER BY 1
     %%report sessions-late-starts title: Minutes classes start late, by instructor entity: ClassSession chart: bar x: instructor y: avg_minutes_late help: The gap between the scheduled start and the moment the session was marked running. A habit of late starts shortens the class members paid for. sql: SELECT i.full_name AS instructor, ROUND(AVG(EXTRACT(EPOCH FROM (s.running_at - s.starts_at)) / 60)::numeric, 1) AS avg_minutes_late FROM bus_class_session s JOIN bus_instructor i ON i.id = s.instructor_id AND i.deleted_at IS NULL WHERE s.deleted_at IS NULL AND s.running_at IS NOT NULL GROUP BY 1 ORDER BY 2 DESC
     %%report sessions-empty-upcoming-by-class title: Upcoming sessions with nobody booked, by class entity: ClassSession chart: bar x: class y: empty_sessions help: Sessions that are open and empty. Each is a decision to cancel, promote or leave, and grouping by class shows which classes are repeatedly the empty ones. sql: SELECT o.name AS class, COUNT(*) AS empty_sessions FROM (SELECT s.id, s.starts_at, s.capacity, s.class_offering_id, s.room_id, s.instructor_id, s.status, COUNT(b.id) FILTER (WHERE b.status <> 'cancelled') AS taken FROM bus_class_session s LEFT JOIN bus_booking b ON b.class_session_id = s.id AND b.deleted_at IS NULL WHERE s.deleted_at IS NULL GROUP BY s.id) f JOIN bus_class_offering o ON o.id = f.class_offering_id AND o.deleted_at IS NULL WHERE f.status = 'scheduled' AND f.starts_at > now() AND f.taken = 0 GROUP BY 1 ORDER BY 2 DESC
-    %%report bookings-by-status title: Bookings by outcome entity: Booking chart: pie x: status y: bookings help: What happened to the places that were taken. Held is still to come; attended is revenue earned; cancelled, forfeited and no-show are the three ways a seat goes to waste. sql: SELECT status, COUNT(*) AS bookings FROM bus_booking WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report bookings-by-status title: Bookings by outcome entity: Booking chart: pie x: booking_status y: bookings help: What happened to the places that were taken. Held is still to come; attended is revenue earned; cancelled, forfeited and no-show are the three ways a seat goes to waste. sql: SELECT status AS booking_status, COUNT(*) AS bookings FROM bus_booking WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report bookings-per-month title: Bookings made per month entity: Booking chart: line x: month y: bookings help: Demand in one line. Seasonal shape and trend both show here, and it is the figure every other report on this studio is eventually compared to. sql: SELECT to_char(date_trunc('month', booked_at), 'YYYY-MM') AS month, COUNT(*) AS bookings FROM bus_booking WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report bookings-lead-time title: How far ahead members book entity: Booking chart: bar x: lead_time y: bookings help: Days between booking and the class. Mostly same-day means the studio's marketing windows are wasted; mostly weeks ahead means members plan, and a cancellation policy matters more. sql: SELECT CASE WHEN s.starts_at - b.booked_at < interval '1 day' THEN 'same day' WHEN s.starts_at - b.booked_at < interval '3 days' THEN '1-3 days' WHEN s.starts_at - b.booked_at < interval '7 days' THEN '3-7 days' ELSE 'over a week' END AS lead_time, COUNT(*) AS bookings FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL WHERE b.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report bookings-late-cancellations title: Late cancellations by class entity: Booking chart: bar x: class y: late_cancellations help: Places cancelled inside the twelve-hour cutoff, by class. These are the cancellations the studio cannot refill, so the classes that attract them are the ones to look at. sql: SELECT o.name AS class, COUNT(*) AS late_cancellations FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE b.deleted_at IS NULL AND b.status IN ('cancelled', 'forfeited') AND b.cancelled_at IS NOT NULL AND b.cancelled_at > s.starts_at - interval '12 hours' GROUP BY 1 ORDER BY 2 DESC
-    %%report bookings-no-show-rate-by-level title: No-show rate by class level entity: Booking chart: bar x: level y: no_show_pct help: Whether beginners or advanced students are the ones who fail to appear. The answer decides who gets the reminder text. sql: SELECT o.level, ROUND(100.0 * COUNT(*) FILTER (WHERE b.status = 'no_show') / NULLIF(COUNT(*), 0), 1) AS no_show_pct FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE b.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report bookings-no-show-rate-by-level title: No-show rate by class level entity: Booking chart: bar x: class_offering_level y: no_show_pct help: Whether beginners or advanced students are the ones who fail to appear. The answer decides who gets the reminder text. sql: SELECT o.level AS class_offering_level, ROUND(100.0 * COUNT(*) FILTER (WHERE b.status = 'no_show') / NULLIF(COUNT(*), 0), 1) AS no_show_pct FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE b.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report bookings-attendance-by-weekday title: Attendance rate by day of the week entity: Booking chart: bar x: weekday y: attended_pct help: Of the places held for a day, the share that were used. A weekday with a poor rate is a day members over-book and abandon. sql: SELECT to_char(s.starts_at, 'Dy') AS weekday, ROUND(100.0 * COUNT(*) FILTER (WHERE b.status = 'attended') / NULLIF(COUNT(*) FILTER (WHERE b.status <> 'cancelled'), 0), 1) AS attended_pct FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL WHERE b.deleted_at IS NULL AND s.starts_at < now() GROUP BY 1, EXTRACT(ISODOW FROM s.starts_at) ORDER BY EXTRACT(ISODOW FROM s.starts_at)
     %%report bookings-fee-waivers-per-month title: Cancellation fees waived per month entity: Booking chart: line x: month y: waivers help: Each waiver is a rule not applied. A rising line means the cutoff is being negotiated rather than enforced. sql: SELECT to_char(date_trunc('month', booked_at), 'YYYY-MM') AS month, COUNT(*) AS waivers FROM bus_booking WHERE deleted_at IS NULL AND fee_waived GROUP BY 1 ORDER BY 1
     %%report bookings-waiver-reasons title: The reasons given for waiving a fee entity: Booking chart: bar x: reason y: waivers help: Waiver reasons, counted and grouped. A few reasons repeating tells the studio what its policy fails to allow for. sql: SELECT LOWER(TRIM(waiver_reason)) AS reason, COUNT(*) AS waivers FROM bus_booking WHERE deleted_at IS NULL AND fee_waived AND waiver_reason IS NOT NULL AND TRIM(waiver_reason) <> '' GROUP BY 1 ORDER BY 2 DESC LIMIT 15
@@ -370,26 +372,26 @@ erDiagram
     %%report bookings-forfeited-by-class title: Forfeited places by class entity: Booking chart: bar x: class y: forfeited help: Places lost to the cancellation rule rather than used, by class. The classes at the top are where members are being caught by a rule they did not expect. sql: SELECT o.name AS class, COUNT(*) AS forfeited FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE b.deleted_at IS NULL AND b.status = 'forfeited' GROUP BY 1 ORDER BY 2 DESC
     %%report bookings-time-to-cancel title: How long members hold a place before cancelling it entity: Booking chart: bar x: held_for y: cancellations help: Hours between taking a place and giving it back. Quick cancellations are indecision and cost nothing; slow ones are life getting in the way. sql: SELECT CASE WHEN cancelled_at - booked_at < interval '1 hour' THEN 'under an hour' WHEN cancelled_at - booked_at < interval '1 day' THEN 'under a day' WHEN cancelled_at - booked_at < interval '7 days' THEN 'under a week' ELSE 'over a week' END AS held_for, COUNT(*) AS cancellations FROM bus_booking WHERE deleted_at IS NULL AND status = 'cancelled' AND cancelled_at IS NOT NULL GROUP BY 1 ORDER BY 2 DESC
     %%report bookings-repeat-attendance title: Members who keep coming back to the same class entity: Booking chart: bar x: class y: regulars help: Members who attended the same class three or more times, by class. These are the studio's regulars, and the classes with the most are the ones whose cancellation would hurt. sql: SELECT o.name AS class, COUNT(*) AS regulars FROM (SELECT s.class_offering_id, b.member_id FROM bus_booking b JOIN bus_class_session s ON s.id = b.class_session_id AND s.deleted_at IS NULL WHERE b.deleted_at IS NULL AND b.status = 'attended' GROUP BY 1, 2 HAVING COUNT(*) >= 3) g JOIN bus_class_offering o ON o.id = g.class_offering_id AND o.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
-    %%report waitlist-by-status title: Waiting list entries by outcome entity: WaitlistEntry chart: pie x: status y: entries help: Waiting, promoted or expired. A large expired slice is people the studio failed to place in time. sql: SELECT status, COUNT(*) AS entries FROM bus_waitlist_entry WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report waitlist-by-status title: Waiting list entries by outcome entity: WaitlistEntry chart: pie x: waitlist_entry_status y: entries help: Waiting, promoted or expired. A large expired slice is people the studio failed to place in time. sql: SELECT status AS waitlist_entry_status, COUNT(*) AS entries FROM bus_waitlist_entry WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report waitlist-depth-upcoming title: Queue length for upcoming sessions entity: WaitlistEntry chart: bar x: class y: waiting help: How many people are waiting on each class that has not yet run. The long queues are the sessions to add. sql: SELECT o.name AS class, COUNT(*) AS waiting FROM bus_waitlist_entry w JOIN bus_class_session s ON s.id = w.class_session_id AND s.deleted_at IS NULL AND s.starts_at > now() JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE w.deleted_at IS NULL AND w.status = 'waiting' GROUP BY 1 ORDER BY 2 DESC
     %%report waitlist-promotion-rate title: Share of waiting list entries that become a place entity: WaitlistEntry chart: bar x: class y: promoted_pct help: How often waiting pays off, per class. A low rate means members queue for classes that never free a seat, and the right response is another session, not more patience. sql: SELECT o.name AS class, ROUND(100.0 * COUNT(*) FILTER (WHERE w.status = 'promoted') / NULLIF(COUNT(*), 0), 1) AS promoted_pct FROM bus_waitlist_entry w JOIN bus_class_session s ON s.id = w.class_session_id AND s.deleted_at IS NULL JOIN bus_class_offering o ON o.id = s.class_offering_id AND o.deleted_at IS NULL WHERE w.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report waitlist-joins-per-month title: People joining a waiting list, per month entity: WaitlistEntry chart: line x: month y: joined help: Unmet demand over time. Every entry is somebody who wanted a class that was full, and the line is the studio's best argument for expanding the timetable. sql: SELECT to_char(date_trunc('month', joined_at), 'YYYY-MM') AS month, COUNT(*) AS joined FROM bus_waitlist_entry WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report waitlist-expired-by-weekday title: Waiting list entries that expired, by day of the week entity: WaitlistEntry chart: bar x: weekday y: expired help: Entries that ran out of time without a place. The weekdays with the most are where the studio is losing the most demand it could have kept. sql: SELECT to_char(s.starts_at, 'Dy') AS weekday, COUNT(*) AS expired FROM bus_waitlist_entry w JOIN bus_class_session s ON s.id = w.class_session_id AND s.deleted_at IS NULL WHERE w.deleted_at IS NULL AND w.status = 'expired' GROUP BY 1, EXTRACT(ISODOW FROM s.starts_at) ORDER BY EXTRACT(ISODOW FROM s.starts_at)
     %%report waitlist-members-queuing-repeatedly title: Members who keep ending up on waiting lists entity: WaitlistEntry chart: bar x: lists_joined y: members help: Members on several lists at once are the studio's most eager customers, and the ones most likely to be annoyed by a full class. sql: SELECT n AS lists_joined, COUNT(*) AS members FROM (SELECT member_id, COUNT(*) AS n FROM bus_waitlist_entry WHERE deleted_at IS NULL GROUP BY member_id) t GROUP BY 1 ORDER BY 1
-    %%report packs-by-status title: Class packs by status entity: ClassPack chart: pie x: status y: packs help: Active packs are revenue still to be earned; exhausted ones were used in full; expired ones are credits that vanished. The expired slice is the one the studio should want smaller. sql: SELECT status, COUNT(*) AS packs FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report packs-by-status title: Class packs by status entity: ClassPack chart: pie x: class_pack_status y: packs help: Active packs are revenue still to be earned; exhausted ones were used in full; expired ones are credits that vanished. The expired slice is the one the studio should want smaller. sql: SELECT status AS class_pack_status, COUNT(*) AS packs FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report packs-purchased-per-month title: Packs bought per month entity: ClassPack chart: line x: month y: packs help: Sales of the thing the studio actually sells. The line to watch around the start of a term and after a price change. sql: SELECT to_char(date_trunc('month', purchased_on), 'YYYY-MM') AS month, COUNT(*) AS packs FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report packs-size-mix title: Packs sold by number of credits entity: ClassPack chart: bar x: credits y: packs help: Which pack sizes members choose. A heavy small-pack tail means the large packs are priced out of reach or not understood. sql: SELECT credits_purchased AS credits, COUNT(*) AS packs FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
-    %%report packs-unused-credit-share title: Share of credits never used, by pack status entity: ClassPack chart: bar x: status y: unused_pct help: Credits bought and not spent. On expired packs this is revenue the member lost and may resent; on active ones it is the studio's liability. sql: SELECT status, ROUND(100.0 * SUM(credits_remaining) / NULLIF(SUM(credits_purchased), 0), 1) AS unused_pct FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report packs-unused-credit-share title: Share of credits never used, by pack status entity: ClassPack chart: bar x: class_pack_status y: unused_pct help: Credits bought and not spent. On expired packs this is revenue the member lost and may resent; on active ones it is the studio's liability. sql: SELECT status AS class_pack_status, ROUND(100.0 * SUM(credits_remaining) / NULLIF(SUM(credits_purchased), 0), 1) AS unused_pct FROM bus_class_pack WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report packs-expiring-by-week title: Credits expiring over the next ten weeks entity: ClassPack chart: bar x: week y: credits_expiring help: Credits that will vanish, week by week. The shape tells the desk when to send the reminders that bring members back. sql: SELECT to_char(date_trunc('week', expires_on), 'MM-DD') AS week, SUM(credits_remaining) AS credits_expiring FROM bus_class_pack WHERE deleted_at IS NULL AND status = 'active' AND expires_on BETWEEN now()::date AND now()::date + 70 GROUP BY 1, date_trunc('week', expires_on) ORDER BY date_trunc('week', expires_on)
     %%report packs-credits-remaining-bands title: Active packs by how many credits are left entity: ClassPack chart: bar x: credits_left y: packs help: How far through their packs members are. Many nearly-empty packs is a renewal moment; many untouched ones is members who bought and did not start. sql: SELECT CASE WHEN credits_remaining = credits_purchased THEN 'untouched' WHEN credits_remaining <= 2 THEN '1-2 left' WHEN credits_remaining * 2 <= credits_purchased THEN 'under half left' ELSE 'over half left' END AS credits_left, COUNT(*) AS packs FROM bus_class_pack WHERE deleted_at IS NULL AND status = 'active' GROUP BY 1 ORDER BY 2 DESC
     %%report packs-expired-with-credits-per-month title: Credits lost to expiry, per month entity: ClassPack chart: line x: month y: credits_lost help: The credits that expired unused, month by month. Revenue the studio kept and goodwill it spent, and a line that should fall once reminders go out. sql: SELECT to_char(date_trunc('month', expires_on), 'YYYY-MM') AS month, SUM(credits_remaining) AS credits_lost FROM bus_class_pack WHERE deleted_at IS NULL AND status = 'expired' GROUP BY 1 ORDER BY 1
     %%report packs-days-to-first-booking title: How long members wait before using a new pack entity: ClassPack chart: bar x: wait y: packs help: Days from purchase to the first booking against it. A long wait is a member who bought on impulse and may not come back. sql: SELECT CASE WHEN f.first_booked - p.purchased_on <= 3 THEN 'within 3 days' WHEN f.first_booked - p.purchased_on <= 14 THEN '4-14 days' ELSE 'over 2 weeks' END AS wait, COUNT(*) AS packs FROM bus_class_pack p JOIN (SELECT class_pack_id, MIN(booked_at)::date AS first_booked FROM bus_booking WHERE deleted_at IS NULL AND class_pack_id IS NOT NULL GROUP BY 1) f ON f.class_pack_id = p.id WHERE p.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report packs-used-up-quickly title: Packs used up within a month entity: ClassPack chart: bar x: month y: packs help: Packs exhausted within thirty days of purchase, by purchase month. These members would have bought a bigger pack, and the studio should have offered one. sql: SELECT to_char(date_trunc('month', p.purchased_on), 'YYYY-MM') AS month, COUNT(*) AS packs FROM bus_class_pack p JOIN (SELECT class_pack_id, MAX(booked_at)::date AS last_booked FROM bus_booking WHERE deleted_at IS NULL AND class_pack_id IS NOT NULL GROUP BY 1) l ON l.class_pack_id = p.id WHERE p.deleted_at IS NULL AND p.status = 'exhausted' AND l.last_booked - p.purchased_on <= 30 GROUP BY 1 ORDER BY 1
-    %%report payments-by-method title: Money taken by payment method entity: Payment chart: pie x: method y: revenue help: Card, cash or bank transfer, by value. The mix decides what the desk has to bank, reconcile and fear. sql: SELECT method, SUM(amount) AS revenue FROM bus_payment WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
+    %%report payments-by-method title: Money taken by payment method entity: Payment chart: pie x: payment_method y: revenue help: Card, cash or bank transfer, by value. The mix decides what the desk has to bank, reconcile and fear. sql: SELECT method AS payment_method, SUM(amount) AS revenue FROM bus_payment WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
     %%report payments-average-by-month title: Average payment per month entity: Payment chart: line x: month y: average help: Whether members are buying bigger packs or smaller ones over time. Rising means trading up; falling means a promotion is eating the margin. sql: SELECT to_char(date_trunc('month', received_at), 'YYYY-MM') AS month, ROUND(AVG(amount), 2) AS average FROM bus_payment WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report payments-cash-share-by-month title: Share of money taken in cash, per month entity: Payment chart: line x: month y: cash_pct help: Cash is the method that needs counting, banking and trusting. A rising share is more work and more risk for the desk. sql: SELECT to_char(date_trunc('month', received_at), 'YYYY-MM') AS month, ROUND(100.0 * SUM(amount) FILTER (WHERE method = 'cash') / NULLIF(SUM(amount), 0), 1) AS cash_pct FROM bus_payment WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report payments-price-per-credit title: What a credit actually sells for, by month entity: Payment chart: line x: month y: price_per_credit help: Total received divided by credits sold. Discounts, bundles and promotions all show up here as a falling line, long before they show up in the accounts. sql: SELECT to_char(date_trunc('month', p.purchased_on), 'YYYY-MM') AS month, ROUND(SUM(y.paid) / NULLIF(SUM(p.credits_purchased), 0), 2) AS price_per_credit FROM bus_class_pack p JOIN (SELECT class_pack_id, SUM(amount) AS paid FROM bus_payment WHERE deleted_at IS NULL GROUP BY 1) y ON y.class_pack_id = p.id WHERE p.deleted_at IS NULL GROUP BY 1 ORDER BY 1
-    %%report payments-largest title: The ten largest payments entity: Payment chart: bar x: reference y: amount help: The biggest single sums taken. Worth reading for outliers, because a fat-fingered amount is the commonest data-entry error a desk makes. sql: SELECT COALESCE(reference, id::text) AS reference, amount FROM bus_payment WHERE deleted_at IS NULL ORDER BY amount DESC LIMIT 10
+    %%report payments-largest title: The ten largest payments entity: Payment chart: bar x: payment_reference y: payment_amount help: The biggest single sums taken. Worth reading for outliers, because a fat-fingered amount is the commonest data-entry error a desk makes. sql: SELECT COALESCE(reference, id::text) AS payment_reference, amount AS payment_amount FROM bus_payment WHERE deleted_at IS NULL ORDER BY payment_amount DESC LIMIT 10
 
 
 %% -- dashboards: ten per role, one for each job that role sits down to do ----------------
@@ -600,3 +602,1067 @@ stateDiagram-v2
     %%rbac role:receptionist|manager|member|instructor on ClassPack.use_up
     %%rbac role:receptionist|manager|member|instructor on ClassPack.expire
     %%rbac role:receptionist|manager|member|instructor on ClassPack.return_credit
+
+%% The labels of this application in each language of %%meta languages.
+%%translate zh: Member = 成员
+%%translate zh: Id = ID
+%%translate zh: Email = 电子邮件
+%%translate zh: Full Name = 姓名
+%%translate zh: Phone = 电话
+%%translate zh: Status = 状态
+%%translate zh: Joined On = 加入日期
+%%translate zh: Marketing Opt In = 同意接收营销
+%%translate zh: Instructor = 授课教师
+%%translate zh: Bio = 简介
+%%translate zh: Room = 房间
+%%translate zh: Code = 代码
+%%translate zh: Name = 名称
+%%translate zh: Capacity = 容量
+%%translate zh: Class Offering = 开课
+%%translate zh: Level = 级别
+%%translate zh: Duration Minutes = 时长（分钟）
+%%translate zh: Credit Cost = 学分费用
+%%translate zh: Class Session = 课次
+%%translate zh: Starts At = 起始时间
+%%translate zh: Ends At = 结束时间点
+%%translate zh: Cancellation Reason = 取消原因
+%%translate zh: Running At = 开始运行时间
+%%translate zh: Cancelled At = 取消时间
+%%translate zh: Completed At = 完成时间
+%%translate zh: Booking = 订舱
+%%translate zh: Class Pack = 课时包
+%%translate zh: Booked At = 预订时间
+%%translate zh: Fee Waived = 费用已减免
+%%translate zh: Waiver Reason = 豁免原因
+%%translate zh: Attended At = 出席时间
+%%translate zh: Forfeited At = 没收时间
+%%translate zh: No Show At = 未到场时间
+%%translate zh: Waitlist Entry = 候补名单条目
+%%translate zh: Queue Position = 排队位置
+%%translate zh: Joined At = 加入时间
+%%translate zh: Credits Purchased = 已购次数
+%%translate zh: Credits Remaining = 剩余次数
+%%translate zh: Purchased On = 购买日期
+%%translate zh: Expires On = 到期日
+%%translate zh: Payment = 支付款项
+%%translate zh: Amount = 金额
+%%translate zh: Method = 方法
+%%translate zh: Received At = 接收时间
+%%translate zh: Reference = 参考
+%%translate zh: Lapsed = 已过期失效
+%%translate zh: Suspended = 已停用/停职
+%%translate zh: Beginner = 初级
+%%translate zh: Improver = 进步者
+%%translate zh: Intermediate = 中级
+%%translate zh: Advanced = 高级
+%%translate zh: Scheduled = 已安排
+%%translate zh: Running = 运行中
+%%translate zh: Completed = 已完成
+%%translate zh: Cancelled = 已取消
+%%translate zh: Held = 暂扣中
+%%translate zh: Attended = 已出席
+%%translate zh: Forfeited = 已没收
+%%translate zh: No Show = 未到场
+%%translate zh: Waiting = 等待中
+%%translate zh: Promoted = 已晋级
+%%translate zh: Expired = 已失效
+%%translate zh: Exhausted = 已用尽
+%%translate zh: Card = 卡片
+%%translate zh: Cash = 现金
+%%translate zh: Bank Transfer = 银行转账
+%%translate zh: Draft = 草稿
+%%translate zh: Error = 错误
+%%translate zh: No show = 客户未到
+%%translate zh: Scheduling = 排程
+%%translate zh: Membership = 会员资格
+%%translate zh: Teaching = 教学
+%%translate zh: Finance = 财务
+%%translate zh: Class = 类别
+%%translate zh: Session = 会话/课次
+%%translate zh: Timing and size = 时间与规模
+%%translate zh: Cancellation = 取消
+%%translate zh: Fee waiver = 费用减免
+%%translate zh: Waitlist place = 候补名额
+%%translate zh: Pack = 打包
+%%translate zh: Validity = 有效性
+%%translate zh: Progress = 进度
+%%translate hi: Member = सदस्य | सदस्य
+%%translate hi: Id = आईडी
+%%translate hi: Email = ई-मेल
+%%translate hi: Full Name = पूरा नाम
+%%translate hi: Phone = फ़ोन
+%%translate hi: Status = स्थिति
+%%translate hi: Joined On = शामिल होने की तारीख
+%%translate hi: Marketing Opt In = विपणन सहमति दी
+%%translate hi: Instructor = प्रशिक्षक | प्रशिक्षक
+%%translate hi: Bio = परिचय
+%%translate hi: Room = कमरा | कमरे
+%%translate hi: Code = कोड
+%%translate hi: Name = नाम
+%%translate hi: Capacity = क्षमता
+%%translate hi: Class Offering = कक्षा प्रस्ताव | कक्षा प्रस्ताव
+%%translate hi: Level = स्तर
+%%translate hi: Duration Minutes = अवधि (मिनट)
+%%translate hi: Credit Cost = क्रेडिट लागत
+%%translate hi: Class Session = कक्षा सत्र | कक्षा सत्र
+%%translate hi: Starts At = कब से (समय)
+%%translate hi: Ends At = समाप्त होता है (समय)
+%%translate hi: Cancellation Reason = रद्द करने का कारण
+%%translate hi: Running At = चलना आरंभ होने का समय
+%%translate hi: Cancelled At = रद्द करने का समय
+%%translate hi: Completed At = पूर्ण होने का समय
+%%translate hi: Booking = बुकिंग | बुकिंग
+%%translate hi: Class Pack = कक्षा पैक | कक्षा पैक
+%%translate hi: Booked At = बुकिंग समय
+%%translate hi: Fee Waived = शुल्क माफ़
+%%translate hi: Waiver Reason = माफ़ी का कारण
+%%translate hi: Attended At = उपस्थित होने का समय
+%%translate hi: Forfeited At = ज़ब्ती समय
+%%translate hi: No Show At = अनुपस्थिति समय
+%%translate hi: Waitlist Entry = प्रतीक्षा-सूची प्रविष्टि | प्रतीक्षा-सूची प्रविष्टियाँ
+%%translate hi: Queue Position = कतार में स्थान
+%%translate hi: Joined At = शामिल होने का समय
+%%translate hi: Credits Purchased = खरीदे गए क्रेडिट
+%%translate hi: Credits Remaining = शेष क्रेडिट
+%%translate hi: Purchased On = खरीद की तारीख
+%%translate hi: Expires On = समाप्त होने की तारीख
+%%translate hi: Payment = अदायगी | अदायगियाँ
+%%translate hi: Amount = राशि
+%%translate hi: Method = विधि
+%%translate hi: Received At = प्राप्ति समय
+%%translate hi: Reference = संदर्भ
+%%translate hi: Lapsed = व्यपगत
+%%translate hi: Suspended = निलंबित किया गया
+%%translate hi: Beginner = आरंभिक
+%%translate hi: Improver = सुधारशील
+%%translate hi: Intermediate = मध्यवर्ती
+%%translate hi: Advanced = उन्नत
+%%translate hi: Scheduled = कार्यक्रम तय
+%%translate hi: Running = चल रहा है
+%%translate hi: Completed = पूर्ण
+%%translate hi: Cancelled = रद्द किया गया
+%%translate hi: Held = रुका हुआ
+%%translate hi: Attended = उपस्थित रहे
+%%translate hi: Forfeited = ज़ब्त
+%%translate hi: No Show = अनुपस्थित रहे
+%%translate hi: Waiting = प्रतीक्षारत
+%%translate hi: Promoted = प्रोन्नत
+%%translate hi: Expired = मियाद ख़त्म
+%%translate hi: Exhausted = पूरी तरह खर्च
+%%translate hi: Card = कार्ड से
+%%translate hi: Cash = नकदी
+%%translate hi: Bank Transfer = बैंक ट्रांसफ़र
+%%translate hi: Draft = ड्राफ़्ट
+%%translate hi: Error = गड़बड़ी
+%%translate hi: No show = आगमन नहीं हुआ
+%%translate hi: Scheduling = समय-निर्धारण
+%%translate hi: Membership = सदस्यता | सदस्यताएँ
+%%translate hi: Teaching = शिक्षण
+%%translate hi: Finance = वित्त विभाग
+%%translate hi: Class = वर्ग
+%%translate hi: Session = सत्र
+%%translate hi: Timing and size = समय और आकार
+%%translate hi: Cancellation = रद्दीकरण
+%%translate hi: Fee waiver = शुल्क माफ़ी
+%%translate hi: Waitlist place = प्रतीक्षा-सूची स्थान
+%%translate hi: Pack = पैक
+%%translate hi: Validity = वैधता
+%%translate hi: Progress = प्रगति
+%%translate es: Member = Miembro | Miembros
+%%translate es: Id = ID
+%%translate es: Email = Correo
+%%translate es: Full Name = Nombre completo
+%%translate es: Phone = Teléfono
+%%translate es: Status = Estado
+%%translate es: Joined On = Fecha de alta como miembro
+%%translate es: Marketing Opt In = Acepta marketing
+%%translate es: Instructor = Instructor | Instructores
+%%translate es: Bio = Biografía
+%%translate es: Room = Sala | Salas
+%%translate es: Code = Código
+%%translate es: Name = Nombre
+%%translate es: Capacity = Capacidad
+%%translate es: Class Offering = Oferta de clase | Ofertas de clases
+%%translate es: Level = Nivel
+%%translate es: Duration Minutes = Duración en minutos
+%%translate es: Credit Cost = Coste en créditos
+%%translate es: Class Session = Sesión de clase | Sesiones de clase
+%%translate es: Starts At = Empieza a las
+%%translate es: Ends At = Finaliza a las
+%%translate es: Cancellation Reason = Motivo de cancelación
+%%translate es: Running At = En ejecución desde (proceso)
+%%translate es: Cancelled At = Cancelado el
+%%translate es: Completed At = Completado el
+%%translate es: Booking = Reserva | Reservas
+%%translate es: Class Pack = Bono de clases | Bonos de clases
+%%translate es: Booked At = Reservado el
+%%translate es: Fee Waived = Cuota condonada
+%%translate es: Waiver Reason = Motivo de la condonación
+%%translate es: Attended At = Asistió el
+%%translate es: Forfeited At = Decomisado el
+%%translate es: No Show At = Incomparecencia el
+%%translate es: Waitlist Entry = Inscripción en lista de espera | Inscripciones en lista de espera
+%%translate es: Queue Position = Posición en la cola
+%%translate es: Joined At = Incorporado el
+%%translate es: Credits Purchased = Créditos comprados
+%%translate es: Credits Remaining = Créditos restantes
+%%translate es: Purchased On = Comprado el
+%%translate es: Expires On = Expira el
+%%translate es: Payment = Abono | Abonos
+%%translate es: Amount = Importe
+%%translate es: Method = Método
+%%translate es: Received At = Recibido el
+%%translate es: Reference = Referencia
+%%translate es: Lapsed = Prescrito
+%%translate es: Suspended = En suspensión
+%%translate es: Beginner = Principiante
+%%translate es: Improver = En progresión
+%%translate es: Intermediate = Intermedio
+%%translate es: Advanced = Avanzado
+%%translate es: Scheduled = Calendarizado
+%%translate es: Running = En funcionamiento
+%%translate es: Completed = Completada
+%%translate es: Cancelled = Cancelado
+%%translate es: Held = En retención
+%%translate es: Attended = Asistido
+%%translate es: Forfeited = Decomisado
+%%translate es: No Show = Incomparecencia
+%%translate es: Waiting = En espera
+%%translate es: Promoted = Promovido
+%%translate es: Expired = Vencida
+%%translate es: Exhausted = Consumido por completo
+%%translate es: Card = Con tarjeta
+%%translate es: Cash = Caja
+%%translate es: Bank Transfer = Giro bancario
+%%translate es: Draft = Borrador
+%%translate es: Error = Error de proceso
+%%translate es: No show = No se presentó
+%%translate es: Scheduling = Programación
+%%translate es: Membership = Membresía | Membresías
+%%translate es: Teaching = Docencia
+%%translate es: Finance = Área financiera
+%%translate es: Class = Clase
+%%translate es: Session = Sesión
+%%translate es: Timing and size = Momento y tamaño
+%%translate es: Cancellation = Cancelación
+%%translate es: Fee waiver = Exención de cuota
+%%translate es: Waitlist place = Plaza en lista de espera
+%%translate es: Pack = Embalar
+%%translate es: Validity = Vigencia
+%%translate es: Progress = Progreso
+%%translate fr: Member = Membre | Membres
+%%translate fr: Id = ID
+%%translate fr: Email = E-mail
+%%translate fr: Full Name = Nom complet
+%%translate fr: Phone = Téléphone
+%%translate fr: Status = Statut
+%%translate fr: Joined On = Arrivé le
+%%translate fr: Marketing Opt In = Consentement au marketing
+%%translate fr: Instructor = Intervenant | Intervenants
+%%translate fr: Bio = Biographie
+%%translate fr: Room = Salle | Salles
+%%translate fr: Code = Code
+%%translate fr: Name = Nom
+%%translate fr: Capacity = Capacité
+%%translate fr: Class Offering = Offre de cours | Offres de cours
+%%translate fr: Level = Niveau
+%%translate fr: Duration Minutes = Durée (minutes)
+%%translate fr: Credit Cost = Coût en crédits
+%%translate fr: Class Session = Séance de cours | Séances de cours
+%%translate fr: Starts At = Commence le
+%%translate fr: Ends At = Se termine le
+%%translate fr: Cancellation Reason = Motif d’annulation
+%%translate fr: Running At = En cours d’exécution depuis le
+%%translate fr: Cancelled At = Annulé le
+%%translate fr: Completed At = Terminé le
+%%translate fr: Booking = Réservation | Réservations
+%%translate fr: Class Pack = Forfait de séances | Forfaits de séances
+%%translate fr: Booked At = Réservé le
+%%translate fr: Fee Waived = Frais exonérés
+%%translate fr: Waiver Reason = Motif de l’exonération
+%%translate fr: Attended At = Présent le
+%%translate fr: Forfeited At = Perdu par déchéance le
+%%translate fr: No Show At = Absent au rendez-vous le
+%%translate fr: Waitlist Entry = Inscription sur liste d’attente | Inscriptions sur liste d’attente
+%%translate fr: Queue Position = Position dans la file
+%%translate fr: Joined At = Rejoint le
+%%translate fr: Credits Purchased = Crédits achetés
+%%translate fr: Credits Remaining = Crédits restants
+%%translate fr: Purchased On = Acheté le
+%%translate fr: Expires On = Expire le
+%%translate fr: Payment = Paiement | Paiements
+%%translate fr: Amount = Montant
+%%translate fr: Method = Méthode
+%%translate fr: Received At = Reçu le
+%%translate fr: Reference = Référence
+%%translate fr: Lapsed = Caduc
+%%translate fr: Suspended = Suspendu
+%%translate fr: Beginner = Débutant
+%%translate fr: Improver = En progression
+%%translate fr: Intermediate = Intermédiaire
+%%translate fr: Advanced = Avancé
+%%translate fr: Scheduled = Planifié
+%%translate fr: Running = En cours d’exécution
+%%translate fr: Completed = Terminé
+%%translate fr: Cancelled = Annulé
+%%translate fr: Held = Retenu
+%%translate fr: Attended = Présent
+%%translate fr: Forfeited = Perdu par déchéance
+%%translate fr: No Show = Absent au rendez-vous
+%%translate fr: Waiting = En attente
+%%translate fr: Promoted = Promu
+%%translate fr: Expired = Expiré
+%%translate fr: Exhausted = Épuisé
+%%translate fr: Card = Carte
+%%translate fr: Cash = Espèces
+%%translate fr: Bank Transfer = Virement bancaire
+%%translate fr: Draft = Brouillon
+%%translate fr: Error = Erreur
+%%translate fr: No show = Absent au rendez-vous
+%%translate fr: Scheduling = Planification
+%%translate fr: Membership = Adhésion | Adhésions
+%%translate fr: Teaching = Enseignement
+%%translate fr: Finance = Finances
+%%translate fr: Class = Classe
+%%translate fr: Session = Séance
+%%translate fr: Timing and size = Calendrier et dimensions
+%%translate fr: Cancellation = Annulation
+%%translate fr: Fee waiver = Exonération des frais
+%%translate fr: Waitlist place = Place sur liste d’attente
+%%translate fr: Pack = Conditionner
+%%translate fr: Validity = Validité
+%%translate fr: Progress = Avancement
+%%translate ar: Member = عضو | الأعضاء
+%%translate ar: Id = المعرّف
+%%translate ar: Email = البريد الإلكتروني
+%%translate ar: Full Name = الاسم الكامل
+%%translate ar: Phone = الهاتف
+%%translate ar: Status = الحالة
+%%translate ar: Joined On = انضم في
+%%translate ar: Marketing Opt In = قبول التسويق
+%%translate ar: Instructor = المدرّس | المدرسون
+%%translate ar: Bio = نبذة
+%%translate ar: Room = الغرفة | الغرف
+%%translate ar: Code = الرمز
+%%translate ar: Name = الاسم
+%%translate ar: Capacity = السعة
+%%translate ar: Class Offering = طرح مقرر | طروحات المقررات
+%%translate ar: Level = المستوى
+%%translate ar: Duration Minutes = المدة بالدقائق
+%%translate ar: Credit Cost = التكلفة بالأرصدة
+%%translate ar: Class Session = حصة دراسية | الحصص الدراسية
+%%translate ar: Starts At = يبدأ الساعة
+%%translate ar: Ends At = ينتهي الساعة
+%%translate ar: Cancellation Reason = سبب الإلغاء
+%%translate ar: Running At = وقت بدء التشغيل
+%%translate ar: Cancelled At = وقت الإلغاء
+%%translate ar: Completed At = وقت الإكمال
+%%translate ar: Booking = حجز | الحجوزات
+%%translate ar: Class Pack = باقة حصص | باقات الحصص
+%%translate ar: Booked At = وقت الحجز
+%%translate ar: Fee Waived = الرسم معفى
+%%translate ar: Waiver Reason = سبب الإعفاء
+%%translate ar: Attended At = وقت الحضور
+%%translate ar: Forfeited At = وقت المصادرة
+%%translate ar: No Show At = وقت عدم الحضور
+%%translate ar: Waitlist Entry = قيد قائمة الانتظار | قيود قائمة الانتظار
+%%translate ar: Queue Position = الموضع في الطابور
+%%translate ar: Joined At = وقت الانضمام
+%%translate ar: Credits Purchased = الأرصدة المشتراة
+%%translate ar: Credits Remaining = الأرصدة المتبقية
+%%translate ar: Purchased On = اشتُري في
+%%translate ar: Expires On = تنتهي صلاحيته في
+%%translate ar: Payment = عملية سداد | عمليات السداد
+%%translate ar: Amount = المبلغ
+%%translate ar: Method = الطريقة
+%%translate ar: Received At = وقت الاستلام
+%%translate ar: Reference = المرجع
+%%translate ar: Lapsed = سقط لانقضاء المدة
+%%translate ar: Suspended = موقوف مؤقتًا عن العمل
+%%translate ar: Beginner = مبتدئ
+%%translate ar: Improver = في تحسن
+%%translate ar: Intermediate = متوسط المستوى
+%%translate ar: Advanced = متقدم
+%%translate ar: Scheduled = مدرج في الجدول
+%%translate ar: Running = قيد التشغيل
+%%translate ar: Completed = مكتملة
+%%translate ar: Cancelled = أُلغي
+%%translate ar: Held = قيد الحجز
+%%translate ar: Attended = حضر
+%%translate ar: Forfeited = مُصادَر
+%%translate ar: No Show = عدم الحضور
+%%translate ar: Waiting = قيد الانتظار العام
+%%translate ar: Promoted = مُرقّى
+%%translate ar: Expired = منتهٍ
+%%translate ar: Exhausted = مستنفَد بالكامل
+%%translate ar: Card = البطاقة
+%%translate ar: Cash = النقد
+%%translate ar: Bank Transfer = حوالة مصرفية
+%%translate ar: Draft = مسودة
+%%translate ar: Error = خطأ
+%%translate ar: No show = لم يأتِ
+%%translate ar: Scheduling = الجدولة
+%%translate ar: Membership = عضوية | العضويات
+%%translate ar: Teaching = التدريس
+%%translate ar: Finance = الشؤون المالية
+%%translate ar: Class = الصنف
+%%translate ar: Session = الجلسة
+%%translate ar: Timing and size = التوقيت والحجم
+%%translate ar: Cancellation = الإلغاء
+%%translate ar: Fee waiver = الإعفاء من الرسوم
+%%translate ar: Waitlist place = مقعد قائمة الانتظار
+%%translate ar: Pack = تعبئة
+%%translate ar: Validity = مدة الصلاحية
+%%translate ar: Progress = التقدم
+
+%% Help and description text, a sentence at a time, in each language.
+%%translate es help: A person who buys class packs and books places in sessions. => Una persona que compra bonos de clases y reserva plazas en las sesiones.
+%%translate es help: Created at first sign-up and kept after their last booking so attendance history survives. => Se crea en la primera inscripción y se conserva tras su última reserva para que se mantenga el historial de asistencia.
+%%translate es help: The address all booking confirmations and cancellation notices go to. => La dirección a la que van todas las confirmaciones de reserva y avisos de cancelación.
+%%translate es help: Unique — a second sign-up with the same address updates the existing member rather than creating a rival record. => Es única: una segunda inscripción con la misma dirección actualiza al miembro existente en lugar de crear un registro duplicado.
+%%translate es help: The name shown on the instructor's attendance sheet. => El nombre que aparece en la hoja de asistencia del instructor.
+%%translate es help: Stored as one field because the studio prints it, never sorts by surname. => Se guarda en un solo campo porque el estudio lo imprime y nunca ordena por apellido.
+%%translate es help: Used only for same-day cancellations, where email is too slow to be worth sending. => Se usa solo para cancelaciones del mismo día, cuando el correo es demasiado lento para que valga la pena.
+%%translate es help: Optional; most members never supply one. => Opcional; la mayoría de los miembros no lo facilitan.
+%%translate es help: active — may book; lapsed — no active pack, still visible for re-engagement; suspended — barred from booking after repeated no-shows, cleared by a manager. => active: puede reservar; lapsed: sin bono activo, sigue visible para recuperarlo; suspended: no puede reservar tras ausencias reiteradas, hasta que lo levante un responsable.
+%%translate es help: The date of first sign-up. => La fecha de la primera inscripción.
+%%translate es help: Drives the loyalty reporting and never changes, even if the member lapses and returns. => Alimenta los informes de fidelidad y nunca cambia, aunque el miembro cause baja y regrese.
+%%translate es help: Consent to receive class announcements. => Consentimiento para recibir anuncios de clases.
+%%translate es help: Must be set by the member, never by staff; cleared on request and the clearing is audited. => Debe marcarlo el propio miembro, nunca el personal; se desmarca a petición y la retirada queda auditada.
+%%translate es help: A teacher the studio schedules against sessions. => Un profesor que el estudio programa en las sesiones.
+%%translate es help: Kept separate from Member because an instructor may also attend classes as a member. => Se mantiene separado de Miembro porque un instructor también puede asistir a clases como miembro.
+%%translate es help: The address the weekly teaching rota is sent to. => La dirección a la que se envía el cuadrante semanal de clases.
+%%translate es help: Unique per instructor. => Única para cada instructor.
+%%translate es help: The name shown on the public timetable beside each session. => El nombre que aparece en el horario público junto a cada sesión.
+%%translate es help: The short paragraph shown on the timetable when a member taps the instructor's name. => El párrafo breve que se muestra en el horario cuando un miembro toca el nombre del instructor.
+%%translate es help: Optional; blank hides the panel entirely. => Opcional; si está en blanco, el panel se oculta por completo.
+%%translate es help: A physical studio space with a capacity. => Un espacio físico del estudio con un aforo.
+%%translate es help: The capacity is the ceiling a session's bookable places are set from. => El aforo es el límite con el que se fijan las plazas reservables de una sesión.
+%%translate es help: The short label staff use on the printed timetable, e.g. STU1. => La etiqueta corta que el personal usa en el horario impreso, p. ej. STU1.
+%%translate es help: Unique, and stable — it is written on the door. => Es único y estable: está escrito en la puerta.
+%%translate es help: The full room name shown to members, e.g. "Main Studio". => El nombre completo de la sala que se muestra a los miembros, p. ej. "Main Studio".
+%%translate es help: The maximum number of people the room legally holds. => El número máximo de personas que la sala admite legalmente.
+%%translate es help: A session's own capacity may be lower but is never allowed above this. => El aforo de una sesión puede ser menor, pero nunca se permite superar este.
+%%translate es help: A class the studio sells — a name, a level and a duration. => Una clase que el estudio vende: un nombre, un nivel y una duración.
+%%translate es help: Distinct from the individual sessions it is scheduled as. => Distinta de las sesiones concretas en que se programa.
+%%translate es help: The short code used on the timetable and in reporting, e.g. BALLET-1. => El código corto que se usa en el horario y en los informes, p. ej. BALLET-1.
+%%translate es help: Unique and stable across terms. => Único y estable entre trimestres.
+%%translate es help: The class name members see when browsing the timetable. => El nombre de la clase que ven los miembros al consultar el horario.
+%%translate es help: beginner — no experience assumed; improver — one term completed; intermediate — assessed by an instructor; advanced — invitation only. => beginner: no se presupone experiencia; improver: un trimestre completado; intermediate: evaluado por un instructor; advanced: solo por invitación.
+%%translate es help: The booking rule reads this against the member's history. => La regla de reserva lo compara con el historial del miembro.
+%%translate es help: How long a session of this class runs. => Cuánto dura una sesión de esta clase.
+%%translate es help: Used to compute a session's end time when it is scheduled, so a change here does not move sessions already booked. => Sirve para calcular la hora de fin de una sesión al programarla, así que un cambio aquí no mueve las sesiones ya reservadas.
+%%translate es help: How many pack credits one place in this class costs. => Cuántos créditos de bono cuesta una plaza en esta clase.
+%%translate es help: Advanced classes cost more than one; the booking rule refuses when the pack cannot cover it. => Las clases avanzadas cuestan más de uno; la regla de reserva la rechaza cuando el bono no alcanza.
+%%translate es help: One dated, timed occurrence of an offering, in a room, taught by an instructor. => Una celebración concreta, con fecha y hora, de una clase, en una sala, impartida por un instructor.
+%%translate es help: This is the thing a member actually books. => Es lo que un miembro reserva realmente.
+%%translate es help: The class being taught. => La clase que se imparte.
+%%translate es help: Fixed at scheduling — moving a session to a different class is a cancellation and a new session, because the members who booked chose the class. => Se fija al programar: cambiar una sesión a otra clase es una cancelación y una sesión nueva, porque los miembros que reservaron eligieron la clase.
+%%translate es help: Where the session runs. => Dónde se celebra la sesión.
+%%translate es help: Changing it after bookings exist notifies every booked member, because the room is on the door they walk to. => Cambiarlo cuando ya hay reservas avisa a todos los miembros inscritos, porque la sala es la puerta a la que se dirigen.
+%%translate es help: Who teaches it. => Quién la imparte.
+%%translate es help: A substitution is an edit here and is deliberately not a cancellation — the class still runs. => Una sustitución es una edición aquí y deliberadamente no es una cancelación: la clase sigue celebrándose.
+%%translate es help: When the class begins, in studio local time. => Cuándo empieza la clase, en la hora local del estudio.
+%%translate es help: The cancellation cutoff is measured back from this, so it is the field the forfeit rule reads. => El plazo de cancelación se cuenta hacia atrás desde aquí, así que es el campo que lee la regla de pérdida del crédito.
+%%translate es help: When the class finishes. => Cuándo termina la clase.
+%%translate es help: Derived from the offering's duration at scheduling time and held rather than recomputed, so a later change to the offering cannot move a session already sold. => Se deriva de la duración de la clase al programar y se conserva en vez de recalcularse, así que un cambio posterior de la clase no puede mover una sesión ya vendida.
+%%translate es help: Places available in this session. => Las plazas disponibles en esta sesión.
+%%translate es help: Seeded from the room's capacity and lowered for classes that need floor space; never raised above the room's. => Parte del aforo de la sala y se reduce en las clases que necesitan espacio; nunca supera el de la sala.
+%%translate es help: scheduled — open for booking; running — started, no longer bookable; completed — attendance taken; cancelled — the studio pulled it, which credits every held booking back. => scheduled: abierta a reservas; running: iniciada, ya no se puede reservar; completed: asistencia tomada; cancelled: el estudio la suspendió, lo que devuelve el crédito de todas las reservas vigentes.
+%%translate es help: Why the studio cancelled. => Por qué la canceló el estudio.
+%%translate es help: Shown to every affected member in the cancellation notice, so it is written for them, not for staff. => Se muestra a cada miembro afectado en el aviso de cancelación, así que se escribe para ellos, no para el personal.
+%%translate es help: When this class session moved to running. => Cuándo esta sesión de clase pasó a en curso.
+%%translate es help: Stamped by the application when the move is made; nobody types it. => La aplicación lo marca al hacer el cambio; nadie lo escribe.
+%%translate es help: When this class session moved to cancelled. => Cuándo esta sesión de clase pasó a cancelada.
+%%translate es help: When this class session moved to completed. => Cuándo esta sesión de clase pasó a completada.
+%%translate es help: One member's place in one session. => La plaza de un miembro en una sesión.
+%%translate es help: Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show. => Se crea al ocupar la plaza; queda cerrada una vez asistida, cancelada, perdida o marcada como ausencia.
+%%translate es help: The session the place is held in. => La sesión en la que se ocupa la plaza.
+%%translate es help: Never changed — moving to another session is a cancellation and a new booking, so the credit accounting stays honest. => Nunca cambia: pasar a otra sesión es cancelar y reservar de nuevo, para que la contabilidad de créditos sea fiel.
+%%translate es help: Who holds the place. => Quién ocupa la plaza.
+%%translate es help: A booking may not be transferred between members; the studio's insurance names the attendee. => Una reserva no puede transferirse entre miembros; el seguro del estudio identifica al asistente.
+%%translate es help: The pack the credit was drawn from. => El bono del que se descontó el crédito.
+%%translate es help: Blank for a drop-in place paid at the door, which is why it is optional. => Queda en blanco en una plaza suelta pagada en la puerta, por eso es opcional.
+%%translate es help: held — the place is reserved; attended — the member came; cancelled — released before the cutoff, credit returned; forfeited — released after the cutoff, credit kept; no_show — never cancelled and never attended, credit kept and counted toward suspension. => held: la plaza está reservada; attended: el miembro vino; cancelled: liberada antes del plazo, crédito devuelto; forfeited: liberada después del plazo, crédito retenido; no_show: ni cancelada ni asistida, crédito retenido y computado para la suspensión.
+%%translate es help: When the place was taken. => Cuándo se ocupó la plaza.
+%%translate es help: Sets the member's position if the booking is later cancelled and the waitlist promotes in join order. => Fija la posición del miembro si luego se cancela la reserva y la lista de espera asciende por orden de entrada.
+%%translate es help: When the member released the place. => Cuándo el miembro liberó la plaza.
+%%translate es help: Compared against the session's start to decide cancelled versus forfeited, so it is the field the cutoff rule reads. => Se compara con el inicio de la sesión para decidir entre cancelada y perdida, así que es el campo que lee la regla del plazo.
+%%translate es help: Set when a manager returns a credit that the cutoff rule had forfeited. => Se activa cuando un responsable devuelve un crédito que la regla del plazo había retenido.
+%%translate es help: Every waiver appears on the monthly exceptions report. => Cada exención aparece en el informe mensual de excepciones.
+%%translate es help: Why the forfeit was waived. => Por qué se eximió la retención.
+%%translate es help: Required whenever fee_waived is set — an unexplained waiver is the one the auditor asks about. => Obligatorio siempre que fee_waived esté activado: una exención sin explicación es la que pregunta el auditor.
+%%translate es help: When this booking moved to attended. => Cuándo esta reserva pasó a asistida.
+%%translate es help: When this booking moved to forfeited. => Cuándo esta reserva pasó a perdida.
+%%translate es help: When this booking moved to no show. => Cuándo esta reserva pasó a ausencia.
+%%translate es help: A member's position in the queue for a full session. => La posición de un miembro en la cola de una sesión completa.
+%%translate es help: Promoted to a Booking in join order when a place is released. => Se asciende a Reserva por orden de entrada cuando se libera una plaza.
+%%translate es help: The full session being waited for. => La sesión completa por la que se espera.
+%%translate es help: This is the link back to the parent record, so the entry appears as a tab on the session rather than a screen of its own. => Es el vínculo con el registro principal, así que la entrada aparece como pestaña de la sesión y no como pantalla propia.
+%%translate es help: Who is waiting. => Quién está esperando.
+%%translate es help: A member may hold only one entry per session. => Un miembro solo puede tener una entrada por sesión.
+%%translate es help: Place in the queue, lowest first. => La posición en la cola; primero el más bajo.
+%%translate es help: Assigned on joining and never renumbered, so a promotion cannot quietly reorder the people behind it. => Se asigna al entrar y nunca se renumera, para que un ascenso no pueda reordenar en silencio a los de detrás.
+%%translate es help: waiting — still queued; promoted — a place was released and a Booking now exists; expired — the session started before a place came free. => waiting: sigue en cola; promoted: se liberó una plaza y ya existe una Reserva; expired: la sesión empezó antes de que quedara libre una plaza.
+%%translate es help: When the member joined the queue. => Cuándo el miembro entró en la cola.
+%%translate es help: The tiebreaker when two entries somehow share a position. => Es el desempate cuando dos entradas comparten de algún modo una posición.
+%%translate es help: A block of prepaid class credits bought by a member. => Un paquete de créditos de clases prepagados que compra un miembro.
+%%translate es help: Credits are drawn down by bookings and expire on a fixed date. => Los créditos se consumen con las reservas y caducan en una fecha fija.
+%%translate es help: Who owns the credits. => A quién pertenecen los créditos.
+%%translate es help: Packs are not transferable between members, including within a household. => Los bonos no son transferibles entre miembros, tampoco dentro de una misma familia.
+%%translate es help: How many credits were bought. => Cuántos créditos se compraron.
+%%translate es help: Never changes — a top-up is a second pack, which keeps each pack's expiry independent. => Nunca cambia: una recarga es un segundo bono, así cada uno mantiene su caducidad.
+%%translate es help: Credits still available. => Los créditos aún disponibles.
+%%translate es help: Decremented when a booking is held and returned when a booking is cancelled before the cutoff, but not when it is forfeited. => Se descuenta al reservar y se devuelve al cancelar antes del plazo, pero no cuando la plaza se pierde.
+%%translate es help: The date of purchase. => La fecha de compra.
+%%translate es help: The expiry is measured from here, so a backdated purchase shortens the pack. => La caducidad se cuenta desde aquí, así que una compra con fecha atrasada acorta el bono.
+%%translate es help: The last date a credit may be spent. => La última fecha en que puede gastarse un crédito.
+%%translate es help: Booking a session that starts after this date is refused even when credits remain. => Se rechaza reservar una sesión que empiece después de esta fecha, aunque queden créditos.
+%%translate es help: active — credits available and unexpired; exhausted — every credit spent; expired — the date passed with credits unspent, which the studio does not refund. => active: créditos disponibles y sin caducar; exhausted: todos los créditos gastados; expired: la fecha pasó con créditos sin usar, que el estudio no reembolsa.
+%%translate es help: Money received against a class pack. => Dinero recibido por un bono de clases.
+%%translate es help: Recorded once and never edited; a correction is a second, offsetting record. => Se registra una vez y no se edita; una corrección es un segundo registro que la compensa.
+%%translate es help: The pack this money bought. => El bono que se pagó con este dinero.
+%%translate es help: One pack may be settled by more than one payment where the studio allowed a split. => Un bono puede liquidarse con más de un pago cuando el estudio permitió fraccionarlo.
+%%translate es help: The sum received, gross, in studio currency. => La suma recibida, bruta, en la moneda del estudio.
+%%translate es help: Never edited — a correction is a second, negative record so the trail stays intact. => Nunca se edita: una corrección es un segundo registro negativo para que el rastro quede intacto.
+%%translate es help: card — taken at the desk or online; cash — counted into the till and reconciled nightly; bank_transfer — matched against the statement, so it may be recorded days after the pack was issued. => card: cobrado en el mostrador o en línea; cash: contado en la caja y conciliado cada noche; bank_transfer: cotejado con el extracto, así que puede registrarse días después de emitir el bono.
+%%translate es help: When the money actually arrived, not when it was keyed in. => Cuándo llegó realmente el dinero, no cuándo se introdujo.
+%%translate es help: Bank transfers are commonly recorded late and the reconciliation depends on this distinction. => Las transferencias suelen registrarse tarde y la conciliación depende de esta distinción.
+%%translate es help: The card authorisation code or bank reference used to match the payment against the statement. => El código de autorización de la tarjeta o la referencia bancaria con la que se coteja el pago con el extracto.
+%%translate es help: Optional for cash, where there is nothing to match. => Opcional en efectivo, donde no hay nada que cotejar.
+%%translate es help: Who the member is and how the studio reaches them about bookings and waitlist offers. => Quién es el miembro y cómo le contacta el estudio sobre reservas y ofertas de la lista de espera.
+%%translate es help: When they joined and whether they agreed to hear about new classes. => Cuándo se unió y si aceptó que le informen de clases nuevas.
+%%translate es help: Who teaches, how members reach them, and whether they can still be scheduled. => Quién enseña, cómo le contactan los miembros y si aún puede programársele.
+%%translate es help: The studio room, the code on its door, and how many dancers it safely holds. => La sala del estudio, el código de su puerta y cuántos bailarines admite con seguridad.
+%%translate es help: What the class is, the level it is pitched at, and what one attendance costs in credits. => Qué es la clase, el nivel al que se dirige y cuántos créditos cuesta una asistencia.
+%%translate es help: Which class is taught, where, by whom, and whether it is going ahead. => Qué clase se imparte, dónde, por quién y si se va a celebrar.
+%%translate es help: When the session runs and how many can book it — never more than the room holds. => Cuándo se celebra la sesión y cuántos pueden reservarla: nunca más de los que admite la sala.
+%%translate es help: Why the studio called the session off; every booking on it is refunded when this is set. => Por qué el estudio suspendió la sesión; al indicarlo se reembolsan todas sus reservas.
+%%translate es help: Who booked which session, the pack paying for it, and where the booking stands. => Quién reservó qué sesión, el bono que la paga y en qué estado está la reserva.
+%%translate es help: Whether a late-cancellation fee was waived, and the reason the front desk gave. => Si se eximió la penalización por cancelación tardía y el motivo que dio recepción.
+%%translate es help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered. => Quién espera una sesión completa, su puesto en la cola y si se le ha ofrecido plaza.
+%%translate es help: The bundle of credits a member bought and how many are left to spend. => El paquete de créditos que compró un miembro y cuántos le quedan por gastar.
+%%translate es help: When the pack was bought and the day unused credits lapse. => Cuándo se compró el bono y el día en que caducan los créditos sin usar.
+%%translate es help: The money received for a pack — how much, how it was paid, and the reference the bank shows. => El dinero recibido por un bono: cuánto, cómo se pagó y la referencia que muestra el banco.
+%%translate es help: When this class session reached each status, stamped by the application as the record moves; the status itself is shown in the header. => Cuándo esta sesión de clase alcanzó cada estado, marcado por la aplicación al avanzar el registro; el estado se muestra en la cabecera.
+%%translate es help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header. => Cuándo esta reserva alcanzó cada estado, marcado por la aplicación al avanzar el registro; el estado se muestra en la cabecera.
+%%translate fr help: A person who buys class packs and books places in sessions. => Une personne qui achète des carnets de cours et réserve des places aux séances.
+%%translate fr help: Created at first sign-up and kept after their last booking so attendance history survives. => Créé à la première inscription et conservé après la dernière réservation pour préserver l’historique de présence.
+%%translate fr help: The address all booking confirmations and cancellation notices go to. => L’adresse qui reçoit toutes les confirmations de réservation et les avis d’annulation.
+%%translate fr help: Unique — a second sign-up with the same address updates the existing member rather than creating a rival record. => Unique : une seconde inscription avec la même adresse met à jour le membre existant au lieu de créer un doublon.
+%%translate fr help: The name shown on the instructor's attendance sheet. => Le nom affiché sur la feuille de présence de l’instructeur.
+%%translate fr help: Stored as one field because the studio prints it, never sorts by surname. => Stocké dans un seul champ, car le studio l’imprime et ne trie jamais par nom de famille.
+%%translate fr help: Used only for same-day cancellations, where email is too slow to be worth sending. => Utilisé uniquement pour les annulations le jour même, quand l’e-mail est trop lent pour être utile.
+%%translate fr help: Optional; most members never supply one. => Facultatif ; la plupart des membres n’en fournissent pas.
+%%translate fr help: active — may book; lapsed — no active pack, still visible for re-engagement; suspended — barred from booking after repeated no-shows, cleared by a manager. => active : peut réserver ; lapsed : aucun carnet actif, toujours visible pour la relance ; suspended : interdit de réservation après des absences répétées, levé par un responsable.
+%%translate fr help: The date of first sign-up. => La date de la première inscription.
+%%translate fr help: Drives the loyalty reporting and never changes, even if the member lapses and returns. => Alimente les rapports de fidélité et ne change jamais, même si le membre part puis revient.
+%%translate fr help: Consent to receive class announcements. => Consentement à recevoir les annonces de cours.
+%%translate fr help: Must be set by the member, never by staff; cleared on request and the clearing is audited. => Doit être défini par le membre, jamais par le personnel ; retiré sur demande, et ce retrait est tracé.
+%%translate fr help: A teacher the studio schedules against sessions. => Un enseignant que le studio programme sur les séances.
+%%translate fr help: Kept separate from Member because an instructor may also attend classes as a member. => Distinct de Membre, car un instructeur peut aussi suivre des cours en tant que membre.
+%%translate fr help: The address the weekly teaching rota is sent to. => L’adresse à laquelle est envoyé le planning hebdomadaire des cours.
+%%translate fr help: Unique per instructor. => Unique pour chaque instructeur.
+%%translate fr help: The name shown on the public timetable beside each session. => Le nom affiché sur le planning public à côté de chaque séance.
+%%translate fr help: The short paragraph shown on the timetable when a member taps the instructor's name. => Le court paragraphe affiché sur le planning lorsqu’un membre touche le nom de l’instructeur.
+%%translate fr help: Optional; blank hides the panel entirely. => Facultatif ; s’il est vide, le panneau est entièrement masqué.
+%%translate fr help: A physical studio space with a capacity. => Un espace physique du studio doté d’une capacité.
+%%translate fr help: The capacity is the ceiling a session's bookable places are set from. => La capacité est le plafond à partir duquel sont fixées les places réservables d’une séance.
+%%translate fr help: The short label staff use on the printed timetable, e.g. STU1. => L’étiquette courte utilisée par le personnel sur le planning imprimé, p. ex. STU1.
+%%translate fr help: Unique, and stable — it is written on the door. => Unique et stable : il est inscrit sur la porte.
+%%translate fr help: The full room name shown to members, e.g. "Main Studio". => Le nom complet de la salle affiché aux membres, p. ex. « Main Studio ».
+%%translate fr help: The maximum number of people the room legally holds. => Le nombre maximal de personnes que la salle peut légalement accueillir.
+%%translate fr help: A session's own capacity may be lower but is never allowed above this. => La capacité d’une séance peut être inférieure, mais jamais supérieure à celle-ci.
+%%translate fr help: A class the studio sells — a name, a level and a duration. => Un cours vendu par le studio : un nom, un niveau et une durée.
+%%translate fr help: Distinct from the individual sessions it is scheduled as. => Distinct des séances individuelles au cours desquelles il est programmé.
+%%translate fr help: The short code used on the timetable and in reporting, e.g. BALLET-1. => Le code court utilisé sur le planning et dans les rapports, p. ex. BALLET-1.
+%%translate fr help: Unique and stable across terms. => Unique et stable d’un trimestre à l’autre.
+%%translate fr help: The class name members see when browsing the timetable. => Le nom du cours que voient les membres en parcourant le planning.
+%%translate fr help: beginner — no experience assumed; improver — one term completed; intermediate — assessed by an instructor; advanced — invitation only. => beginner : aucune expérience requise ; improver : un trimestre effectué ; intermediate : évalué par un instructeur ; advanced : sur invitation uniquement.
+%%translate fr help: The booking rule reads this against the member's history. => La règle de réservation le confronte à l’historique du membre.
+%%translate fr help: How long a session of this class runs. => La durée d’une séance de ce cours.
+%%translate fr help: Used to compute a session's end time when it is scheduled, so a change here does not move sessions already booked. => Sert à calculer l’heure de fin d’une séance lors de sa programmation ; une modification ne déplace donc pas les séances déjà réservées.
+%%translate fr help: How many pack credits one place in this class costs. => Le nombre de crédits de carnet que coûte une place à ce cours.
+%%translate fr help: Advanced classes cost more than one; the booking rule refuses when the pack cannot cover it. => Les cours avancés en coûtent plusieurs ; la règle de réservation refuse lorsque le carnet ne suffit pas.
+%%translate fr help: One dated, timed occurrence of an offering, in a room, taught by an instructor. => Une occurrence datée et horodatée d’un cours, dans une salle, donnée par un instructeur.
+%%translate fr help: This is the thing a member actually books. => C’est ce qu’un membre réserve réellement.
+%%translate fr help: The class being taught. => Le cours dispensé.
+%%translate fr help: Fixed at scheduling — moving a session to a different class is a cancellation and a new session, because the members who booked chose the class. => Fixé à la programmation : changer le cours d’une séance équivaut à une annulation et à une nouvelle séance, car les membres inscrits ont choisi le cours.
+%%translate fr help: Where the session runs. => Le lieu où se tient la séance.
+%%translate fr help: Changing it after bookings exist notifies every booked member, because the room is on the door they walk to. => Le modifier après des réservations prévient tous les inscrits, car la salle est la porte vers laquelle ils se rendent.
+%%translate fr help: Who teaches it. => La personne qui l’enseigne.
+%%translate fr help: A substitution is an edit here and is deliberately not a cancellation — the class still runs. => Un remplacement est une modification ici et, volontairement, pas une annulation : le cours a toujours lieu.
+%%translate fr help: When the class begins, in studio local time. => L’heure de début du cours, à l’heure locale du studio.
+%%translate fr help: The cancellation cutoff is measured back from this, so it is the field the forfeit rule reads. => Le délai d’annulation se calcule à rebours à partir d’ici ; c’est donc le champ que lit la règle de perte du crédit.
+%%translate fr help: When the class finishes. => L’heure de fin du cours.
+%%translate fr help: Derived from the offering's duration at scheduling time and held rather than recomputed, so a later change to the offering cannot move a session already sold. => Calculée à partir de la durée du cours lors de la programmation puis conservée, de sorte qu’un changement ultérieur ne peut déplacer une séance déjà vendue.
+%%translate fr help: Places available in this session. => Les places disponibles pour cette séance.
+%%translate fr help: Seeded from the room's capacity and lowered for classes that need floor space; never raised above the room's. => Initialisées avec la capacité de la salle et réduites pour les cours demandant de l’espace ; jamais au-delà de celle-ci.
+%%translate fr help: scheduled — open for booking; running — started, no longer bookable; completed — attendance taken; cancelled — the studio pulled it, which credits every held booking back. => scheduled : ouverte à la réservation ; running : commencée, plus réservable ; completed : présences relevées ; cancelled : annulée par le studio, ce qui recrédite toutes les réservations en cours.
+%%translate fr help: Why the studio cancelled. => Pourquoi le studio a annulé.
+%%translate fr help: Shown to every affected member in the cancellation notice, so it is written for them, not for staff. => Affiché à chaque membre concerné dans l’avis d’annulation : il est donc rédigé pour eux, pas pour le personnel.
+%%translate fr help: When this class session moved to running. => Date à laquelle cette séance est passée en cours.
+%%translate fr help: Stamped by the application when the move is made; nobody types it. => L’application l’horodate au moment du changement ; personne ne le saisit.
+%%translate fr help: When this class session moved to cancelled. => Date à laquelle cette séance a été annulée.
+%%translate fr help: When this class session moved to completed. => Date à laquelle cette séance a été terminée.
+%%translate fr help: One member's place in one session. => La place d’un membre dans une séance.
+%%translate fr help: Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show. => Créée à la prise de la place ; définitive une fois honorée, annulée, perdue ou marquée absente.
+%%translate fr help: The session the place is held in. => La séance dans laquelle la place est réservée.
+%%translate fr help: Never changed — moving to another session is a cancellation and a new booking, so the credit accounting stays honest. => Jamais modifiée : changer de séance, c’est annuler puis réserver à nouveau, afin que le décompte des crédits reste honnête.
+%%translate fr help: Who holds the place. => La personne qui détient la place.
+%%translate fr help: A booking may not be transferred between members; the studio's insurance names the attendee. => Une réservation ne peut pas être cédée entre membres ; l’assurance du studio désigne nommément le participant.
+%%translate fr help: The pack the credit was drawn from. => Le carnet sur lequel le crédit a été prélevé.
+%%translate fr help: Blank for a drop-in place paid at the door, which is why it is optional. => Vide pour une place à l’unité payée sur place, d’où son caractère facultatif.
+%%translate fr help: held — the place is reserved; attended — the member came; cancelled — released before the cutoff, credit returned; forfeited — released after the cutoff, credit kept; no_show — never cancelled and never attended, credit kept and counted toward suspension. => held : la place est réservée ; attended : le membre est venu ; cancelled : libérée avant le délai, crédit rendu ; forfeited : libérée après le délai, crédit conservé ; no_show : ni annulée ni honorée, crédit conservé et compté pour la suspension.
+%%translate fr help: When the place was taken. => Le moment où la place a été prise.
+%%translate fr help: Sets the member's position if the booking is later cancelled and the waitlist promotes in join order. => Fixe le rang du membre si la réservation est ensuite annulée et que la liste d’attente avance par ordre d’inscription.
+%%translate fr help: When the member released the place. => Le moment où le membre a libéré la place.
+%%translate fr help: Compared against the session's start to decide cancelled versus forfeited, so it is the field the cutoff rule reads. => Comparé au début de la séance pour trancher entre annulée et perdue ; c’est donc le champ que lit la règle du délai.
+%%translate fr help: Set when a manager returns a credit that the cutoff rule had forfeited. => Coché lorsqu’un responsable restitue un crédit que la règle du délai avait retenu.
+%%translate fr help: Every waiver appears on the monthly exceptions report. => Chaque dérogation figure dans le rapport mensuel des exceptions.
+%%translate fr help: Why the forfeit was waived. => La raison pour laquelle la retenue a été levée.
+%%translate fr help: Required whenever fee_waived is set — an unexplained waiver is the one the auditor asks about. => Obligatoire dès que fee_waived est coché : une dérogation inexpliquée est celle sur laquelle l’auditeur interroge.
+%%translate fr help: When this booking moved to attended. => Date à laquelle cette réservation a été honorée.
+%%translate fr help: When this booking moved to forfeited. => Date à laquelle cette réservation a été perdue.
+%%translate fr help: When this booking moved to no show. => Date à laquelle cette réservation a été marquée absente.
+%%translate fr help: A member's position in the queue for a full session. => Le rang d’un membre dans la file d’une séance complète.
+%%translate fr help: Promoted to a Booking in join order when a place is released. => Promu en Réservation par ordre d’inscription lorsqu’une place se libère.
+%%translate fr help: The full session being waited for. => La séance complète pour laquelle on attend.
+%%translate fr help: This is the link back to the parent record, so the entry appears as a tab on the session rather than a screen of its own. => C’est le lien vers l’enregistrement parent : l’entrée apparaît donc comme un onglet de la séance et non comme un écran distinct.
+%%translate fr help: Who is waiting. => La personne qui attend.
+%%translate fr help: A member may hold only one entry per session. => Un membre ne peut avoir qu’une seule entrée par séance.
+%%translate fr help: Place in the queue, lowest first. => Le rang dans la file, le plus petit d’abord.
+%%translate fr help: Assigned on joining and never renumbered, so a promotion cannot quietly reorder the people behind it. => Attribué à l’inscription et jamais renuméroté, pour qu’une promotion ne puisse pas réordonner discrètement les suivants.
+%%translate fr help: waiting — still queued; promoted — a place was released and a Booking now exists; expired — the session started before a place came free. => waiting : toujours en file ; promoted : une place s’est libérée et une Réservation existe ; expired : la séance a commencé avant qu’une place se libère.
+%%translate fr help: When the member joined the queue. => Le moment où le membre a rejoint la file.
+%%translate fr help: The tiebreaker when two entries somehow share a position. => Le critère de départage lorsque deux entrées partagent un même rang.
+%%translate fr help: A block of prepaid class credits bought by a member. => Un lot de crédits de cours prépayés acheté par un membre.
+%%translate fr help: Credits are drawn down by bookings and expire on a fixed date. => Les crédits sont consommés par les réservations et expirent à date fixe.
+%%translate fr help: Who owns the credits. => Le propriétaire des crédits.
+%%translate fr help: Packs are not transferable between members, including within a household. => Les carnets ne sont pas transférables entre membres, même au sein d’un foyer.
+%%translate fr help: How many credits were bought. => Le nombre de crédits achetés.
+%%translate fr help: Never changes — a top-up is a second pack, which keeps each pack's expiry independent. => Ne change jamais : une recharge est un second carnet, ce qui garde l’expiration de chacun indépendante.
+%%translate fr help: Credits still available. => Les crédits encore disponibles.
+%%translate fr help: Decremented when a booking is held and returned when a booking is cancelled before the cutoff, but not when it is forfeited. => Diminué à la réservation et restitué en cas d’annulation avant le délai, mais pas lorsque la place est perdue.
+%%translate fr help: The date of purchase. => La date d’achat.
+%%translate fr help: The expiry is measured from here, so a backdated purchase shortens the pack. => L’expiration se calcule à partir d’ici : un achat antidaté raccourcit le carnet.
+%%translate fr help: The last date a credit may be spent. => La dernière date à laquelle un crédit peut être utilisé.
+%%translate fr help: Booking a session that starts after this date is refused even when credits remain. => La réservation d’une séance commençant après cette date est refusée, même s’il reste des crédits.
+%%translate fr help: active — credits available and unexpired; exhausted — every credit spent; expired — the date passed with credits unspent, which the studio does not refund. => active : crédits disponibles et non expirés ; exhausted : tous les crédits utilisés ; expired : date dépassée avec des crédits restants, non remboursés par le studio.
+%%translate fr help: Money received against a class pack. => L’argent encaissé pour un carnet de cours.
+%%translate fr help: Recorded once and never edited; a correction is a second, offsetting record. => Enregistré une fois et jamais modifié ; une correction est un second enregistrement compensatoire.
+%%translate fr help: The pack this money bought. => Le carnet que cet argent a payé.
+%%translate fr help: One pack may be settled by more than one payment where the studio allowed a split. => Un carnet peut être réglé en plusieurs paiements lorsque le studio a permis de fractionner.
+%%translate fr help: The sum received, gross, in studio currency. => La somme encaissée, brute, dans la devise du studio.
+%%translate fr help: Never edited — a correction is a second, negative record so the trail stays intact. => Jamais modifiée : une correction est un second enregistrement négatif, afin de préserver la piste d’audit.
+%%translate fr help: card — taken at the desk or online; cash — counted into the till and reconciled nightly; bank_transfer — matched against the statement, so it may be recorded days after the pack was issued. => card : encaissé au comptoir ou en ligne ; cash : compté en caisse et rapproché chaque soir ; bank_transfer : rapproché du relevé, donc parfois enregistré des jours après l’émission du carnet.
+%%translate fr help: When the money actually arrived, not when it was keyed in. => La date réelle d’arrivée de l’argent, et non celle de la saisie.
+%%translate fr help: Bank transfers are commonly recorded late and the reconciliation depends on this distinction. => Les virements sont souvent saisis tardivement, et le rapprochement dépend de cette distinction.
+%%translate fr help: The card authorisation code or bank reference used to match the payment against the statement. => Le code d’autorisation de la carte ou la référence bancaire servant à rapprocher le paiement du relevé.
+%%translate fr help: Optional for cash, where there is nothing to match. => Facultative pour les espèces, où il n’y a rien à rapprocher.
+%%translate fr help: Who the member is and how the studio reaches them about bookings and waitlist offers. => Qui est le membre et comment le studio le joint au sujet des réservations et des offres de liste d’attente.
+%%translate fr help: When they joined and whether they agreed to hear about new classes. => Sa date d’inscription et son accord pour être informé des nouveaux cours.
+%%translate fr help: Who teaches, how members reach them, and whether they can still be scheduled. => Qui enseigne, comment les membres le contactent et s’il peut encore être programmé.
+%%translate fr help: The studio room, the code on its door, and how many dancers it safely holds. => La salle du studio, le code sur sa porte et le nombre de danseurs qu’elle accueille en sécurité.
+%%translate fr help: What the class is, the level it is pitched at, and what one attendance costs in credits. => La nature du cours, son niveau et le coût d’une présence en crédits.
+%%translate fr help: Which class is taught, where, by whom, and whether it is going ahead. => Quel cours est donné, où, par qui, et s’il a bien lieu.
+%%translate fr help: When the session runs and how many can book it — never more than the room holds. => La date de la séance et le nombre de réservations possibles, jamais supérieur à la capacité de la salle.
+%%translate fr help: Why the studio called the session off; every booking on it is refunded when this is set. => La raison de l’annulation par le studio ; une fois renseignée, toutes les réservations sont remboursées.
+%%translate fr help: Who booked which session, the pack paying for it, and where the booking stands. => Qui a réservé quelle séance, le carnet qui la paie et l’état de la réservation.
+%%translate fr help: Whether a late-cancellation fee was waived, and the reason the front desk gave. => Indique si la pénalité d’annulation tardive a été levée et le motif donné par l’accueil.
+%%translate fr help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered. => Qui attend une séance complète, son rang dans la file et si une place lui a été proposée.
+%%translate fr help: The bundle of credits a member bought and how many are left to spend. => Le lot de crédits acheté par un membre et le nombre restant à utiliser.
+%%translate fr help: When the pack was bought and the day unused credits lapse. => La date d’achat du carnet et le jour où les crédits inutilisés expirent.
+%%translate fr help: The money received for a pack — how much, how it was paid, and the reference the bank shows. => L’argent reçu pour un carnet : montant, mode de paiement et référence affichée par la banque.
+%%translate fr help: When this class session reached each status, stamped by the application as the record moves; the status itself is shown in the header. => Date à laquelle cette séance a atteint chaque statut, horodatée par l’application ; le statut figure dans l’en-tête.
+%%translate fr help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header. => Date à laquelle cette réservation a atteint chaque statut, horodatée par l’application ; le statut figure dans l’en-tête.
+%%translate zh help: A person who buys class packs and books places in sessions. => 购买课时包并预订课程名额的人。
+%%translate zh help: Created at first sign-up and kept after their last booking so attendance history survives. => 首次注册时创建，最后一次预订后仍保留，以便保存出勤记录。
+%%translate zh help: The address all booking confirmations and cancellation notices go to. => 所有预订确认和取消通知发送到的邮箱。
+%%translate zh help: Unique — a second sign-up with the same address updates the existing member rather than creating a rival record. => 唯一——用同一邮箱再次注册会更新现有会员，而不是创建重复记录。
+%%translate zh help: The name shown on the instructor's attendance sheet. => 教练签到表上显示的姓名。
+%%translate zh help: Stored as one field because the studio prints it, never sorts by surname. => 存为单个字段，因为工作室只打印姓名，从不按姓氏排序。
+%%translate zh help: Used only for same-day cancellations, where email is too slow to be worth sending. => 仅用于当天取消，因为邮件太慢，不值得发送。
+%%translate zh help: Optional; most members never supply one. => 选填；大多数会员不会提供。
+%%translate zh help: active — may book; lapsed — no active pack, still visible for re-engagement; suspended — barred from booking after repeated no-shows, cleared by a manager. => active：可预订；lapsed：无有效课时包，仍可见以便召回；suspended：多次缺席后禁止预订，由经理解除。
+%%translate zh help: The date of first sign-up. => 首次注册日期。
+%%translate zh help: Drives the loyalty reporting and never changes, even if the member lapses and returns. => 用于忠诚度报表，即使会员流失后返回也不改变。
+%%translate zh help: Consent to receive class announcements. => 同意接收课程通知。
+%%translate zh help: Must be set by the member, never by staff; cleared on request and the clearing is audited. => 只能由会员本人设置，员工不得代设；应要求取消，且取消操作会被审计。
+%%translate zh help: A teacher the studio schedules against sessions. => 工作室安排授课的教师。
+%%translate zh help: Kept separate from Member because an instructor may also attend classes as a member. => 与会员分开保存，因为教练也可能以会员身份上课。
+%%translate zh help: The address the weekly teaching rota is sent to. => 每周授课排班表发送到的邮箱。
+%%translate zh help: Unique per instructor. => 每位教练唯一。
+%%translate zh help: The name shown on the public timetable beside each session. => 公开课表上每节课旁显示的姓名。
+%%translate zh help: The short paragraph shown on the timetable when a member taps the instructor's name. => 会员点击教练姓名时课表上显示的简介。
+%%translate zh help: Optional; blank hides the panel entirely. => 选填；留空则整个面板隐藏。
+%%translate zh help: A physical studio space with a capacity. => 有容纳人数限制的实体练功房。
+%%translate zh help: The capacity is the ceiling a session's bookable places are set from. => 容纳人数是课程可预订名额的上限。
+%%translate zh help: The short label staff use on the printed timetable, e.g. STU1. => 员工在打印课表上使用的简称，例如 STU1。
+%%translate zh help: Unique, and stable — it is written on the door. => 唯一且固定——它写在门上。
+%%translate zh help: The full room name shown to members, e.g. "Main Studio". => 向会员显示的教室全称，例如 "Main Studio"。
+%%translate zh help: The maximum number of people the room legally holds. => 该教室法定可容纳的最多人数。
+%%translate zh help: A session's own capacity may be lower but is never allowed above this. => 单节课的名额可以更低，但绝不能超过此值。
+%%translate zh help: A class the studio sells — a name, a level and a duration. => 工作室销售的课程：名称、级别和时长。
+%%translate zh help: Distinct from the individual sessions it is scheduled as. => 与其排期的具体课节相区别。
+%%translate zh help: The short code used on the timetable and in reporting, e.g. BALLET-1. => 课表和报表中使用的短代码，例如 BALLET-1。
+%%translate zh help: Unique and stable across terms. => 唯一，且跨学期保持不变。
+%%translate zh help: The class name members see when browsing the timetable. => 会员浏览课表时看到的课程名称。
+%%translate zh help: beginner — no experience assumed; improver — one term completed; intermediate — assessed by an instructor; advanced — invitation only. => beginner：无需经验；improver：已完成一个学期；intermediate：经教练评估；advanced：仅限受邀。
+%%translate zh help: The booking rule reads this against the member's history. => 预订规则会据此核对会员的历史。
+%%translate zh help: How long a session of this class runs. => 该课程单节课的时长。
+%%translate zh help: Used to compute a session's end time when it is scheduled, so a change here does not move sessions already booked. => 排课时用于计算结束时间，因此在此修改不会影响已被预订的课节。
+%%translate zh help: How many pack credits one place in this class costs. => 该课程一个名额需要多少课时点数。
+%%translate zh help: Advanced classes cost more than one; the booking rule refuses when the pack cannot cover it. => 高级课程需多于一个点数；课时包不足时预订规则会拒绝。
+%%translate zh help: One dated, timed occurrence of an offering, in a room, taught by an instructor. => 课程的一次具体开课：有日期时间、教室和授课教练。
+%%translate zh help: This is the thing a member actually books. => 这才是会员实际预订的对象。
+%%translate zh help: The class being taught. => 所授课程。
+%%translate zh help: Fixed at scheduling — moving a session to a different class is a cancellation and a new session, because the members who booked chose the class. => 排课时即固定——把课节改为另一门课视为取消并新建，因为预订的会员选的是这门课。
+%%translate zh help: Where the session runs. => 课节的上课地点。
+%%translate zh help: Changing it after bookings exist notifies every booked member, because the room is on the door they walk to. => 已有预订后更改会通知所有预订会员，因为教室就是他们要去的那扇门。
+%%translate zh help: Who teaches it. => 授课人。
+%%translate zh help: A substitution is an edit here and is deliberately not a cancellation — the class still runs. => 代课只需在此修改，刻意不视为取消——课程照常进行。
+%%translate zh help: When the class begins, in studio local time. => 开课时间（工作室当地时间）。
+%%translate zh help: The cancellation cutoff is measured back from this, so it is the field the forfeit rule reads. => 取消截止时间从此向前推算，因此扣点规则读取该字段。
+%%translate zh help: When the class finishes. => 下课时间。
+%%translate zh help: Derived from the offering's duration at scheduling time and held rather than recomputed, so a later change to the offering cannot move a session already sold. => 排课时按课程时长推算并固定保存，而非重新计算，因此之后修改课程不会影响已售出的课节。
+%%translate zh help: Places available in this session. => 本节课的可预订名额。
+%%translate zh help: Seeded from the room's capacity and lowered for classes that need floor space; never raised above the room's. => 初始取教室容纳人数，需要活动空间的课程可调低；绝不高于教室上限。
+%%translate zh help: scheduled — open for booking; running — started, no longer bookable; completed — attendance taken; cancelled — the studio pulled it, which credits every held booking back. => scheduled：开放预订；running：已开课，不可再订；completed：已点名；cancelled：工作室取消，所有在订名额退还点数。
+%%translate zh help: Why the studio cancelled. => 工作室取消的原因。
+%%translate zh help: Shown to every affected member in the cancellation notice, so it is written for them, not for staff. => 会在取消通知中展示给每位受影响会员，因此应面向会员而非员工撰写。
+%%translate zh help: When this class session moved to running. => 该课节进入进行中的时间。
+%%translate zh help: Stamped by the application when the move is made; nobody types it. => 由应用在状态变更时自动记录，无需手工输入。
+%%translate zh help: When this class session moved to cancelled. => 该课节取消的时间。
+%%translate zh help: When this class session moved to completed. => 该课节完成的时间。
+%%translate zh help: One member's place in one session. => 一位会员在一节课中的名额。
+%%translate zh help: Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show. => 占位时创建；一旦出席、取消、扣点或记为缺席即为终态。
+%%translate zh help: The session the place is held in. => 名额所在的课节。
+%%translate zh help: Never changed — moving to another session is a cancellation and a new booking, so the credit accounting stays honest. => 永不更改——换课须取消后重新预订，以保证点数账目准确。
+%%translate zh help: Who holds the place. => 名额持有人。
+%%translate zh help: A booking may not be transferred between members; the studio's insurance names the attendee. => 预订不可在会员间转让；工作室保险指明到场者姓名。
+%%translate zh help: The pack the credit was drawn from. => 扣减点数的课时包。
+%%translate zh help: Blank for a drop-in place paid at the door, which is why it is optional. => 现场付费的单次名额留空，因此为选填。
+%%translate zh help: held — the place is reserved; attended — the member came; cancelled — released before the cutoff, credit returned; forfeited — released after the cutoff, credit kept; no_show — never cancelled and never attended, credit kept and counted toward suspension. => held：名额已保留；attended：会员已出席；cancelled：截止前取消，退还点数；forfeited：截止后取消，扣除点数；no_show：未取消也未出席，扣除点数并计入停权。
+%%translate zh help: When the place was taken. => 占位时间。
+%%translate zh help: Sets the member's position if the booking is later cancelled and the waitlist promotes in join order. => 若预订后续取消、候补按加入顺序递补，它决定会员的排位。
+%%translate zh help: When the member released the place. => 会员释放名额的时间。
+%%translate zh help: Compared against the session's start to decide cancelled versus forfeited, so it is the field the cutoff rule reads. => 与课节开始时间比较，以判定为取消还是扣点，因此截止规则读取该字段。
+%%translate zh help: Set when a manager returns a credit that the cutoff rule had forfeited. => 当经理退还被截止规则扣除的点数时设置。
+%%translate zh help: Every waiver appears on the monthly exceptions report. => 每一次豁免都会出现在月度例外报表中。
+%%translate zh help: Why the forfeit was waived. => 豁免扣点的原因。
+%%translate zh help: Required whenever fee_waived is set — an unexplained waiver is the one the auditor asks about. => 只要设置了 fee_waived 就必填——审计员追问的正是没有解释的豁免。
+%%translate zh help: When this booking moved to attended. => 该预订记为出席的时间。
+%%translate zh help: When this booking moved to forfeited. => 该预订记为扣点的时间。
+%%translate zh help: When this booking moved to no show. => 该预订记为缺席的时间。
+%%translate zh help: A member's position in the queue for a full session. => 会员在满员课节候补队列中的位置。
+%%translate zh help: Promoted to a Booking in join order when a place is released. => 有名额释放时按加入顺序转为预订。
+%%translate zh help: The full session being waited for. => 所候补的满员课节。
+%%translate zh help: This is the link back to the parent record, so the entry appears as a tab on the session rather than a screen of its own. => 这是指向父记录的关联，因此该条目以课节的页签显示，而非单独页面。
+%%translate zh help: Who is waiting. => 候补人。
+%%translate zh help: A member may hold only one entry per session. => 每位会员每节课只能有一条候补。
+%%translate zh help: Place in the queue, lowest first. => 队列位置，数字小者优先。
+%%translate zh help: Assigned on joining and never renumbered, so a promotion cannot quietly reorder the people behind it. => 加入时分配且永不重排，以免递补悄然打乱后面人的顺序。
+%%translate zh help: waiting — still queued; promoted — a place was released and a Booking now exists; expired — the session started before a place came free. => waiting：仍在排队；promoted：名额释放且已生成预订；expired：开课前一直没有名额。
+%%translate zh help: When the member joined the queue. => 会员加入候补的时间。
+%%translate zh help: The tiebreaker when two entries somehow share a position. => 当两条记录排位相同时用于决定先后。
+%%translate zh help: A block of prepaid class credits bought by a member. => 会员购买的一组预付课时点数。
+%%translate zh help: Credits are drawn down by bookings and expire on a fixed date. => 点数随预订扣减，并在固定日期过期。
+%%translate zh help: Who owns the credits. => 点数归属人。
+%%translate zh help: Packs are not transferable between members, including within a household. => 课时包不可在会员间转让，家庭成员之间也不行。
+%%translate zh help: How many credits were bought. => 购买的点数数量。
+%%translate zh help: Never changes — a top-up is a second pack, which keeps each pack's expiry independent. => 永不更改——续充是另一个课时包，各包有效期相互独立。
+%%translate zh help: Credits still available. => 剩余可用点数。
+%%translate zh help: Decremented when a booking is held and returned when a booking is cancelled before the cutoff, but not when it is forfeited. => 预订时扣减，截止前取消则退还，扣点时不退。
+%%translate zh help: The date of purchase. => 购买日期。
+%%translate zh help: The expiry is measured from here, so a backdated purchase shortens the pack. => 有效期从此起算，因此倒填购买日期会缩短课时包期限。
+%%translate zh help: The last date a credit may be spent. => 点数可使用的最后日期。
+%%translate zh help: Booking a session that starts after this date is refused even when credits remain. => 即使还有点数，也不能预订此日期之后开始的课节。
+%%translate zh help: active — credits available and unexpired; exhausted — every credit spent; expired — the date passed with credits unspent, which the studio does not refund. => active：有未过期的可用点数；exhausted：点数已用完；expired：过期时仍有未用点数，工作室不退款。
+%%translate zh help: Money received against a class pack. => 为课时包收取的款项。
+%%translate zh help: Recorded once and never edited; a correction is a second, offsetting record. => 只记录一次且不可编辑；更正需另记一条冲销记录。
+%%translate zh help: The pack this money bought. => 这笔钱所购的课时包。
+%%translate zh help: One pack may be settled by more than one payment where the studio allowed a split. => 工作室允许分期时，一个课时包可由多笔付款结清。
+%%translate zh help: The sum received, gross, in studio currency. => 收款总额（含税费），以工作室货币计。
+%%translate zh help: Never edited — a correction is a second, negative record so the trail stays intact. => 从不编辑——更正以另一条负数记录完成，保证轨迹完整。
+%%translate zh help: card — taken at the desk or online; cash — counted into the till and reconciled nightly; bank_transfer — matched against the statement, so it may be recorded days after the pack was issued. => card：前台或在线收款；cash：清点入钱箱并每晚对账；bank_transfer：与银行流水核对，可能在课时包发出数天后才记录。
+%%translate zh help: When the money actually arrived, not when it was keyed in. => 款项实际到账时间，而非录入时间。
+%%translate zh help: Bank transfers are commonly recorded late and the reconciliation depends on this distinction. => 银行转账常常补录，对账依赖这一区分。
+%%translate zh help: The card authorisation code or bank reference used to match the payment against the statement. => 用于与流水核对付款的刷卡授权码或银行参考号。
+%%translate zh help: Optional for cash, where there is nothing to match. => 现金付款可不填，因为无可核对。
+%%translate zh help: Who the member is and how the studio reaches them about bookings and waitlist offers. => 会员身份，以及工作室就预订和候补名额联系他的方式。
+%%translate zh help: When they joined and whether they agreed to hear about new classes. => 加入时间，以及是否同意接收新课消息。
+%%translate zh help: Who teaches, how members reach them, and whether they can still be scheduled. => 授课人、会员联系方式以及是否仍可排课。
+%%translate zh help: The studio room, the code on its door, and how many dancers it safely holds. => 练功房、门上代码及可安全容纳的舞者人数。
+%%translate zh help: What the class is, the level it is pitched at, and what one attendance costs in credits. => 课程内容、面向级别以及一次出席消耗的点数。
+%%translate zh help: Which class is taught, where, by whom, and whether it is going ahead. => 所授课程、地点、授课人以及是否如期举行。
+%%translate zh help: When the session runs and how many can book it — never more than the room holds. => 课节时间及可预订人数——绝不超过教室容量。
+%%translate zh help: Why the studio called the session off; every booking on it is refunded when this is set. => 工作室取消课节的原因；填写后该课节所有预订予以退还。
+%%translate zh help: Who booked which session, the pack paying for it, and where the booking stands. => 预订人、课节、支付用的课时包以及预订状态。
+%%translate zh help: Whether a late-cancellation fee was waived, and the reason the front desk gave. => 是否豁免迟取消扣费，以及前台给出的理由。
+%%translate zh help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered. => 候补满员课节的人、排位以及是否已提供名额。
+%%translate zh help: The bundle of credits a member bought and how many are left to spend. => 会员购买的点数包及剩余可用数量。
+%%translate zh help: When the pack was bought and the day unused credits lapse. => 课时包购买时间及未用点数的失效日。
+%%translate zh help: The money received for a pack — how much, how it was paid, and the reference the bank shows. => 课时包收款：金额、支付方式及银行参考号。
+%%translate zh help: When this class session reached each status, stamped by the application as the record moves; the status itself is shown in the header. => 课节到达各状态的时间，由应用在流转时记录；当前状态显示在页眉。
+%%translate zh help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header. => 预订到达各状态的时间，由应用在流转时记录；当前状态显示在页眉。
+%%translate hi help: A person who buys class packs and books places in sessions. => वह व्यक्ति जो क्लास पैक खरीदता है और सत्रों में सीट बुक करता है।
+%%translate hi help: Created at first sign-up and kept after their last booking so attendance history survives. => पहले पंजीकरण पर बनता है और आखिरी बुकिंग के बाद भी रहता है ताकि उपस्थिति का इतिहास बना रहे।
+%%translate hi help: The address all booking confirmations and cancellation notices go to. => वह पता जिस पर सभी बुकिंग पुष्टि और रद्दीकरण सूचनाएँ जाती हैं।
+%%translate hi help: Unique — a second sign-up with the same address updates the existing member rather than creating a rival record. => अद्वितीय: उसी पते से दूसरा पंजीकरण नया रिकॉर्ड बनाने के बजाय मौजूदा सदस्य को अपडेट करता है।
+%%translate hi help: The name shown on the instructor's attendance sheet. => प्रशिक्षक की उपस्थिति-सूची पर दिखने वाला नाम।
+%%translate hi help: Stored as one field because the studio prints it, never sorts by surname. => एक ही फ़ील्ड में रखा जाता है क्योंकि स्टूडियो इसे छापता है, उपनाम से क्रम नहीं लगाता।
+%%translate hi help: Used only for same-day cancellations, where email is too slow to be worth sending. => केवल उसी दिन के रद्दीकरण के लिए, जब ईमेल इतना धीमा हो कि भेजना बेकार हो।
+%%translate hi help: Optional; most members never supply one. => वैकल्पिक; अधिकतर सदस्य नहीं देते।
+%%translate hi help: active — may book; lapsed — no active pack, still visible for re-engagement; suspended — barred from booking after repeated no-shows, cleared by a manager. => active: बुक कर सकता है; lapsed: कोई सक्रिय पैक नहीं, दोबारा जोड़ने के लिए दिखता है; suspended: बार-बार अनुपस्थिति के बाद बुकिंग बंद, प्रबंधक हटाता है।
+%%translate hi help: The date of first sign-up. => पहले पंजीकरण की तारीख।
+%%translate hi help: Drives the loyalty reporting and never changes, even if the member lapses and returns. => निष्ठा रिपोर्टिंग इसी से चलती है और यह कभी नहीं बदलता, भले सदस्य छोड़कर लौटे।
+%%translate hi help: Consent to receive class announcements. => कक्षा घोषणाएँ पाने की सहमति।
+%%translate hi help: Must be set by the member, never by staff; cleared on request and the clearing is audited. => इसे सदस्य ही लगाए, कर्मचारी कभी नहीं; अनुरोध पर हटाया जाता है और हटाना ऑडिट में दर्ज होता है।
+%%translate hi help: A teacher the studio schedules against sessions. => वह शिक्षक जिसे स्टूडियो सत्रों में लगाता है।
+%%translate hi help: Kept separate from Member because an instructor may also attend classes as a member. => सदस्य से अलग रखा जाता है क्योंकि प्रशिक्षक सदस्य के रूप में भी कक्षा में आ सकता है।
+%%translate hi help: The address the weekly teaching rota is sent to. => वह पता जिस पर साप्ताहिक शिक्षण-तालिका भेजी जाती है।
+%%translate hi help: Unique per instructor. => हर प्रशिक्षक के लिए अद्वितीय।
+%%translate hi help: The name shown on the public timetable beside each session. => सार्वजनिक समय-सारणी में हर सत्र के साथ दिखने वाला नाम।
+%%translate hi help: The short paragraph shown on the timetable when a member taps the instructor's name. => सदस्य के प्रशिक्षक के नाम पर टैप करने पर समय-सारणी में दिखने वाला छोटा परिचय।
+%%translate hi help: Optional; blank hides the panel entirely. => वैकल्पिक; खाली होने पर पूरा पैनल छिप जाता है।
+%%translate hi help: A physical studio space with a capacity. => क्षमता वाला स्टूडियो का एक भौतिक कमरा।
+%%translate hi help: The capacity is the ceiling a session's bookable places are set from. => क्षमता वह सीमा है जिससे सत्र की बुक करने योग्य सीटें तय होती हैं।
+%%translate hi help: The short label staff use on the printed timetable, e.g. STU1. => छपी समय-सारणी पर कर्मचारियों का छोटा लेबल, जैसे STU1।
+%%translate hi help: Unique, and stable — it is written on the door. => अद्वितीय और स्थिर: यह दरवाज़े पर लिखा होता है।
+%%translate hi help: The full room name shown to members, e.g. "Main Studio". => सदस्यों को दिखने वाला कमरे का पूरा नाम, जैसे "Main Studio"।
+%%translate hi help: The maximum number of people the room legally holds. => कमरे में कानूनी रूप से अधिकतम कितने लोग रह सकते हैं।
+%%translate hi help: A session's own capacity may be lower but is never allowed above this. => सत्र की क्षमता कम हो सकती है, पर इससे अधिक कभी नहीं।
+%%translate hi help: A class the studio sells — a name, a level and a duration. => स्टूडियो द्वारा बेची जाने वाली कक्षा: नाम, स्तर और अवधि।
+%%translate hi help: Distinct from the individual sessions it is scheduled as. => इसके तय किए गए अलग-अलग सत्रों से भिन्न।
+%%translate hi help: The short code used on the timetable and in reporting, e.g. BALLET-1. => समय-सारणी और रिपोर्टिंग में प्रयुक्त छोटा कोड, जैसे BALLET-1।
+%%translate hi help: Unique and stable across terms. => अद्वितीय और सभी सत्रावधियों में स्थिर।
+%%translate hi help: The class name members see when browsing the timetable. => समय-सारणी देखते समय सदस्यों को दिखने वाला कक्षा का नाम।
+%%translate hi help: beginner — no experience assumed; improver — one term completed; intermediate — assessed by an instructor; advanced — invitation only. => beginner: कोई अनुभव आवश्यक नहीं; improver: एक सत्रावधि पूरी; intermediate: प्रशिक्षक द्वारा आकलित; advanced: केवल निमंत्रण पर।
+%%translate hi help: The booking rule reads this against the member's history. => बुकिंग नियम इसे सदस्य के इतिहास से मिलाकर देखता है।
+%%translate hi help: How long a session of this class runs. => इस कक्षा का एक सत्र कितना चलता है।
+%%translate hi help: Used to compute a session's end time when it is scheduled, so a change here does not move sessions already booked. => सत्र तय करते समय समाप्ति समय निकालने में काम आता है, इसलिए यहाँ बदलाव पहले से बुक सत्रों को नहीं बदलता।
+%%translate hi help: How many pack credits one place in this class costs. => इस कक्षा की एक सीट में पैक के कितने क्रेडिट लगते हैं।
+%%translate hi help: Advanced classes cost more than one; the booking rule refuses when the pack cannot cover it. => उन्नत कक्षाओं में एक से अधिक लगते हैं; पैक कम पड़ने पर बुकिंग नियम मना कर देता है।
+%%translate hi help: One dated, timed occurrence of an offering, in a room, taught by an instructor. => किसी कक्षा का तारीख-समय वाला एक आयोजन, एक कमरे में, प्रशिक्षक द्वारा पढ़ाया गया।
+%%translate hi help: This is the thing a member actually books. => सदस्य वास्तव में इसी को बुक करता है।
+%%translate hi help: The class being taught. => पढ़ाई जाने वाली कक्षा।
+%%translate hi help: Fixed at scheduling — moving a session to a different class is a cancellation and a new session, because the members who booked chose the class. => सत्र तय होते समय निश्चित: सत्र को दूसरी कक्षा में बदलना रद्दीकरण और नया सत्र है, क्योंकि बुक करने वालों ने कक्षा चुनी थी।
+%%translate hi help: Where the session runs. => सत्र कहाँ होता है।
+%%translate hi help: Changing it after bookings exist notifies every booked member, because the room is on the door they walk to. => बुकिंग के बाद इसे बदलने पर हर बुक सदस्य को सूचना जाती है, क्योंकि वे उसी कमरे के दरवाज़े पर पहुँचते हैं।
+%%translate hi help: Who teaches it. => इसे कौन पढ़ाता है।
+%%translate hi help: A substitution is an edit here and is deliberately not a cancellation — the class still runs. => प्रतिस्थापन यहाँ एक संपादन है और जानबूझकर रद्दीकरण नहीं: कक्षा फिर भी चलती है।
+%%translate hi help: When the class begins, in studio local time. => कक्षा कब शुरू होती है, स्टूडियो के स्थानीय समय में।
+%%translate hi help: The cancellation cutoff is measured back from this, so it is the field the forfeit rule reads. => रद्दीकरण की अंतिम सीमा यहीं से पीछे गिनी जाती है, इसलिए क्रेडिट-ज़ब्ती नियम यही फ़ील्ड पढ़ता है।
+%%translate hi help: When the class finishes. => कक्षा कब समाप्त होती है।
+%%translate hi help: Derived from the offering's duration at scheduling time and held rather than recomputed, so a later change to the offering cannot move a session already sold. => सत्र तय करते समय कक्षा की अवधि से निकाला जाता है और दोबारा गणना के बजाय रखा जाता है, इसलिए बाद का बदलाव बिके सत्र को नहीं खिसका सकता।
+%%translate hi help: Places available in this session. => इस सत्र में उपलब्ध सीटें।
+%%translate hi help: Seeded from the room's capacity and lowered for classes that need floor space; never raised above the room's. => कमरे की क्षमता से शुरू होती हैं और अधिक जगह चाहने वाली कक्षाओं में घटाई जाती हैं; कमरे से अधिक कभी नहीं।
+%%translate hi help: scheduled — open for booking; running — started, no longer bookable; completed — attendance taken; cancelled — the studio pulled it, which credits every held booking back. => scheduled: बुकिंग के लिए खुला; running: शुरू, अब बुक नहीं हो सकता; completed: उपस्थिति ली गई; cancelled: स्टूडियो ने रद्द किया, हर बुकिंग का क्रेडिट लौटता है।
+%%translate hi help: Why the studio cancelled. => स्टूडियो ने क्यों रद्द किया।
+%%translate hi help: Shown to every affected member in the cancellation notice, so it is written for them, not for staff. => रद्दीकरण सूचना में हर प्रभावित सदस्य को दिखता है, इसलिए यह कर्मचारियों के लिए नहीं, उनके लिए लिखा जाए।
+%%translate hi help: When this class session moved to running. => यह कक्षा सत्र कब चालू हुआ।
+%%translate hi help: Stamped by the application when the move is made; nobody types it. => बदलाव के समय एप्लिकेशन इसे दर्ज करता है; कोई नहीं लिखता।
+%%translate hi help: When this class session moved to cancelled. => यह कक्षा सत्र कब रद्द हुआ।
+%%translate hi help: When this class session moved to completed. => यह कक्षा सत्र कब पूरा हुआ।
+%%translate hi help: One member's place in one session. => एक सत्र में एक सदस्य की सीट।
+%%translate hi help: Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show. => सीट लेते ही बनती है; उपस्थित, रद्द, ज़ब्त या अनुपस्थित होने पर अंतिम हो जाती है।
+%%translate hi help: The session the place is held in. => जिस सत्र में सीट ली गई है।
+%%translate hi help: Never changed — moving to another session is a cancellation and a new booking, so the credit accounting stays honest. => कभी नहीं बदलता: दूसरे सत्र में जाना रद्द करके नई बुकिंग है, ताकि क्रेडिट का हिसाब सही रहे।
+%%translate hi help: Who holds the place. => सीट किसकी है।
+%%translate hi help: A booking may not be transferred between members; the studio's insurance names the attendee. => बुकिंग सदस्यों के बीच हस्तांतरित नहीं हो सकती; स्टूडियो का बीमा उपस्थित व्यक्ति का नाम लेता है।
+%%translate hi help: The pack the credit was drawn from. => जिस पैक से क्रेडिट लिया गया।
+%%translate hi help: Blank for a drop-in place paid at the door, which is why it is optional. => दरवाज़े पर भुगतान वाली एकल सीट के लिए खाली, इसीलिए वैकल्पिक।
+%%translate hi help: held — the place is reserved; attended — the member came; cancelled — released before the cutoff, credit returned; forfeited — released after the cutoff, credit kept; no_show — never cancelled and never attended, credit kept and counted toward suspension. => held: सीट आरक्षित; attended: सदस्य आया; cancelled: सीमा से पहले छोड़ी, क्रेडिट लौटा; forfeited: सीमा के बाद छोड़ी, क्रेडिट कटा; no_show: न रद्द न उपस्थित, क्रेडिट कटा और निलंबन में गिना गया।
+%%translate hi help: When the place was taken. => सीट कब ली गई।
+%%translate hi help: Sets the member's position if the booking is later cancelled and the waitlist promotes in join order. => बाद में बुकिंग रद्द हो और प्रतीक्षा-सूची जुड़ने के क्रम से आगे बढ़े, तो यही सदस्य का स्थान तय करता है।
+%%translate hi help: When the member released the place. => सदस्य ने सीट कब छोड़ी।
+%%translate hi help: Compared against the session's start to decide cancelled versus forfeited, so it is the field the cutoff rule reads. => सत्र के आरंभ से मिलाकर तय होता है कि रद्द हुआ या ज़ब्त, इसलिए समय-सीमा नियम यही फ़ील्ड पढ़ता है।
+%%translate hi help: Set when a manager returns a credit that the cutoff rule had forfeited. => जब प्रबंधक वह क्रेडिट लौटाए जिसे समय-सीमा नियम ने ज़ब्त किया था।
+%%translate hi help: Every waiver appears on the monthly exceptions report. => हर छूट मासिक अपवाद रिपोर्ट में दिखती है।
+%%translate hi help: Why the forfeit was waived. => ज़ब्ती क्यों माफ़ की गई।
+%%translate hi help: Required whenever fee_waived is set — an unexplained waiver is the one the auditor asks about. => fee_waived लगा हो तो आवश्यक: बिना कारण की छूट पर ही ऑडिटर सवाल करता है।
+%%translate hi help: When this booking moved to attended. => यह बुकिंग कब उपस्थित हुई।
+%%translate hi help: When this booking moved to forfeited. => यह बुकिंग कब ज़ब्त हुई।
+%%translate hi help: When this booking moved to no show. => यह बुकिंग कब अनुपस्थित दर्ज हुई।
+%%translate hi help: A member's position in the queue for a full session. => भरे हुए सत्र की कतार में सदस्य का स्थान।
+%%translate hi help: Promoted to a Booking in join order when a place is released. => सीट खाली होने पर जुड़ने के क्रम से बुकिंग में बदला जाता है।
+%%translate hi help: The full session being waited for. => जिस भरे सत्र की प्रतीक्षा है।
+%%translate hi help: This is the link back to the parent record, so the entry appears as a tab on the session rather than a screen of its own. => यह मूल रिकॉर्ड से कड़ी है, इसलिए प्रविष्टि अलग स्क्रीन के बजाय सत्र के टैब के रूप में दिखती है।
+%%translate hi help: Who is waiting. => कौन प्रतीक्षा में है।
+%%translate hi help: A member may hold only one entry per session. => एक सदस्य की प्रति सत्र केवल एक प्रविष्टि हो सकती है।
+%%translate hi help: Place in the queue, lowest first. => कतार में स्थान, सबसे छोटा पहले।
+%%translate hi help: Assigned on joining and never renumbered, so a promotion cannot quietly reorder the people behind it. => जुड़ते समय दिया जाता है और दोबारा क्रमांकित नहीं होता, ताकि पदोन्नति पीछे वालों का क्रम चुपचाप न बदले।
+%%translate hi help: waiting — still queued; promoted — a place was released and a Booking now exists; expired — the session started before a place came free. => waiting: अभी कतार में; promoted: सीट खाली हुई और बुकिंग बन गई; expired: सीट मिलने से पहले सत्र शुरू हो गया।
+%%translate hi help: When the member joined the queue. => सदस्य कब कतार में जुड़ा।
+%%translate hi help: The tiebreaker when two entries somehow share a position. => जब दो प्रविष्टियों का स्थान किसी तरह एक हो, तब निर्णायक।
+%%translate hi help: A block of prepaid class credits bought by a member. => सदस्य द्वारा खरीदे गए प्रीपेड कक्षा क्रेडिट का समूह।
+%%translate hi help: Credits are drawn down by bookings and expire on a fixed date. => क्रेडिट बुकिंग से घटते हैं और निश्चित तारीख को समाप्त होते हैं।
+%%translate hi help: Who owns the credits. => क्रेडिट किसके हैं।
+%%translate hi help: Packs are not transferable between members, including within a household. => पैक सदस्यों के बीच, एक ही घर में भी, हस्तांतरणीय नहीं।
+%%translate hi help: How many credits were bought. => कितने क्रेडिट खरीदे गए।
+%%translate hi help: Never changes — a top-up is a second pack, which keeps each pack's expiry independent. => कभी नहीं बदलता: टॉप-अप दूसरा पैक है, जिससे हर पैक की समाप्ति अलग रहती है।
+%%translate hi help: Credits still available. => अभी उपलब्ध क्रेडिट।
+%%translate hi help: Decremented when a booking is held and returned when a booking is cancelled before the cutoff, but not when it is forfeited. => बुकिंग पर घटता है और सीमा से पहले रद्द करने पर लौटता है, ज़ब्त होने पर नहीं।
+%%translate hi help: The date of purchase. => खरीद की तारीख।
+%%translate hi help: The expiry is measured from here, so a backdated purchase shortens the pack. => समाप्ति यहीं से गिनी जाती है, इसलिए पिछली तारीख की खरीद पैक को छोटा करती है।
+%%translate hi help: The last date a credit may be spent. => क्रेडिट खर्च करने की अंतिम तारीख।
+%%translate hi help: Booking a session that starts after this date is refused even when credits remain. => क्रेडिट बचे हों तब भी इस तारीख के बाद शुरू होने वाला सत्र बुक नहीं होता।
+%%translate hi help: active — credits available and unexpired; exhausted — every credit spent; expired — the date passed with credits unspent, which the studio does not refund. => active: क्रेडिट उपलब्ध और वैध; exhausted: सभी खर्च; expired: तारीख बीत गई और बचे क्रेडिट का धन-वापसी नहीं।
+%%translate hi help: Money received against a class pack. => क्लास पैक के लिए प्राप्त धन।
+%%translate hi help: Recorded once and never edited; a correction is a second, offsetting record. => एक बार दर्ज होता है और कभी संपादित नहीं होता; सुधार एक दूसरा प्रतिसंतुलन रिकॉर्ड है।
+%%translate hi help: The pack this money bought. => इस धन से खरीदा गया पैक।
+%%translate hi help: One pack may be settled by more than one payment where the studio allowed a split. => जहाँ स्टूडियो ने किस्त की अनुमति दी, वहाँ एक पैक कई भुगतानों से चुक सकता है।
+%%translate hi help: The sum received, gross, in studio currency. => प्राप्त सकल राशि, स्टूडियो की मुद्रा में।
+%%translate hi help: Never edited — a correction is a second, negative record so the trail stays intact. => कभी संपादित नहीं होती: सुधार दूसरा ऋणात्मक रिकॉर्ड है ताकि निशान बना रहे।
+%%translate hi help: card — taken at the desk or online; cash — counted into the till and reconciled nightly; bank_transfer — matched against the statement, so it may be recorded days after the pack was issued. => card: काउंटर या ऑनलाइन लिया गया; cash: गल्ले में गिना और रोज़ रात मिलाया गया; bank_transfer: विवरण से मिलाया जाता है, इसलिए पैक जारी होने के दिनों बाद दर्ज हो सकता है।
+%%translate hi help: When the money actually arrived, not when it was keyed in. => धन वास्तव में कब पहुँचा, न कि कब दर्ज किया गया।
+%%translate hi help: Bank transfers are commonly recorded late and the reconciliation depends on this distinction. => बैंक अंतरण अक्सर देर से दर्ज होते हैं और मिलान इसी अंतर पर निर्भर है।
+%%translate hi help: The card authorisation code or bank reference used to match the payment against the statement. => भुगतान को विवरण से मिलाने के लिए कार्ड प्राधिकरण कोड या बैंक संदर्भ।
+%%translate hi help: Optional for cash, where there is nothing to match. => नकद के लिए वैकल्पिक, जहाँ मिलाने को कुछ नहीं।
+%%translate hi help: Who the member is and how the studio reaches them about bookings and waitlist offers. => सदस्य कौन है और बुकिंग व प्रतीक्षा-सूची प्रस्तावों के लिए स्टूडियो कैसे पहुँचता है।
+%%translate hi help: When they joined and whether they agreed to hear about new classes. => वह कब जुड़ा और क्या नई कक्षाओं की सूचना पर सहमत है।
+%%translate hi help: Who teaches, how members reach them, and whether they can still be scheduled. => कौन पढ़ाता है, सदस्य कैसे पहुँचें और क्या उसे अब भी समय दिया जा सकता है।
+%%translate hi help: The studio room, the code on its door, and how many dancers it safely holds. => स्टूडियो कमरा, दरवाज़े का कोड और वह कितने नर्तकों को सुरक्षित रखता है।
+%%translate hi help: What the class is, the level it is pitched at, and what one attendance costs in credits. => कक्षा क्या है, किस स्तर की है और एक उपस्थिति में कितने क्रेडिट लगते हैं।
+%%translate hi help: Which class is taught, where, by whom, and whether it is going ahead. => कौन-सी कक्षा, कहाँ, किसके द्वारा, और क्या वह होगी।
+%%translate hi help: When the session runs and how many can book it — never more than the room holds. => सत्र कब होता है और कितने बुक कर सकते हैं: कमरे की क्षमता से अधिक कभी नहीं।
+%%translate hi help: Why the studio called the session off; every booking on it is refunded when this is set. => स्टूडियो ने सत्र क्यों रद्द किया; यह भरने पर हर बुकिंग की वापसी होती है।
+%%translate hi help: Who booked which session, the pack paying for it, and where the booking stands. => किसने कौन-सा सत्र बुक किया, किस पैक से और बुकिंग कहाँ है।
+%%translate hi help: Whether a late-cancellation fee was waived, and the reason the front desk gave. => देर से रद्द करने का शुल्क माफ़ हुआ या नहीं, और रिसेप्शन ने क्या कारण दिया।
+%%translate hi help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered. => भरे सत्र की प्रतीक्षा में कौन है, कतार में स्थान और क्या सीट दी गई।
+%%translate hi help: The bundle of credits a member bought and how many are left to spend. => सदस्य द्वारा खरीदे गए क्रेडिट और कितने बचे हैं।
+%%translate hi help: When the pack was bought and the day unused credits lapse. => पैक कब खरीदा गया और बचे क्रेडिट किस दिन समाप्त होंगे।
+%%translate hi help: The money received for a pack — how much, how it was paid, and the reference the bank shows. => पैक के लिए प्राप्त धन: कितना, कैसे चुकाया और बैंक का संदर्भ।
+%%translate hi help: When this class session reached each status, stamped by the application as the record moves; the status itself is shown in the header. => कक्षा सत्र हर स्थिति पर कब पहुँचा, रिकॉर्ड आगे बढ़ते समय एप्लिकेशन दर्ज करता है; स्थिति शीर्षलेख में दिखती है।
+%%translate hi help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header. => बुकिंग हर स्थिति पर कब पहुँची, रिकॉर्ड आगे बढ़ते समय एप्लिकेशन दर्ज करता है; स्थिति शीर्षलेख में दिखती है।
+%%translate ar help: A person who buys class packs and books places in sessions. => شخص يشتري باقات الحصص ويحجز أماكن في الجلسات.
+%%translate ar help: Created at first sign-up and kept after their last booking so attendance history survives. => يُنشأ عند أول تسجيل ويُحتفظ به بعد آخر حجز حتى يبقى سجل الحضور.
+%%translate ar help: The address all booking confirmations and cancellation notices go to. => العنوان الذي تُرسل إليه كل تأكيدات الحجز وإشعارات الإلغاء.
+%%translate ar help: Unique — a second sign-up with the same address updates the existing member rather than creating a rival record. => فريد: التسجيل مرة ثانية بالعنوان نفسه يحدّث العضو الحالي بدلًا من إنشاء سجل مكرر.
+%%translate ar help: The name shown on the instructor's attendance sheet. => الاسم الظاهر في ورقة حضور المدرب.
+%%translate ar help: Stored as one field because the studio prints it, never sorts by surname. => يُخزَّن في حقل واحد لأن الاستوديو يطبعه ولا يرتّب حسب اسم العائلة.
+%%translate ar help: Used only for same-day cancellations, where email is too slow to be worth sending. => يُستخدم فقط لإلغاءات اليوم نفسه حيث يكون البريد أبطأ من أن يفيد.
+%%translate ar help: Optional; most members never supply one. => اختياري، ومعظم الأعضاء لا يقدمونه.
+%%translate ar help: active — may book; lapsed — no active pack, still visible for re-engagement; suspended — barred from booking after repeated no-shows, cleared by a manager. => active: يمكنه الحجز؛ lapsed: بلا باقة نشطة ويظل ظاهرًا لإعادة استقطابه؛ suspended: ممنوع من الحجز بعد تكرار الغياب إلى أن يرفعه مدير.
+%%translate ar help: The date of first sign-up. => تاريخ أول تسجيل.
+%%translate ar help: Drives the loyalty reporting and never changes, even if the member lapses and returns. => تعتمد عليه تقارير الولاء ولا يتغير أبدًا حتى لو انقطع العضو ثم عاد.
+%%translate ar help: Consent to receive class announcements. => الموافقة على استلام إعلانات الحصص.
+%%translate ar help: Must be set by the member, never by staff; cleared on request and the clearing is audited. => يجب أن يحدده العضو نفسه لا الموظفون، ويُلغى عند الطلب ويُدوَّن الإلغاء في سجل التدقيق.
+%%translate ar help: A teacher the studio schedules against sessions. => معلّم يجدوله الاستوديو على الجلسات.
+%%translate ar help: Kept separate from Member because an instructor may also attend classes as a member. => يُحفظ منفصلًا عن العضو لأن المدرب قد يحضر الحصص أيضًا بصفته عضوًا.
+%%translate ar help: The address the weekly teaching rota is sent to. => العنوان الذي يُرسل إليه جدول التدريس الأسبوعي.
+%%translate ar help: Unique per instructor. => فريد لكل مدرب.
+%%translate ar help: The name shown on the public timetable beside each session. => الاسم الظاهر في الجدول العام بجانب كل جلسة.
+%%translate ar help: The short paragraph shown on the timetable when a member taps the instructor's name. => الفقرة القصيرة التي تظهر في الجدول عندما ينقر العضو على اسم المدرب.
+%%translate ar help: Optional; blank hides the panel entirely. => اختياري، وإذا تُرك فارغًا تختفي اللوحة كلها.
+%%translate ar help: A physical studio space with a capacity. => مساحة فعلية في الاستوديو لها سعة.
+%%translate ar help: The capacity is the ceiling a session's bookable places are set from. => السعة هي الحد الأقصى الذي تُحدَّد منه الأماكن القابلة للحجز في الجلسة.
+%%translate ar help: The short label staff use on the printed timetable, e.g. STU1. => التسمية المختصرة التي يستخدمها الموظفون في الجدول المطبوع، مثل STU1.
+%%translate ar help: Unique, and stable — it is written on the door. => فريد وثابت فهو مكتوب على الباب.
+%%translate ar help: The full room name shown to members, e.g. "Main Studio". => اسم القاعة الكامل كما يظهر للأعضاء، مثل "Main Studio".
+%%translate ar help: The maximum number of people the room legally holds. => الحد الأقصى القانوني لعدد الأشخاص في القاعة.
+%%translate ar help: A session's own capacity may be lower but is never allowed above this. => قد تكون سعة الجلسة أقل لكن لا يُسمح أبدًا بتجاوز هذا الحد.
+%%translate ar help: A class the studio sells — a name, a level and a duration. => حصة يبيعها الاستوديو: اسم ومستوى ومدة.
+%%translate ar help: Distinct from the individual sessions it is scheduled as. => وهي غير الجلسات المنفردة التي تُجدول فيها.
+%%translate ar help: The short code used on the timetable and in reporting, e.g. BALLET-1. => الرمز المختصر المستخدم في الجدول والتقارير، مثل BALLET-1.
+%%translate ar help: Unique and stable across terms. => فريد وثابت عبر الفصول.
+%%translate ar help: The class name members see when browsing the timetable. => اسم الحصة الذي يراه الأعضاء عند تصفح الجدول.
+%%translate ar help: beginner — no experience assumed; improver — one term completed; intermediate — assessed by an instructor; advanced — invitation only. => beginner: لا تُفترض خبرة؛ improver: أتمّ فصلًا واحدًا؛ intermediate: قيّمه مدرب؛ advanced: بدعوة فقط.
+%%translate ar help: The booking rule reads this against the member's history. => تقارنه قاعدة الحجز بسجل العضو.
+%%translate ar help: How long a session of this class runs. => مدة الجلسة الواحدة من هذه الحصة.
+%%translate ar help: Used to compute a session's end time when it is scheduled, so a change here does not move sessions already booked. => يُستخدم لحساب وقت انتهاء الجلسة عند جدولتها، فلا يؤدي تغييره إلى تحريك الجلسات المحجوزة.
+%%translate ar help: How many pack credits one place in this class costs. => كم رصيدًا من الباقة يكلف المكان الواحد في هذه الحصة.
+%%translate ar help: Advanced classes cost more than one; the booking rule refuses when the pack cannot cover it. => الحصص المتقدمة تكلف أكثر من رصيد، وترفض قاعدة الحجز الطلب إذا لم تكفِ الباقة.
+%%translate ar help: One dated, timed occurrence of an offering, in a room, taught by an instructor. => انعقاد واحد بتاريخ ووقت لحصة ما في قاعة يقدمه مدرب.
+%%translate ar help: This is the thing a member actually books. => وهي ما يحجزه العضو فعليًا.
+%%translate ar help: The class being taught. => الحصة التي تُدرَّس.
+%%translate ar help: Fixed at scheduling — moving a session to a different class is a cancellation and a new session, because the members who booked chose the class. => يُثبَّت عند الجدولة: نقل الجلسة إلى حصة أخرى يعني إلغاءها وإنشاء جلسة جديدة، لأن من حجز اختار الحصة.
+%%translate ar help: Where the session runs. => مكان انعقاد الجلسة.
+%%translate ar help: Changing it after bookings exist notifies every booked member, because the room is on the door they walk to. => تغييرها بعد وجود حجوزات يُشعر كل عضو حاجز، لأن القاعة هي الباب الذي يقصدونه.
+%%translate ar help: Who teaches it. => من يقدمها.
+%%translate ar help: A substitution is an edit here and is deliberately not a cancellation — the class still runs. => الاستبدال تعديل هنا وليس إلغاءً عن قصد، فالحصة تنعقد.
+%%translate ar help: When the class begins, in studio local time. => وقت بدء الحصة بالتوقيت المحلي للاستوديو.
+%%translate ar help: The cancellation cutoff is measured back from this, so it is the field the forfeit rule reads. => تُحتسب مهلة الإلغاء رجوعًا من هذا الوقت، فهو الحقل الذي تقرؤه قاعدة مصادرة الرصيد.
+%%translate ar help: When the class finishes. => وقت انتهاء الحصة.
+%%translate ar help: Derived from the offering's duration at scheduling time and held rather than recomputed, so a later change to the offering cannot move a session already sold. => يُشتق من مدة الحصة وقت الجدولة ويُحفظ دون إعادة حساب، فلا يمكن لتغيير لاحق أن يحرك جلسة بيعت.
+%%translate ar help: Places available in this session. => الأماكن المتاحة في هذه الجلسة.
+%%translate ar help: Seeded from the room's capacity and lowered for classes that need floor space; never raised above the room's. => تبدأ من سعة القاعة وتُخفَّض للحصص التي تحتاج مساحة، ولا تتجاوز سعة القاعة أبدًا.
+%%translate ar help: scheduled — open for booking; running — started, no longer bookable; completed — attendance taken; cancelled — the studio pulled it, which credits every held booking back. => scheduled: مفتوحة للحجز؛ running: بدأت ولم تعد قابلة للحجز؛ completed: سُجّل الحضور؛ cancelled: ألغاها الاستوديو فيُعاد رصيد كل حجز قائم.
+%%translate ar help: Why the studio cancelled. => سبب إلغاء الاستوديو لها.
+%%translate ar help: Shown to every affected member in the cancellation notice, so it is written for them, not for staff. => يظهر لكل عضو متأثر في إشعار الإلغاء، لذا يُكتب لهم لا للموظفين.
+%%translate ar help: When this class session moved to running. => متى انتقلت الجلسة إلى جارية.
+%%translate ar help: Stamped by the application when the move is made; nobody types it. => يسجله التطبيق عند الانتقال، ولا يكتبه أحد.
+%%translate ar help: When this class session moved to cancelled. => متى أُلغيت الجلسة.
+%%translate ar help: When this class session moved to completed. => متى اكتملت الجلسة.
+%%translate ar help: One member's place in one session. => مكان عضو واحد في جلسة واحدة.
+%%translate ar help: Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show. => يُنشأ عند حجز المكان، ويصبح نهائيًا بعد الحضور أو الإلغاء أو المصادرة أو تسجيل الغياب.
+%%translate ar help: The session the place is held in. => الجلسة المحجوز فيها المكان.
+%%translate ar help: Never changed — moving to another session is a cancellation and a new booking, so the credit accounting stays honest. => لا يتغير أبدًا: الانتقال إلى جلسة أخرى يعني إلغاءً وحجزًا جديدًا حتى يبقى حساب الرصيد صادقًا.
+%%translate ar help: Who holds the place. => من يشغل المكان.
+%%translate ar help: A booking may not be transferred between members; the studio's insurance names the attendee. => لا يجوز نقل الحجز بين الأعضاء، فتأمين الاستوديو يسمّي الحاضر.
+%%translate ar help: The pack the credit was drawn from. => الباقة التي خُصم منها الرصيد.
+%%translate ar help: Blank for a drop-in place paid at the door, which is why it is optional. => يُترك فارغًا للمكان المدفوع عند الباب دون باقة، ولهذا هو اختياري.
+%%translate ar help: held — the place is reserved; attended — the member came; cancelled — released before the cutoff, credit returned; forfeited — released after the cutoff, credit kept; no_show — never cancelled and never attended, credit kept and counted toward suspension. => held: المكان محجوز؛ attended: حضر العضو؛ cancelled: أُلغي قبل المهلة وأُعيد الرصيد؛ forfeited: أُلغي بعد المهلة واحتُفظ بالرصيد؛ no_show: لم يُلغَ ولم يُحضر، يُحتفظ بالرصيد ويُحتسب للإيقاف.
+%%translate ar help: When the place was taken. => وقت حجز المكان.
+%%translate ar help: Sets the member's position if the booking is later cancelled and the waitlist promotes in join order. => يحدد ترتيب العضو إذا أُلغي الحجز لاحقًا ورُقّيت قائمة الانتظار حسب ترتيب الانضمام.
+%%translate ar help: When the member released the place. => وقت تخلي العضو عن المكان.
+%%translate ar help: Compared against the session's start to decide cancelled versus forfeited, so it is the field the cutoff rule reads. => يُقارن ببدء الجلسة للتمييز بين الإلغاء والمصادرة، فهو الحقل الذي تقرؤه قاعدة المهلة.
+%%translate ar help: Set when a manager returns a credit that the cutoff rule had forfeited. => يُفعَّل عندما يعيد مدير رصيدًا صادرته قاعدة المهلة.
+%%translate ar help: Every waiver appears on the monthly exceptions report. => يظهر كل إعفاء في تقرير الاستثناءات الشهري.
+%%translate ar help: Why the forfeit was waived. => سبب الإعفاء من المصادرة.
+%%translate ar help: Required whenever fee_waived is set — an unexplained waiver is the one the auditor asks about. => مطلوب كلما فُعّل fee_waived، فالإعفاء غير المبرَّر هو ما يسأل عنه المدقق.
+%%translate ar help: When this booking moved to attended. => متى انتقل الحجز إلى تم الحضور.
+%%translate ar help: When this booking moved to forfeited. => متى انتقل الحجز إلى مصادَر.
+%%translate ar help: When this booking moved to no show. => متى سُجّل الحجز غيابًا.
+%%translate ar help: A member's position in the queue for a full session. => موضع العضو في طابور جلسة مكتملة.
+%%translate ar help: Promoted to a Booking in join order when a place is released. => يُرقّى إلى حجز حسب ترتيب الانضمام عند تحرير مكان.
+%%translate ar help: The full session being waited for. => الجلسة المكتملة المنتظَرة.
+%%translate ar help: This is the link back to the parent record, so the entry appears as a tab on the session rather than a screen of its own. => هذا هو الربط بالسجل الأصل، لذا يظهر القيد تبويبًا في الجلسة لا شاشة مستقلة.
+%%translate ar help: Who is waiting. => من ينتظر.
+%%translate ar help: A member may hold only one entry per session. => لا يحق للعضو سوى قيد واحد لكل جلسة.
+%%translate ar help: Place in the queue, lowest first. => الموضع في الطابور، الأصغر أولًا.
+%%translate ar help: Assigned on joining and never renumbered, so a promotion cannot quietly reorder the people behind it. => يُعيَّن عند الانضمام ولا يُعاد ترقيمه حتى لا تغيّر ترقيةٌ ترتيب من خلفه خفية.
+%%translate ar help: waiting — still queued; promoted — a place was released and a Booking now exists; expired — the session started before a place came free. => waiting: لا يزال في الطابور؛ promoted: تحرر مكان وأُنشئ حجز؛ expired: بدأت الجلسة قبل توفر مكان.
+%%translate ar help: When the member joined the queue. => وقت انضمام العضو إلى الطابور.
+%%translate ar help: The tiebreaker when two entries somehow share a position. => المرجّح عند تساوي قيدين في الموضع.
+%%translate ar help: A block of prepaid class credits bought by a member. => دفعة أرصدة حصص مدفوعة مسبقًا يشتريها العضو.
+%%translate ar help: Credits are drawn down by bookings and expire on a fixed date. => تُستهلك الأرصدة بالحجوزات وتنتهي في تاريخ محدد.
+%%translate ar help: Who owns the credits. => صاحب الأرصدة.
+%%translate ar help: Packs are not transferable between members, including within a household. => لا تُنقل الباقات بين الأعضاء حتى داخل الأسرة الواحدة.
+%%translate ar help: How many credits were bought. => عدد الأرصدة المشتراة.
+%%translate ar help: Never changes — a top-up is a second pack, which keeps each pack's expiry independent. => لا يتغير أبدًا: الشحن الإضافي باقة ثانية، فيبقى انتهاء كل باقة مستقلًا.
+%%translate ar help: Credits still available. => الأرصدة المتبقية.
+%%translate ar help: Decremented when a booking is held and returned when a booking is cancelled before the cutoff, but not when it is forfeited. => يُنقص عند الحجز ويُعاد عند الإلغاء قبل المهلة، لا عند المصادرة.
+%%translate ar help: The date of purchase. => تاريخ الشراء.
+%%translate ar help: The expiry is measured from here, so a backdated purchase shortens the pack. => يُحتسب الانتهاء من هنا، فالشراء بتاريخ سابق يقصّر عمر الباقة.
+%%translate ar help: The last date a credit may be spent. => آخر تاريخ يمكن فيه استخدام الرصيد.
+%%translate ar help: Booking a session that starts after this date is refused even when credits remain. => يُرفض حجز جلسة تبدأ بعد هذا التاريخ ولو بقيت أرصدة.
+%%translate ar help: active — credits available and unexpired; exhausted — every credit spent; expired — the date passed with credits unspent, which the studio does not refund. => active: أرصدة متاحة وسارية؛ exhausted: استُهلكت كلها؛ expired: مضى التاريخ وفيها أرصدة لا يردّ الاستوديو ثمنها.
+%%translate ar help: Money received against a class pack. => مبلغ مستلم مقابل باقة حصص.
+%%translate ar help: Recorded once and never edited; a correction is a second, offsetting record. => يُسجَّل مرة ولا يُعدَّل، والتصحيح قيد ثانٍ معاكس.
+%%translate ar help: The pack this money bought. => الباقة التي اشتُريت بهذا المبلغ.
+%%translate ar help: One pack may be settled by more than one payment where the studio allowed a split. => قد تُسدَّد الباقة بأكثر من دفعة إذا سمح الاستوديو بالتقسيط.
+%%translate ar help: The sum received, gross, in studio currency. => المبلغ الإجمالي المستلم بعملة الاستوديو.
+%%translate ar help: Never edited — a correction is a second, negative record so the trail stays intact. => لا يُعدَّل أبدًا: التصحيح قيد ثانٍ بالسالب حتى يبقى الأثر سليمًا.
+%%translate ar help: card — taken at the desk or online; cash — counted into the till and reconciled nightly; bank_transfer — matched against the statement, so it may be recorded days after the pack was issued. => card: حُصّل عند المكتب أو عبر الإنترنت؛ cash: عُدّ في الصندوق ويُطابق كل ليلة؛ bank_transfer: يُطابق بكشف الحساب فقد يُسجَّل بعد أيام من إصدار الباقة.
+%%translate ar help: When the money actually arrived, not when it was keyed in. => وقت وصول المال فعلًا لا وقت إدخاله.
+%%translate ar help: Bank transfers are commonly recorded late and the reconciliation depends on this distinction. => كثيرًا ما تُسجَّل الحوالات متأخرة، والمطابقة تعتمد على هذا التمييز.
+%%translate ar help: The card authorisation code or bank reference used to match the payment against the statement. => رمز تفويض البطاقة أو المرجع المصرفي المستخدم لمطابقة الدفعة بالكشف.
+%%translate ar help: Optional for cash, where there is nothing to match. => اختياري في النقد إذ لا شيء للمطابقة.
+%%translate ar help: Who the member is and how the studio reaches them about bookings and waitlist offers. => من هو العضو وكيف يتواصل معه الاستوديو بشأن الحجوزات وعروض قائمة الانتظار.
+%%translate ar help: When they joined and whether they agreed to hear about new classes. => متى انضم وهل وافق على إبلاغه بالحصص الجديدة.
+%%translate ar help: Who teaches, how members reach them, and whether they can still be scheduled. => من يدرّس وكيف يصل إليه الأعضاء وهل ما زال قابلًا للجدولة.
+%%translate ar help: The studio room, the code on its door, and how many dancers it safely holds. => قاعة الاستوديو والرمز على بابها وعدد الراقصين الذين تتسع لهم بأمان.
+%%translate ar help: What the class is, the level it is pitched at, and what one attendance costs in credits. => ماهية الحصة ومستواها وتكلفة الحضور الواحد بالأرصدة.
+%%translate ar help: Which class is taught, where, by whom, and whether it is going ahead. => أي حصة تُدرَّس وأين ومن يقدمها وهل ستنعقد.
+%%translate ar help: When the session runs and how many can book it — never more than the room holds. => موعد الجلسة وعدد من يمكنهم حجزها، ولا يتجاوز سعة القاعة أبدًا.
+%%translate ar help: Why the studio called the session off; every booking on it is refunded when this is set. => سبب إلغاء الاستوديو للجلسة، وعند تدوينه يُردّ كل حجز عليها.
+%%translate ar help: Who booked which session, the pack paying for it, and where the booking stands. => من حجز أي جلسة والباقة الدافعة ووضع الحجز.
+%%translate ar help: Whether a late-cancellation fee was waived, and the reason the front desk gave. => هل أُعفي من رسوم الإلغاء المتأخر والسبب الذي ذكره الاستقبال.
+%%translate ar help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered. => من ينتظر جلسة مكتملة وموضعه في الطابور وهل عُرض عليه مكان.
+%%translate ar help: The bundle of credits a member bought and how many are left to spend. => حزمة الأرصدة التي اشتراها العضو وكم بقي منها.
+%%translate ar help: When the pack was bought and the day unused credits lapse. => متى اشتُريت الباقة ويوم سقوط الأرصدة غير المستخدمة.
+%%translate ar help: The money received for a pack — how much, how it was paid, and the reference the bank shows. => المال المستلم مقابل الباقة: مقداره وطريقة دفعه والمرجع الظاهر لدى المصرف.
+%%translate ar help: When this class session reached each status, stamped by the application as the record moves; the status itself is shown in the header. => متى بلغت الجلسة كل حالة، يسجله التطبيق مع انتقال السجل، وتظهر الحالة في الرأس.
+%%translate ar help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header. => متى بلغ الحجز كل حالة، يسجله التطبيق مع انتقال السجل، وتظهر الحالة في الرأس.

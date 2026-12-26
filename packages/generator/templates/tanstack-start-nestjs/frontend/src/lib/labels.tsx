@@ -17,6 +17,7 @@ import type { FieldMetadata } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
 import { getClientLogger } from "@/lib/logger";
 import { pluralLabel } from "@/lib/plural-label";
+import { markDocumentLanguage } from "@/lib/translate";
 import { wantedLanguage } from "@/lib/translate";
 
 interface LabelEntry {
@@ -36,6 +37,12 @@ export interface Labels {
   name: (key: string | null | undefined, code?: string) => string;
   /** The title of a list of them. */
   plural: (key: string | null | undefined, code?: string) => string;
+  /** A row's help or description in this language; the dictionary's while it has no entry. */
+  text: <T extends string | null | undefined>(
+    key: string | null | undefined,
+    suffix: "help" | "description" | "about",
+    written: T
+  ) => T | string;
 }
 
 const log = getClientLogger("labels");
@@ -60,6 +67,7 @@ function labelsFrom(loaded: Record<string, LabelEntry> | undefined): Labels {
       const entry = find(key, code);
       return entry.plural ?? pluralLabel(entry.name);
     },
+    text: (key, suffix, written) => (key && entries[`${key}.${suffix}`]?.name) || written,
   };
 }
 
@@ -72,6 +80,7 @@ interface LabelState extends Labels {
 const LabelContext = createContext<LabelState>({
   name: (key, code = "") => key || code,
   plural: (key, code = "") => key || code,
+  text: (_key, _suffix, written) => written,
   isLoading: false,
   failed: false,
   retry: () => undefined,
@@ -100,7 +109,7 @@ export function LabelProvider({ children }: { children: ReactNode }) {
 
   const locale = data?.locale;
   useEffect(() => {
-    if (locale) document.documentElement.lang = locale;
+    if (locale) markDocumentLanguage(locale);
   }, [locale]);
 
   const entries = data?.entries;
@@ -126,7 +135,18 @@ export function localizeField<T extends FieldMetadata>(labels: Labels, field: T)
   return {
     ...field,
     name: labels.name(field.i18n_key, field.column_name),
-    ...(field.group_i18n_key ? { group_name: labels.name(field.group_i18n_key) } : {}),
+    help: labels.text(field.i18n_key, "help", field.help),
+    description: labels.text(field.i18n_key, "description", field.description),
+    ...(field.group_i18n_key
+      ? {
+          group_name: labels.name(field.group_i18n_key),
+          group_description: labels.text(
+            field.group_i18n_key,
+            "description",
+            field.group_description
+          ),
+        }
+      : {}),
     ...(field.options
       ? {
           options: field.options.map((option) => ({

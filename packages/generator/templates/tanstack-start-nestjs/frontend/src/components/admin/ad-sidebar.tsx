@@ -20,7 +20,7 @@ export function ADSidebar({ children }: ADSidebarProps) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "border-r border-border bg-card flex-shrink-0 transition-all duration-200",
+          "border-e border-border bg-card flex-shrink-0 transition-all duration-200",
           collapsed ? "w-0 overflow-hidden lg:w-12" : "w-64"
         )}
       >
@@ -55,7 +55,7 @@ export function ADSidebar({ children }: ADSidebarProps) {
                     className={cn(
                       "flex items-center gap-3 px-4 py-2.5 text-sm transition-colors",
                       isActive
-                        ? "bg-primary/10 text-primary font-medium border-r-2 border-primary"
+                        ? "bg-primary/10 text-primary font-medium border-e-2 border-primary"
                         : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                     )}
                   >
@@ -74,7 +74,7 @@ export function ADSidebar({ children }: ADSidebarProps) {
         variant="ghost"
         size="sm"
         onClick={() => setCollapsed(!collapsed)}
-        className="fixed bottom-4 left-4 z-50 lg:hidden h-10 w-10 p-0 bg-primary text-primary-foreground rounded-full shadow-lg"
+        className="fixed bottom-4 start-4 z-50 lg:hidden h-10 w-10 p-0 bg-primary text-primary-foreground rounded-full shadow-lg"
       >
         <Menu className="h-5 w-5" />
       </Button>

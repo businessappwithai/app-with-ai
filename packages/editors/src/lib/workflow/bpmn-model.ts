@@ -13,6 +13,8 @@
  */
 
 /** Step types the generated executor knows how to run. */
+import { tr } from "../../i18n/translate";
+
 export const STEP_TYPES = [
   "Decision",
   "CreateEntity",
@@ -25,21 +27,45 @@ export const STEP_TYPES = [
 export type StepType = (typeof STEP_TYPES)[number];
 
 export const STEP_LABELS: Record<StepType, string> = {
-  Decision: "Decision",
-  CreateEntity: "Create",
-  UpdateEntity: "Update",
-  DeleteEntity: "Delete",
-  Formula: "Formula",
-  REST: "REST call",
+  get Decision() {
+    return tr("bpmnModel.decision");
+  },
+  get CreateEntity() {
+    return tr("bpmnModel.create");
+  },
+  get UpdateEntity() {
+    return tr("bpmnModel.update");
+  },
+  get DeleteEntity() {
+    return tr("bpmnModel.delete");
+  },
+  get Formula() {
+    return tr("bpmnModel.formula");
+  },
+  get REST() {
+    return tr("bpmnModel.restCall");
+  },
 };
 
 export const STEP_HINTS: Record<StepType, string> = {
-  Decision: "Run a decision table and publish what it decides.",
-  CreateEntity: "Insert a row, and remember its id for later steps.",
-  UpdateEntity: "Write one column, on this record or a related one.",
-  DeleteEntity: "Delete a record. Soft by default, so the audit trail resolves.",
-  Formula: "Work out a value, or stage a literal, for a later step.",
-  REST: "Call an external endpoint.",
+  get Decision() {
+    return tr("bpmnModel.runADecisionTableAndPublish");
+  },
+  get CreateEntity() {
+    return tr("bpmnModel.insertARowAndRememberIts");
+  },
+  get UpdateEntity() {
+    return tr("bpmnModel.writeOneColumnOnThisRecord");
+  },
+  get DeleteEntity() {
+    return tr("bpmnModel.deleteARecordSoftByDefault");
+  },
+  get Formula() {
+    return tr("bpmnModel.workOutAValueOrStage");
+  },
+  get REST() {
+    return tr("bpmnModel.callAnExternalEndpoint");
+  },
 };
 
 export interface WorkflowStep {
@@ -65,14 +91,54 @@ export interface DecisionColumn {
 
 /** The output columns the rule engine recognises. */
 export const KNOWN_OUTPUT_FIELDS = [
-  { field: "action", label: "Action" },
-  { field: "message", label: "Message" },
-  { field: "ruleId", label: "Rule ID" },
-  { field: "workflowName", label: "Workflow Name" },
-  { field: "field", label: "Field" },
-  { field: "value", label: "Value" },
-  { field: "targetEntity", label: "Target Entity" },
-  { field: "linkField", label: "Link Field" },
+  {
+    field: "action",
+    get label() {
+      return tr("bpmnModel.action");
+    },
+  },
+  {
+    field: "message",
+    get label() {
+      return tr("bpmnModel.message");
+    },
+  },
+  {
+    field: "ruleId",
+    get label() {
+      return tr("bpmnModel.ruleId");
+    },
+  },
+  {
+    field: "workflowName",
+    get label() {
+      return tr("bpmnModel.workflowName");
+    },
+  },
+  {
+    field: "field",
+    get label() {
+      return tr("bpmnModel.field");
+    },
+  },
+  {
+    field: "value",
+    get label() {
+      return tr("bpmnModel.value");
+    },
+  },
+  {
+    field: "targetEntity",
+    get label() {
+      return tr("bpmnModel.targetEntity");
+    },
+  },
+  {
+    field: "linkField",
+    get label() {
+      return tr("bpmnModel.linkField");
+    },
+  },
 ] as const;
 
 /** Auto-applied options when a column field matches a known name. */
@@ -251,22 +317,22 @@ export function expressionFields(table: DecisionTable): string[] {
 
 export function validateDecisionTable(table: DecisionTable): string[] {
   const problems: string[] = [];
-  if (table.inputs.length === 0) problems.push("Add at least one input column to test against.");
+  if (table.inputs.length === 0) problems.push(tr("bpmnModel.addAtLeastOneInputColumn"));
   if (table.outputs.length === 0) {
-    problems.push("Add at least one output column — a table that publishes nothing does nothing.");
+    problems.push(tr("bpmnModel.addAtLeastOneOutputColumn"));
   }
-  if (table.rules.length === 0) problems.push("Add at least one row.");
+  if (table.rules.length === 0) problems.push(tr("bpmnModel.addAtLeastOneRow"));
 
   for (const input of table.inputs) {
     // Under `collect` (what `%%action` compiles to) an input with no field
     // reads the whole record, and each of its cells is a check on it.
     if (!input.field.trim() && table.hitPolicy !== "collect") {
-      problems.push(`Input "${input.name || input.id}" reads no field.`);
+      problems.push(tr("bpmnModel.inputReadsNoField", { name: input.name || input.id }));
     }
   }
   for (const output of table.outputs) {
     if (!output.field.trim()) {
-      problems.push(`Output "${output.name || output.id}" publishes under no name.`);
+      problems.push(tr("bpmnModel.outputPublishesUnderNoName", { name: output.name || output.id }));
     }
   }
   return problems;
@@ -466,13 +532,16 @@ export function analyzeVariables(
 
 export function describeProblem(fact: VariableFact): string | null {
   if (fact.problem === "unused") {
-    return `${fact.name} is published but never read. Wire it into a later step, or drop it.`;
+    return tr("bpmnModel.isPublishedButNeverReadWire", { name: fact.name });
   }
   if (fact.problem === "late") {
-    return `${fact.name} is read before ${fact.publishedBy} publishes it, so the step that reads it will be skipped. Move that step earlier.`;
+    return tr("bpmnModel.isReadBeforePublishesItSo", {
+      name: fact.name,
+      publishedBy: fact.publishedBy,
+    });
   }
   if (fact.problem === "external") {
-    return `${fact.name} is read but nothing publishes it — it has to be a column of the triggering record, or the step is skipped.`;
+    return tr("bpmnModel.isReadButNothingPublishesIt", { name: fact.name });
   }
   return null;
 }
@@ -506,46 +575,47 @@ export function missingRequirements(step: WorkflowStep): string[] {
 
   if (step.type === "Decision") {
     if (!has("decisionTable") && !has("rule")) {
-      missing.push("a decision table, or the name of a rule to evaluate");
+      missing.push(tr("bpmnModel.aDecisionTableOrTheName"));
     } else if (has("decisionTable")) {
       const table = parseDecisionTable(step.props.decisionTable);
-      if (!table) missing.push("a decision table that parses");
+      if (!table) missing.push(tr("bpmnModel.aDecisionTableThatParses"));
       else missing.push(...validateDecisionTable(table));
     }
   }
 
   if (step.type === "UpdateEntity") {
-    if (!has("field")) missing.push("the column to write");
-    if (!has("source") && !has("value")) missing.push("a value, or a variable to read it from");
+    if (!has("field")) missing.push(tr("bpmnModel.theColumnToWrite"));
+    if (!has("source") && !has("value")) missing.push(tr("bpmnModel.aValueOrAVariableTo"));
     if (has("entity") && !has("targetSource") && (step.props.targetField ?? "id").trim() === "id") {
-      missing.push("which row of that entity to write — name a variable holding its id");
+      missing.push(tr("bpmnModel.whichRowOfThatEntityTo"));
     }
   }
 
   if (step.type === "CreateEntity") {
-    if (!has("entity")) missing.push("the entity to insert into");
+    if (!has("entity")) missing.push(tr("bpmnModel.theEntityToInsertInto"));
     let count = 0;
     try {
       count = Object.keys(JSON.parse(step.props.fields || "{}")).length;
     } catch {
-      missing.push("a valid column map");
+      missing.push(tr("bpmnModel.aValidColumnMap"));
     }
-    if (count === 0) missing.push("at least one column to set");
+    if (count === 0) missing.push(tr("bpmnModel.atLeastOneColumnToSet"));
   }
 
   if (step.type === "DeleteEntity") {
     if (has("entity") && !has("targetSource") && (step.props.targetField ?? "id").trim() === "id") {
-      missing.push("which row to delete — name a variable holding its id");
+      missing.push(tr("bpmnModel.whichRowToDeleteNameA"));
     }
   }
 
   if (step.type === "Formula") {
-    if (!has("target")) missing.push("a variable to store the result in");
+    if (!has("target")) missing.push(tr("bpmnModel.aVariableToStoreTheResult"));
     const operation = (step.props.operation ?? "set").trim();
-    if (operation === "set" && !has("value")) missing.push("a value to stage");
-    else if (operation === "copy" && !has("source")) missing.push("a variable to copy from");
+    if (operation === "set" && !has("value")) missing.push(tr("bpmnModel.aValueToStage"));
+    else if (operation === "copy" && !has("source"))
+      missing.push(tr("bpmnModel.aVariableToCopyFrom"));
     else if (operation !== "set" && operation !== "copy" && (!has("source") || !has("operand"))) {
-      missing.push(`${operation} needs both a source variable and an operand`);
+      missing.push(tr("bpmnModel.needsBothASourceVariableAnd", { operation: operation }));
     }
   }
 

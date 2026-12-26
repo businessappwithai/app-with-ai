@@ -6,6 +6,7 @@
  * Generated: 2026-06-09T07:37:11.495Z
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { APP_NAME } from "@/lib/app-meta";
-import { t } from '@/lib/translate';
+import { t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute('/admin/workflows')({
   component: AdminWorkflowsPage,
@@ -56,6 +57,7 @@ function formatEntity(name: string): string {
 }
 
 function AdminWorkflowsPage() {
+  const operationLabels = useOperationLabels();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [entityFilter, setEntityFilter] = useState<string>('');
@@ -169,7 +171,7 @@ function AdminWorkflowsPage() {
               disabled={isLoading}
               className="border-2 border-foreground hover:bg-foreground hover:text-background transition-colors rounded-none"
             >
-              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 me-2 ${isLoading ? 'animate-spin' : ''}`} />
               {t('common.refresh')}
             </Button>
           </div>
@@ -187,7 +189,7 @@ function AdminWorkflowsPage() {
               { label: t('common.failed'), value: (workflows ?? []).filter((w) => w.status === 'error').length, color: 'text-red-700 dark:text-red-300' },
               { label: t('workflowRuns.avgDuration'), value: formatDuration(avgDuration), color: 'text-foreground' },
             ].map((stat, i) => (
-              <div key={stat.label} className={`p-6 bg-muted/40 ${i < 4 ? 'border-r border-foreground' : ''}`}>
+              <div key={stat.label} className={`p-6 bg-muted/40 ${i < 4 ? 'border-e border-foreground' : ''}`}>
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">{stat.label}</p>
                 <p className={`text-4xl font-bold ${stat.color}`}>{stat.value}</p>
               </div>
@@ -198,13 +200,13 @@ function AdminWorkflowsPage() {
         {/* Filters */}
         <section className="mb-6 flex gap-3">
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
               placeholder={t('workflowRuns.searchEntityWorkflowNameRecord')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
+              className="ps-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
             />
           </div>
           <select
@@ -224,7 +226,7 @@ function AdminWorkflowsPage() {
           >
             <option value="">{t('common.allOperations')}</option>
             {operations.map((op) => (
-              <option key={op} value={op}>{op}</option>
+              <option key={op} value={op}>{operationLabels.name(op)}</option>
             ))}
           </select>
           <select
@@ -301,7 +303,7 @@ function AdminWorkflowsPage() {
                         <span className="text-xs text-muted-foreground/70 italic">{t('workflowRuns.unnamedRun')}</span>
                       )}
                       {mutations > 0 && (
-                        <div className="text-xs text-muted-foreground mt-0.5 ml-5">
+                        <div className="text-xs text-muted-foreground mt-0.5 ms-5">
                           {t("workflowRuns.mutationsApplied", { count: mutations })}
                         </div>
                       )}
@@ -309,7 +311,7 @@ function AdminWorkflowsPage() {
 
                     <div className="col-span-1">
                       <span className={`inline-flex text-xs px-2 py-0.5 border font-medium ${getOpBadge(wf.operation)}`}>
-                        {wf.operation.toUpperCase()}
+                        {operationLabels.name(wf.operation)}
                       </span>
                     </div>
 
@@ -328,10 +330,10 @@ function AdminWorkflowsPage() {
 
                     <div className="col-span-2">
                       <div className="text-sm text-foreground/80">
-                        {new Date(wf.created_at).toLocaleDateString()}
+                        {new Date(wf.created_at).toLocaleDateString(formatLocale())}
                       </div>
                       <div className="text-xs text-muted-foreground/70">
-                        {new Date(wf.created_at).toLocaleTimeString()}
+                        {new Date(wf.created_at).toLocaleTimeString(formatLocale())}
                       </div>
                     </div>
                   </div>
@@ -350,7 +352,7 @@ function AdminWorkflowsPage() {
                       {wf.completed_at && (
                         <div>
                           <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('workflowRuns.completed')}</p>
-                          <span className="text-foreground/80">{new Date(wf.completed_at).toLocaleString()}</span>
+                          <span className="text-foreground/80">{new Date(wf.completed_at).toLocaleString(formatLocale())}</span>
                         </div>
                       )}
                       {wf.mutations_applied && mutations > 0 && (

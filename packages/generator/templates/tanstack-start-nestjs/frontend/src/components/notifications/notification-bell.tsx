@@ -22,7 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Bell, CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 export type TransactionOutcome = "pending" | "succeeded" | "failed";
 
@@ -59,7 +59,7 @@ function relativeTime(iso: string): string {
   if (hours < 24) return t("notifications.hAgo", { hours });
   const days = Math.round(hours / 24);
   if (days < 7) return t("notifications.dAgo", { days });
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(formatLocale());
 }
 
 function OutcomeIcon({ outcome }: { outcome: TransactionOutcome }) {
@@ -163,7 +163,7 @@ export function NotificationBell() {
       >
         <Bell className="w-4 h-4" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-foreground">
+          <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-foreground">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -173,7 +173,7 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label={t("notifications.notifications")}
-          className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-card shadow-lg"
+          className="absolute end-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-card shadow-lg"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
@@ -224,7 +224,7 @@ export function NotificationBell() {
                       onClick={() => openRecord(item)}
                       disabled={!item.href}
                       className={[
-                        "flex w-full gap-3 px-4 py-3 text-left transition-colors",
+                        "flex w-full gap-3 px-4 py-3 text-start transition-colors",
                         item.href ? "hover:bg-muted/60 cursor-pointer" : "cursor-default",
                         // Read and unread are deliberately far apart: an unread
                         // row is tinted and its title is heavier, so the two

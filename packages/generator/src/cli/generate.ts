@@ -27,6 +27,7 @@ import { generateApplication, readModelSources } from "../pipeline";
 import { cliLogger } from "../pipeline/logger-port";
 import { compileRbac } from "../rbac";
 import { readApplicationDirectives } from "../../../../common/language/dictionary-directives";
+import { readHelp } from "../../../../common/language/help";
 import { compileDashboards, compileReports } from "../reports";
 import { compileRules } from "../rules";
 import { createDbTarget, readEnvFile } from "./setup-env";
@@ -535,6 +536,10 @@ program
     "--with-mobile",
     "Accepted for older scripts: the phone app is included unless --no-mobile is given"
   )
+  .option(
+    "--languages <codes>",
+    "Languages to translate the application into, comma separated (default: the model's %%meta languages, else every one shipped; none: English only)"
+  )
   .option("--with-headless", "Include the MCP 2026-07-28 headless server module (POST /api/mcp)")
   .option(
     "--records-per-entity <count>",
@@ -821,6 +826,8 @@ program
           dashboards: compiledDashboards,
           // `%%config` — the same reading parseModel takes.
           config: application.config,
+          // `%%meta help:` — what the application is for, seeded as APP_HELP.
+          applicationHelp: readHelp(ruleSources.join("\n")).application,
         },
         stackOption,
         projectName: options.name,
@@ -840,6 +847,13 @@ program
         skipTests: options.tests === false,
         chat: options.withChat === true,
         mobile: options.mobile !== false,
+        languages:
+          typeof options.languages === "string"
+            ? options.languages
+                .split(",")
+                .map((c: string) => c.trim())
+                .filter((c: string) => c && c !== "none" && c !== "en")
+            : undefined,
         headless: options.withHeadless === true,
         vendorReporting: options.vendorReporting !== false,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,

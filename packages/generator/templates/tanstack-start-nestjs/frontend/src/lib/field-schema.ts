@@ -20,79 +20,70 @@ const REFERENCE_TYPE = {
   PASSWORD: 29,
 } as const;
 
-function buildFieldValidator(field: FieldMetadata, mode: 'create' | 'edit'): ZodTypeAny {
+/** What a filled value must be. An empty one is judged before this, by `is_mandatory`. */
+function valueSchema(field: FieldMetadata): ZodTypeAny {
   const label = field.name;
-  let schema: ZodTypeAny;
+  const bounded = (schema: z.ZodString): z.ZodString =>
+    field.field_length
+      ? schema.max(field.field_length, {
+          message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }),
+        })
+      : schema;
+  const number = () =>
+    z.coerce.number({ invalid_type_error: t('fieldSchema.mustNumber', { label }) });
 
   switch (field.sys_reference_id) {
-    case REFERENCE_TYPE.YES_NO:
-      schema = z.boolean().or(z.literal('')).or(z.null());
-      break;
-
     case REFERENCE_TYPE.INTEGER:
-      schema = z.coerce.number({ invalid_type_error: t('fieldSchema.mustNumber', { label }) })
-        .int({ message: t('fieldSchema.mustWholeNumber', { label }) })
-        .or(z.literal(''))
-        .or(z.null());
-      break;
-
+      return number().int({ message: t('fieldSchema.mustWholeNumber', { label }) });
     case REFERENCE_TYPE.AMOUNT:
-      schema = z.coerce.number({ invalid_type_error: t('fieldSchema.mustNumber', { label }) })
-        .or(z.literal(''))
-        .or(z.null());
-      break;
-
-    case REFERENCE_TYPE.EMAIL: {
-      let s = z.string().email({ message: t('fieldSchema.mustValidEmail', { label }) });
-      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
-      schema = s.or(z.literal(''));
-      break;
-    }
-
-    case REFERENCE_TYPE.URL: {
-      let s = z.string().url({ message: t('fieldSchema.mustValidUrl', { label }) });
-      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
-      schema = s.or(z.literal(''));
-      break;
-    }
-
-    case REFERENCE_TYPE.PHONE: {
-      let s = z.string().regex(/^[+\d\s\-().]*$/, { message: t('fieldSchema.mustValidPhoneNumber', { label }) });
-      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
-      schema = s.or(z.literal(''));
-      break;
-    }
-
+      return number();
+    case REFERENCE_TYPE.EMAIL:
+      return bounded(z.string().email({ message: t('fieldSchema.mustValidEmail', { label }) }));
+    case REFERENCE_TYPE.URL:
+      return bounded(z.string().url({ message: t('fieldSchema.mustValidUrl', { label }) }));
+    case REFERENCE_TYPE.PHONE:
+      return bounded(
+        z.string().regex(/^[+\d\s\-().]*$/, {
+          message: t('fieldSchema.mustValidPhoneNumber', { label }),
+        })
+      );
+    case REFERENCE_TYPE.PASSWORD:
+      return bounded(
+        z.string().min(6, { message: t('fieldSchema.mustLeast6Characters', { label }) })
+      );
+    case REFERENCE_TYPE.YES_NO:
     case REFERENCE_TYPE.DATE:
     case REFERENCE_TYPE.DATETIME:
-      schema = z.string().or(z.literal('')).or(z.null());
-      break;
-
-    case REFERENCE_TYPE.PASSWORD: {
-      let s = z.string().min(6, { message: t('fieldSchema.mustLeast6Characters', { label }) });
-      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
-      schema = s.or(z.literal(''));
-      break;
-    }
-
+      return z.unknown();
     default: {
-      let s = z.string();
-      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
-      schema = s.or(z.literal('')).or(z.null()).or(z.number());
-      break;
+      const text = bounded(z.string());
+      // A key or a list value may be a number; only text has a length to hold.
+      return z.unknown().superRefine((value, context) => {
+        if (typeof value !== 'string') return;
+        const result = text.safeParse(value);
+        if (!result.success) context.addIssue({ code: 'custom', message: result.error.issues[0]?.message });
+      });
     }
   }
+}
 
-  if (field.is_mandatory && !(field.is_read_only && mode === 'edit')) {
-    schema = schema.refine(
-      (val) => val !== undefined && val !== null && val !== '',
-      { message: t('fieldSchema.isRequired', { label }) }
-    );
-  } else {
-    schema = schema.optional();
-  }
-
-  return schema;
+/**
+ * One check, one translated message. A union of "the value, or empty" would answer a
+ * failure with zod's own English "Invalid input" in place of either message.
+ */
+function buildFieldValidator(field: FieldMetadata, mode: 'create' | 'edit'): ZodTypeAny {
+  const typed = valueSchema(field);
+  const required = field.is_mandatory && !(field.is_read_only && mode === 'edit');
+  return z.unknown().superRefine((value, context) => {
+    if (value === undefined || value === null || value === '') {
+      if (required) {
+        context.addIssue({ code: 'custom', message: t('fieldSchema.isRequired', { label: field.name }) });
+      }
+      return;
+    }
+    const result = typed.safeParse(value);
+    if (!result.success) context.addIssue({ code: 'custom', message: result.error.issues[0]?.message });
+  });
 }
 
 export function buildFormSchema(

@@ -9,6 +9,7 @@ import {
   type SagaStep,
   type SagaStepType,
 } from "../../lib/eml/workflow-flow";
+import { tr } from "../../i18n/translate";
 
 /**
  * The step list of a saga workflow.
@@ -107,7 +108,7 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
     <div className="rounded-lg border border-border bg-card p-3">
       <div className="mb-3 grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">Runs when</span>
+          <span className="mb-1 block text-xs font-medium">{tr("sagaStepEditor.runsWhen")}</span>
           <select
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
             value={flow.trigger}
@@ -115,18 +116,18 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
               onChange({ ...flow, trigger: event.target.value as SagaFlow["trigger"] })
             }
           >
-            <option value="rule">Only when a business rule triggers it</option>
-            <option value="automatic">On every matching write</option>
+            <option value="rule">{tr("sagaStepEditor.onlyWhenABusinessRuleTriggers")}</option>
+            <option value="automatic">{tr("sagaStepEditor.onEveryMatchingWrite")}</option>
           </select>
           <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
             {flow.trigger === "rule"
-              ? "The rule's condition decides. Use this when the process should not run on every save."
-              : "Runs on every write of the chosen operation, whatever the record says."}
+              ? tr("sagaStepEditor.theRuleSConditionDecidesUse")
+              : tr("sagaStepEditor.runsOnEveryWriteOfThe")}
           </span>
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">On</span>
+          <span className="mb-1 block text-xs font-medium">{tr("sagaStepEditor.on")}</span>
           <select
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm disabled:opacity-50"
             value={flow.operation}
@@ -143,14 +144,16 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
           </select>
           <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
             {flow.trigger === "rule"
-              ? "Not used — a rule-triggered workflow is resolved by name."
-              : "Which write starts the process."}
+              ? tr("sagaStepEditor.notUsedARuleTriggeredWorkflow")
+              : tr("sagaStepEditor.whichWriteStartsTheProcess")}
           </span>
         </label>
       </div>
 
       <div className="mb-2 flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-xs font-medium text-muted-foreground">Add step:</span>
+        <span className="mr-1 text-xs font-medium text-muted-foreground">
+          {tr("sagaStepEditor.addStep")}
+        </span>
         {SAGA_STEP_TYPES.map((type) => (
           <button
             key={type}
@@ -191,12 +194,12 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                 <input
                   className="min-w-0 flex-1 rounded-md border border-border px-2 py-1 text-xs"
                   value={step.label}
-                  placeholder="What this step does"
+                  placeholder={tr("sagaStepEditor.whatThisStepDoes")}
                   onChange={(event) => patchStep(index, { label: event.target.value })}
                 />
                 <button
                   type="button"
-                  aria-label={`Move step ${index + 1} up`}
+                  aria-label={tr("sagaStepEditor.moveStepUp", { index: index + 1 })}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
                   className="disabled:opacity-30"
@@ -205,7 +208,7 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                 </button>
                 <button
                   type="button"
-                  aria-label={`Move step ${index + 1} down`}
+                  aria-label={tr("sagaStepEditor.moveStepDown", { index: index + 1 })}
                   disabled={index === flow.steps.length - 1}
                   onClick={() => move(index, 1)}
                   className="disabled:opacity-30"
@@ -214,7 +217,7 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                 </button>
                 <button
                   type="button"
-                  aria-label={`Delete step ${index + 1}`}
+                  aria-label={tr("sagaStepEditor.deleteStep", { index: index + 1 })}
                   onClick={() =>
                     onChange({
                       ...flow,
@@ -245,7 +248,9 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                         onChange={(event) => patchProp(index, "entity", event.target.value)}
                       >
                         <option value="">
-                          {step.type === "CreateEntity" ? "Choose…" : "This record"}
+                          {step.type === "CreateEntity"
+                            ? tr("sagaStepEditor.choose")
+                            : tr("sagaStepEditor.thisRecord")}
                         </option>
                         {entityNames.map((name) => (
                           <option key={name} value={name}>
@@ -271,8 +276,8 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                         value={step.props.hard ?? "false"}
                         onChange={(event) => patchProp(index, "hard", event.target.value)}
                       >
-                        <option value="false">Soft — stamp deleted_at</option>
-                        <option value="true">Hard — remove the row</option>
+                        <option value="false">{tr("sagaStepEditor.softStampDeletedAt")}</option>
+                        <option value="true">{tr("sagaStepEditor.hardRemoveTheRow")}</option>
                       </select>
                     ) : key === "method" ? (
                       <select
@@ -292,7 +297,7 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
                           list={`${step.id}-${key}-vars`}
                           className="w-full rounded-md border border-border px-2 py-1.5 font-mono text-sm"
                           value={step.props[key] ?? ""}
-                          placeholder={available[0] ?? "variable or column"}
+                          placeholder={available[0] ?? tr("sagaStepEditor.variableOrColumn")}
                           onChange={(event) => patchProp(index, key, event.target.value)}
                         />
                         <datalist id={`${step.id}-${key}-vars`}>
@@ -321,14 +326,14 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
 
               {step.type === "CreateEntity" && (
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                  Later steps reach this row through the variable its id is bound to
+                  {tr("sagaStepEditor.laterStepsReachThisRowThrough")}
                   {step.props.as?.trim() ? (
                     <>
                       {" "}
                       — <code className="font-mono">{step.props.as.trim()}</code>.
                     </>
                   ) : (
-                    ". Name one, or it defaults to the entity name plus Id."
+                    tr("sagaStepEditor.nameOneOrItDefaultsTo")
                   )}
                 </p>
               )}
@@ -338,7 +343,7 @@ export function SagaStepEditor({ flow, entityNames, onChange }: SagaStepEditorPr
 
         {!flow.steps.length && (
           <p className="rounded-md border border-dashed border-border px-2 py-6 text-center text-xs text-muted-foreground">
-            No steps yet. Add one to build the process.
+            {tr("sagaStepEditor.noStepsYetAddOneTo")}
           </p>
         )}
       </div>

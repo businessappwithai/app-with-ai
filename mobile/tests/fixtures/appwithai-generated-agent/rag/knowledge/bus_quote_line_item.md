@@ -1,6 +1,6 @@
 # Quote Line Item
 
-One product on one quote, priced, in the order it appears on the document.
+One product on one quote, priced, in the order it appears on the document. Each line states a product, quantity, unit price and discount in the order the customer reads them, and these lines are what the manager judges when approving the quote. A line cannot stand alone, so it is always reached through the quote it belongs to.
 
 ## Finding one
 A Quote Line Item is known by **Quote** and **Product**. Ask to find Quote Line Item and give that value, then open the match.
@@ -9,14 +9,14 @@ A Quote Line Item is known by **Quote** and **Product**. Ask to find Quote Line 
 Opened in the **Quote** window, on the **Quote Line Item** tab.
 
 ### Line — Which product this line prices and where it sits on the printed quote.
-- **Quote**, Lookup, required, points at Quote — The quote this line appears on.
-- **Sort Order**, Whole number — Where this line sits on the printed quote.
-- **Product**, Lookup, required, points at Product — What is being quoted on this line.
+- **Quote**, Lookup, required, points at Quote — The quote this line appears on. A line is added and read only as part of its quote.
+- **Sort Order**, Whole number — Where this line sits on the printed quote. Smaller numbers appear first when the lines are listed.
+- **Product**, Lookup, required, points at Product — What is being quoted on this line. The product comes from the catalogue, so retired products should not be offered.
 
 ### Pricing — How many, at what price and discount, and what the line adds to the quote's subtotal.
-- **Quantity**, Amount, required — How many.
-- **Unit Price**, Amount, required — The price for one, before any discount on this line.
-- **Discount Percent**, Amount — The discount applied to this line, as a percentage.
+- **Quantity**, Amount, required — How many. The customer checks this figure first, so match it to what was discussed.
+- **Unit Price**, Amount, required — The price for one, before any discount on this line. Take it from the catalogue price unless another figure was agreed.
+- **Discount Percent**, Amount — The discount applied to this line, as a percentage. The approving manager weighs it, so record any reason in the approval notes.
 - **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it.
 
 ## Related records

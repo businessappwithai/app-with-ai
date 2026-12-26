@@ -750,7 +750,7 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
           <span className="text-muted-foreground text-sm">/</span>
           <ADBreadcrumb levels={breadcrumbLevels.slice(1)} />
           {appliedRows.filter((r) => r.value !== "").length > 0 && (
-            <span className="text-xs text-muted-foreground ml-2">{t("adminList.filtered", { totalCount })}</span>
+            <span className="text-xs text-muted-foreground ms-2">{t("adminList.filtered", { totalCount })}</span>
           )}
         </div>
         {viewMode === "detail" && !isCreating && (
@@ -909,7 +909,7 @@ function ChildTabTrigger({
     >
       {tab.label}
       {count !== undefined && (
-        <Badge variant="secondary" className="ml-2 h-5 min-w-[20px] px-1.5 text-xs">
+        <Badge variant="secondary" className="ms-2 h-5 min-w-[20px] px-1.5 text-xs">
           {count}
         </Badge>
       )}

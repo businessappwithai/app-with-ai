@@ -744,6 +744,7 @@ export class SysController {
     return {
       name: this.systemConfigService.getAppName(),
       description: this.systemConfigService.getAppDescription(),
+      help: this.systemConfigService.get('APP_HELP', ''),
       // The administrator's two switches for the chat assistant. The assistant
       // reads them here, with the session of whoever is using it.
       chatEnabled: this.systemConfigService.getBoolean('CHAT_ENABLED', true),

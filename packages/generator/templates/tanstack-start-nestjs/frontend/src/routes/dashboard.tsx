@@ -19,6 +19,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { APP_NAME } from "@/lib/app-meta";
 import { useLabels } from "@/lib/labels";
+import { HelpButton, HelpText } from "@/components/help/help-toaster";
 import { localizeDashboard } from "@/lib/localize-dashboard";
 import { entityPath } from "@/lib/utils";
 import { ADMIN_PAGES } from '@/components/admin/admin-pages';
@@ -48,6 +49,26 @@ interface CategoryGroup {
   icon: string | null;
   color: string | null;
   entities: TableMetadata[];
+}
+
+/** The `?` for the application itself: what it is for and how work moves through it. */
+function ApplicationHelp() {
+  const labels = useLabels();
+  const { data } = useQuery({
+    queryKey: ['app-info'],
+    queryFn: () => apiClient.get<{ help: string }>('/sys/app-info'),
+  });
+  const help = labels.text('application', 'help', data?.help);
+  if (!help) return null;
+  return (
+    <div className="flex items-center justify-end">
+      <HelpButton
+        size="md"
+        label={APP_NAME}
+        topic={{ key: 'application', title: APP_NAME, body: <HelpText>{help}</HelpText> }}
+      />
+    </div>
+  );
 }
 
 /**
@@ -275,6 +296,7 @@ function DashboardPage() {
 
       <div className="container-swiss py-8 space-y-10">
         <h1 className="sr-only">{t('common.dashboard')}</h1>
+        <ApplicationHelp />
         {/* The card filter. Its own control on the page rather than chrome in
             a header, because that is what it is: it narrows what is shown
             below and means nothing anywhere else in the application. */}
@@ -284,16 +306,16 @@ function DashboardPage() {
             placeholder={t('dashboard.filterEntitiesScreens')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="swiss-input h-9 w-full pl-9 pr-8 text-sm"
+            className="swiss-input h-9 w-full ps-9 pe-8 text-sm"
             aria-label={t('dashboard.filterCardsScreen')}
           />
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={t('dashboard.clearTheFilter')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -388,8 +410,8 @@ function DashboardPage() {
         {/* The way back to the business entities, for an administrator only.
             Everyone else sees them above and needs no control at all. */}
         {isAdministrator && !error && groupedEntityCount > 0 && (
-          <div className="flex items-center justify-between gap-3 swiss-card p-4">
-            <p className="text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 swiss-card p-4">
+            <p className="flex-1 min-w-[min(16rem,100%)] text-sm text-muted-foreground">
               {showEntitiesAsAdmin
                 ? t('dashboard.showingApplicationsBusinessEntities', { groupedEntityCount })
                 : t('dashboard.applicationBusinessEntitiesTheyHidden', { groupedEntityCount })}
@@ -472,8 +494,8 @@ function DashboardPage() {
 
 function ManualBanner() {
   return (
-    <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-l-4 border-l-primary bg-card p-5">
-      <div className="flex-1 min-w-[20rem]">
+    <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-s-4 border-s-primary bg-card p-5">
+      <div className="flex-1 min-w-[min(20rem,100%)]">
         <h2 className="text-sm font-semibold mb-1">{t('dashboard.manual')}</h2>
         <p className="text-sm text-muted-foreground max-w-prose">
           {t('dashboard.everyKindRecordKeepsEvery', { appname: APP_NAME })}
@@ -502,11 +524,11 @@ function AccessControlsBanner() {
   });
 
   return (
-    <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-l-4 border-l-primary bg-card p-5">
+    <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-s-4 border-s-primary bg-card p-5">
       <div className="flex items-center gap-3 flex-shrink-0">
         <ShieldCheck className="w-5 h-5 text-primary" />
       </div>
-      <div className="flex-1 min-w-[20rem]">
+      <div className="flex-1 min-w-[min(20rem,100%)]">
         <h2 className="text-sm font-semibold mb-1">{t('common.accessControls')}</h2>
         <p className="text-sm text-muted-foreground">
           {data
@@ -553,7 +575,7 @@ function PurgeBusinessData() {
   };
 
   return (
-    <section className="mt-10 rounded-lg border border-border border-l-4 border-l-destructive bg-card">
+    <section className="mt-10 rounded-lg border border-border border-s-4 border-s-destructive bg-card">
       <div className="p-5">
         <h2 className="text-sm font-semibold mb-1">{t('dashboard.startEmptyDatabase')}</h2>
         <p className="text-sm text-muted-foreground mb-4 max-w-prose">

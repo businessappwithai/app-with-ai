@@ -51,6 +51,7 @@ import {
   StepInspector,
   type StepRunResult,
 } from "./StepInspector";
+import { tr, trRich } from "../../i18n/translate";
 
 /* -------------------------------------------------------------------------- */
 /*  Trigger inspector                                                          */
@@ -102,10 +103,12 @@ function TriggerInspector({
         </span>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-300">
-            When this happens
+            {tr("automationBuilder.whenThisHappens")}
           </span>
           <h3 className="text-[15px] font-bold">
-            {hookMode || saga ? "This process" : "The trigger"}
+            {hookMode || saga
+              ? tr("automationBuilder.thisProcess")
+              : tr("automationBuilder.theTrigger")}
           </h3>
         </div>
       </header>
@@ -113,22 +116,22 @@ function TriggerInspector({
       <div className="flex-1 overflow-y-auto px-4">
         <p className="mb-4 text-xs leading-snug text-muted-foreground">
           {hookMode
-            ? "Every step below runs on this record type. Each step says when it runs."
+            ? tr("automationBuilder.everyStepBelowRunsOnThis")
             : saga
-              ? "The steps below run in order, on this record type."
-              : "The event that starts the run. One per automation."}
+              ? tr("automationBuilder.theStepsBelowRunInOrder")
+              : tr("automationBuilder.theEventThatStartsTheRun")}
         </p>
 
         <label className="mb-3.5 block">
           <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-            Record type
+            {tr("automationBuilder.recordType")}
           </span>
           <select
             className={inputClass}
             value={trigger.entity}
             onChange={(e) => onChange({ ...trigger, entity: e.target.value })}
           >
-            <option value="">Choose a record type…</option>
+            <option value="">{tr("automationBuilder.chooseARecordType")}</option>
             {entities.map((e) => (
               <option key={e} value={e}>
                 {e}
@@ -141,7 +144,7 @@ function TriggerInspector({
           <>
             <label className="mb-3.5 block">
               <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                What starts it
+                {tr("automationBuilder.whatStartsIt")}
               </span>
               <select
                 className={inputClass}
@@ -153,20 +156,20 @@ function TriggerInspector({
                   })
                 }
               >
-                <option value="rule">A business rule decides</option>
-                <option value="automatic">The record's own lifecycle</option>
+                <option value="rule">{tr("automationBuilder.aBusinessRuleDecides")}</option>
+                <option value="automatic">{tr("automationBuilder.theRecordSOwnLifecycle")}</option>
               </select>
               <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">
                 {saga.sagaTrigger === "rule"
-                  ? "Runs only when a rule's action names this process."
-                  : "Runs on every write of the kind chosen below."}
+                  ? tr("automationBuilder.runsOnlyWhenARuleS")
+                  : tr("automationBuilder.runsOnEveryWriteOfThe")}
               </p>
             </label>
 
             {saga.sagaTrigger === "automatic" ? (
               <label className="mb-3.5 block">
                 <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                  On which write
+                  {tr("automationBuilder.onWhichWrite")}
                 </span>
                 <select
                   className={inputClass}
@@ -178,22 +181,24 @@ function TriggerInspector({
                     })
                   }
                 >
-                  <option value="CREATE">Created</option>
-                  <option value="UPDATE">Updated</option>
-                  <option value="DELETE">Deleted</option>
-                  <option value="ALL">Any write</option>
+                  <option value="CREATE">{tr("automationBuilder.created")}</option>
+                  <option value="UPDATE">{tr("automationBuilder.updated")}</option>
+                  <option value="DELETE">{tr("automationBuilder.deleted")}</option>
+                  <option value="ALL">{tr("automationBuilder.anyWrite")}</option>
                 </select>
               </label>
             ) : null}
           </>
         ) : null}
 
-        {status ? <StatusPicker {...status} entity={trigger.entity} inputClass={inputClass} /> : null}
+        {status ? (
+          <StatusPicker {...status} entity={trigger.entity} inputClass={inputClass} />
+        ) : null}
 
         {hookMode || saga ? null : (
           <label className="mb-3.5 block">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-              What happens to it
+              {tr("automationBuilder.whatHappensToIt")}
             </span>
             <select
               className={inputClass}
@@ -235,11 +240,11 @@ function AddMenu({
     <div
       className="w-full rounded-xl border border-primary/40 bg-card p-3 shadow-lg"
       role="menu"
-      aria-label="Add a condition or an action"
+      aria-label={tr("automationBuilder.addAConditionOrAnAction")}
     >
       <div className="mb-2 flex items-center">
         <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-          Add here
+          {tr("automationBuilder.addHere")}
         </span>
         <button
           type="button"
@@ -263,9 +268,9 @@ function AddMenu({
           ◇
         </span>
         <span>
-          <strong className="block text-[12.5px]">A check</strong>
+          <strong className="block text-[12.5px]">{tr("automationBuilder.aCheck")}</strong>
           <span className="text-[11.5px] leading-snug text-muted-foreground">
-            Only carry on when something is true.
+            {tr("automationBuilder.onlyCarryOnWhenSomethingIs")}
           </span>
         </span>
       </button>
@@ -283,9 +288,9 @@ function AddMenu({
           ↻
         </span>
         <span>
-          <strong className="block text-[12.5px]">A repeat</strong>
+          <strong className="block text-[12.5px]">{tr("automationBuilder.aRepeat")}</strong>
           <span className="text-[11.5px] leading-snug text-muted-foreground">
-            Do the same steps over and over while something stays true.
+            {tr("automationBuilder.doTheSameStepsOverAnd")}
           </span>
         </span>
       </button>
@@ -564,7 +569,7 @@ export function AutomationBuilder({
                   onClick={() => setAddingAt(last ? last.index + 1 : 0)}
                   className="w-full rounded-lg border border-dashed border-teal-300 bg-card py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-teal-800 dark:text-teal-300 dark:hover:bg-teal-950/40"
                 >
-                  ＋ Add a step inside this repeat
+                  {tr("automationBuilder.addAStepInsideThisRepeat")}
                 </button>
               </div>
             </LoopFrame>
@@ -590,7 +595,8 @@ export function AutomationBuilder({
             onClick={() => setAddingAt(automation.steps.length)}
             className="w-full rounded-xl border border-dashed border-border bg-card py-3 text-sm font-semibold text-muted-foreground hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            ＋ <span className="text-primary">Add a condition or an action</span>
+            ＋{" "}
+            <span className="text-primary">{tr("automationBuilder.addAConditionOrAnAction")}</span>
           </button>
         </>
       )}
@@ -651,10 +657,10 @@ export function AutomationBuilder({
               separate title field to go looking for — the same move Jira makes
               on an automation rule. */}
           <input
-            aria-label="Name"
+            aria-label={tr("automationBuilder.name")}
             className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-0.5 -ml-1.5 text-xl font-bold tracking-tight hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:outline-none disabled:cursor-default disabled:hover:border-transparent"
             value={automation.name}
-            placeholder="Name this process"
+            placeholder={tr("automationBuilder.nameThisProcess")}
             disabled={lockHook}
             readOnly={lockHook}
             onChange={
@@ -666,7 +672,7 @@ export function AutomationBuilder({
             {problems.length > 0 ? (
               <span className="text-amber-700 dark:text-amber-300">
                 {" · "}
-                {problems.length} thing{problems.length === 1 ? "" : "s"} to fix before publishing
+                {tr("automationBuilder.thingsToFix", { count: problems.length })}
               </span>
             ) : null}
           </p>
@@ -692,7 +698,10 @@ export function AutomationBuilder({
               {automation.hooks.map((hook, index) => (
                 <Fragment key={hook.id}>
                   {!lockHook && index > 0 ? (
-                    <LadderRung onAdd={() => addHookAt(index)} label="Add a lifecycle step here" />
+                    <LadderRung
+                      onAdd={() => addHookAt(index)}
+                      label={tr("automationBuilder.addALifecycleStepHere")}
+                    />
                   ) : null}
                   <LadderCard
                     kind="when"
@@ -710,14 +719,17 @@ export function AutomationBuilder({
                 <>
                   <LadderRung
                     onAdd={() => addHookAt(automation.hooks.length)}
-                    label="Add a lifecycle step here"
+                    label={tr("automationBuilder.addALifecycleStepHere")}
                   />
                   <button
                     type="button"
                     onClick={() => addHookAt(automation.hooks.length)}
                     className="w-full rounded-xl border border-dashed border-border bg-card py-3 text-sm font-semibold text-muted-foreground hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                   >
-                    ＋ <span className="text-primary">Add a lifecycle step</span>
+                    ＋{" "}
+                    <span className="text-primary">
+                      {tr("automationBuilder.addALifecycleStep")}
+                    </span>
                   </button>
                 </>
               )}
@@ -768,7 +780,7 @@ export function AutomationBuilder({
               onClick={onOpenHelp}
               className="rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              ? Help
+              {tr("automationBuilder.help")}
             </button>
           ) : null}
           <div className="flex-1" />
@@ -778,7 +790,7 @@ export function AutomationBuilder({
               onClick={onTestRun}
               className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              Test run
+              {tr("automationBuilder.testRun")}
             </button>
           ) : null}
           {onPublish ? (
@@ -788,12 +800,12 @@ export function AutomationBuilder({
               disabled={problems.length > 0}
               title={
                 problems.length > 0
-                  ? `Fix ${problems.length} thing${problems.length === 1 ? "" : "s"} first`
+                  ? tr("automationBuilder.fixFirst", { count: problems.length })
                   : undefined
               }
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              Publish
+              {tr("automationBuilder.publish")}
             </button>
           ) : null}
         </div>
@@ -911,7 +923,7 @@ export function AutomationBuilder({
 function HookTitle({ hook, entity }: { hook: AutomationHook; entity: string }) {
   return (
     <span>
-      <Token>{hook.event}</Token> on {entity || "record"} →{" "}
+      <Token>{hook.event}</Token> {trRich("automationBuilder.on", { entity: entity || "record" })}{" "}
       <Token>{hook.handler || "(unnamed)"}</Token>
       {hook.field ? (
         <>
@@ -949,14 +961,18 @@ function HookInspector({
     <div className="space-y-4 p-4">
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {locked ? "Lifecycle step" : `Step ${index + 1} of ${count}`}
+          {locked
+            ? tr("automationBuilder.lifecycleStep")
+            : tr("automationBuilder.stepOf", { index: index + 1, number: count })}
         </p>
-        <h2 className="text-base font-bold tracking-tight">Lifecycle step</h2>
+        <h2 className="text-base font-bold tracking-tight">
+          {tr("automationBuilder.lifecycleStep")}
+        </h2>
         <p className="mt-1 text-[12.5px] text-muted-foreground">{HOOK_EVENT_HINTS[hook.event]}</p>
       </div>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium">When</span>
+        <span className="mb-1 block text-xs font-medium">{tr("automationBuilder.when")}</span>
         <select
           className="w-full rounded-md border border-border px-2 py-1.5 text-sm disabled:bg-muted disabled:text-muted-foreground"
           value={hook.event}
@@ -971,13 +987,13 @@ function HookInspector({
         </select>
         {locked ? (
           <span className="mt-1 block text-[11.5px] text-muted-foreground">
-            Set by the hook selected on the hooks list.
+            {tr("automationBuilder.setByTheHookSelectedOn")}
           </span>
         ) : null}
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium">Handler</span>
+        <span className="mb-1 block text-xs font-medium">{tr("automationBuilder.handler")}</span>
         <input
           className="w-full rounded-md border border-border px-2 py-1.5 font-mono text-sm disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
           value={hook.handler}
@@ -988,19 +1004,21 @@ function HookInspector({
         />
         <span className="mt-1 block text-[11.5px] text-muted-foreground">
           {locked
-            ? "Set by the entity and hook type."
-            : "The function the generated backend will call."}
+            ? tr("automationBuilder.setByTheEntityAndHook")
+            : tr("automationBuilder.theFunctionTheGeneratedBackendWill")}
         </span>
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium">Field (optional)</span>
+        <span className="mb-1 block text-xs font-medium">
+          {tr("automationBuilder.fieldOptional")}
+        </span>
         <select
           className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
           value={hook.field ?? ""}
           onChange={(e) => onChange({ ...hook, field: e.target.value || undefined })}
         >
-          <option value="">— whole record —</option>
+          <option value="">{tr("automationBuilder.wholeRecord")}</option>
           {fields.map((field) => (
             <option key={field} value={field}>
               {field}
@@ -1020,7 +1038,7 @@ function HookInspector({
               onClick={() => onMove(-1)}
               className="flex-1 rounded-md border border-border px-3 py-1.5 text-sm font-medium disabled:opacity-40"
             >
-              ↑ Move up
+              {tr("automationBuilder.moveUp")}
             </button>
             <button
               type="button"
@@ -1028,7 +1046,7 @@ function HookInspector({
               onClick={() => onMove(1)}
               className="flex-1 rounded-md border border-border px-3 py-1.5 text-sm font-medium disabled:opacity-40"
             >
-              ↓ Move down
+              {tr("automationBuilder.moveDown")}
             </button>
           </div>
 
@@ -1037,7 +1055,7 @@ function HookInspector({
             onClick={onRemove}
             className="w-full rounded-md border border-border px-3 py-1.5 text-sm font-medium text-destructive"
           >
-            Remove step
+            {tr("automationBuilder.removeStep")}
           </button>
         </>
       )}
@@ -1048,7 +1066,7 @@ function HookInspector({
 function EmptyInspector() {
   return (
     <div className="grid h-full place-items-center px-8 text-center">
-      <p className="text-sm text-muted-foreground">Pick a card on the left to set it up.</p>
+      <p className="text-sm text-muted-foreground">{tr("automationBuilder.pickACardOnTheLeft")}</p>
     </div>
   );
 }
@@ -1068,10 +1086,11 @@ function TriggerTitle({
   /** A saga starts from a rule or an operation, never from `trigger.event`. */
   saga?: { sagaTrigger: SagaTrigger; sagaOperation: SagaOperation };
 }) {
-  if (!trigger.entity) return <span className="text-muted-foreground">Pick a record type…</span>;
+  if (!trigger.entity)
+    return <span className="text-muted-foreground">{tr("automationBuilder.pickARecordType")}</span>;
   // "An Compound" read as a typo on every card that was not a vowel-initial
   // entity; the article has to follow the name the author actually picked.
-  const article = /^[aeiou]/i.test(trigger.entity) ? "An" : "A";
+  const an = /^[aeiou]/i.test(trigger.entity);
 
   if (saga) {
     // Not the `{article} {entity} {predicate}` shape the other cards use: a
@@ -1079,15 +1098,25 @@ function TriggerTitle({
     // frame reads as "A Lead a rule has decided on".
     return saga.sagaTrigger === "rule" ? (
       <>
-        When a rule decides about {article.toLowerCase()} <Token>{trigger.entity}</Token>
+        {trRich(
+          an
+            ? "automationBuilder.whenARuleDecidesAboutAn"
+            : "automationBuilder.whenARuleDecidesAboutA",
+          {
+            entity: <Token>{trigger.entity}</Token>,
+          }
+        )}
       </>
     ) : (
       <>
-        {article} <Token>{trigger.entity}</Token> {SAGA_OPERATION_TITLES[saga.sagaOperation]}
+        {trRich(an ? "automationBuilder.triggerSentenceAn" : "automationBuilder.triggerSentenceA", {
+          entity: <Token>{trigger.entity}</Token>,
+          event: SAGA_OPERATION_TITLES[saga.sagaOperation],
+        })}
         {onStatus ? (
           <>
             {" "}
-            and its status becomes <Token>{statusLabel(onStatus)}</Token>
+            {tr("automationBuilder.andItsStatusBecomes")} <Token>{statusLabel(onStatus)}</Token>
           </>
         ) : null}
       </>
@@ -1096,7 +1125,10 @@ function TriggerTitle({
 
   return (
     <>
-      {article} <Token>{trigger.entity}</Token> {TRIGGER_LABELS[trigger.event]}
+      {trRich(an ? "automationBuilder.triggerSentenceAn" : "automationBuilder.triggerSentenceA", {
+        entity: <Token>{trigger.entity}</Token>,
+        event: TRIGGER_LABELS[trigger.event],
+      })}
     </>
   );
 }
@@ -1122,16 +1154,16 @@ function StatusPicker({
   return (
     <label className="mb-3.5 block">
       <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-        When the status becomes
+        {tr("automationBuilder.whenTheStatusBecomes")}
       </span>
       {choices.kind === "machine" ? (
         <select
-          aria-label="Status"
+          aria-label={tr("automationBuilder.status")}
           className={inputClass}
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value || undefined)}
         >
-          <option value="">Any update (no status)</option>
+          <option value="">{tr("automationBuilder.anyUpdateNoStatus")}</option>
           {choices.states.map((state) => (
             <option key={state.value} value={state.value}>
               {state.label}
@@ -1139,24 +1171,39 @@ function StatusPicker({
           ))}
         </select>
       ) : (
-        <select aria-label="Status" disabled className={`${inputClass} opacity-70`} value="final">
-          <option value="final">Final</option>
+        <select
+          aria-label={tr("automationBuilder.status")}
+          disabled
+          className={`${inputClass} opacity-70`}
+          value="final"
+        >
+          <option value="final">{tr("automationBuilder.final")}</option>
         </select>
       )}
       <p className="mt-1.5 text-[11.5px] leading-snug text-muted-foreground">
         {choices.kind === "machine"
-          ? "The button saves the form first, in its current status. This workflow then runs in another transaction and, if it succeeds, the status moves on. If a step fails the move is undone and the record stays where it was."
-          : `${entity || "This record"} has no status flow, so it has two statuses, Draft and Final. The button saves it; another transaction then runs this workflow and moves the status to Final.`}
+          ? tr("automationBuilder.theButtonSavesTheFormFirst")
+          : tr("automationBuilder.hasNoStatusFlowSoIt", {
+              entity: entity || tr("automationBuilder.thisRecord"),
+            })}
       </p>
     </label>
   );
 }
 
 const SAGA_OPERATION_TITLES: Record<SagaOperation, string> = {
-  CREATE: "is created",
-  UPDATE: "is updated",
-  DELETE: "is deleted",
-  ALL: "is written",
+  get CREATE() {
+    return tr("automationBuilder.isCreated");
+  },
+  get UPDATE() {
+    return tr("automationBuilder.isUpdated");
+  },
+  get DELETE() {
+    return tr("automationBuilder.isDeleted");
+  },
+  get ALL() {
+    return tr("automationBuilder.isWritten");
+  },
 };
 
 function ConditionRow({
@@ -1206,26 +1253,30 @@ function ConditionRow({
  */
 function runsWhen(automation: Automation): string {
   const entity = automation.trigger.entity || "record";
-  if (automation.kind !== "saga") return `Runs on every ${entity}`;
+  if (automation.kind !== "saga") return tr("automationBuilder.runsOnEvery", { entity: entity });
   if (automation.sagaTrigger === "rule")
-    return `Runs when a business rule starts it, on a ${entity}`;
+    return tr("automationBuilder.runsWhenABusinessRuleStarts", { entity: entity });
   const write: Record<string, string> = {
     CREATE: "created",
     UPDATE: "updated",
     DELETE: "deleted",
   };
   const when = write[automation.sagaOperation ?? ""];
-  return when ? `Runs every time a ${entity} is ${when}` : `Runs on every write to a ${entity}`;
+  return when
+    ? tr("automationBuilder.runsEveryTimeAIs", { entity: entity, when: when })
+    : tr("automationBuilder.runsOnEveryWriteToA", { entity: entity });
 }
 
 function LoopTitle({ loop }: { loop: Loop }) {
   if (!loop.condition.field) {
-    return <span className="text-muted-foreground">Say what to check, or this never stops.</span>;
+    return (
+      <span className="text-muted-foreground">{tr("automationBuilder.sayWhatToCheckOrThis")}</span>
+    );
   }
   return (
     <>
-      while <Token value>{describeCondition(loop.condition)}</Token>, and stops once that is no
-      longer true
+      {tr("automationBuilder.while")} <Token value>{describeCondition(loop.condition)}</Token>
+      {tr("automationBuilder.andStopsOnceThatIsNo")}
     </>
   );
 }

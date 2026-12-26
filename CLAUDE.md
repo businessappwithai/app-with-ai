@@ -221,6 +221,11 @@ the next generation, and the fix is lost. The template is the source of truth.
 3. **Regenerate** the active generated project (the command is in "Regenerate After Design Changes" below)
 4. **Test the change works** — start the generated app, open a browser, verify the fix or feature is correct
 
+**The database is part of the output.** Regeneration must bring the database up to date through the seeders
+(`appwithai generate` runs migrations and seeds against the project's `DATABASE_URL`). Never patch a row by
+hand. A change to anything seeded (dictionary, help, labels, translations, settings) is changed in the
+template, CLI or seed first, then tested by regenerating over an existing database and querying it.
+
 A change that skips any step is incomplete: a template left behind a running app fix is overwritten on the next generation; a regeneration left untested may not compile; a CLI left behind a template produces the wrong output for every future user. **Do not report a task as done until step 4 passes.**
 
 ## Regenerate After Design Changes
@@ -761,7 +766,7 @@ limits: `docs/plans/i18n-resource-files.md`.
 
 The words around those names are in two more files: `i18n/en/ui.json`, the screens', and `i18n/en/api.json`, the API's
 messages and MCP titles. An administrator adds a language and translates in **Admin → Translations**, the header's
-picker chooses one, and a text with no translation is shown in English. Only English is shipped.
+picker chooses one, and a text with no translation is shown in English. English is the default; Chinese, Hindi, Spanish, French and Arabic are shipped (`templates/tanstack-start-nestjs/i18n/`).
 
 | Piece | Where |
 |---|---|
@@ -774,6 +779,21 @@ picker chooses one, and a text with no translation is shown in English. Only Eng
 | The screens' words | `frontend/src/i18n/ui.en.json`, read with `t` and `rich` (`lib/translate.ts`); the language's own come from the public `GET /api/i18n/:locale/ui` (`lib/translations.tsx`) |
 | The API's words | `backend/src/common/api.en.json`, read with `say` (`common/say.ts`) in the caller's language (`common/languages.ts`: the `app_language` cookie, else `Accept-Language`); written into an application as `common/api-en.ts` together with the error catalogue's messages |
 | Translating | `routes/admin/translations.tsx` and `GET`/`PUT /api/i18n/:locale/translations`, administrator only. `i18n/<language>/source.json` holds the English each text was translated from, which is how a changed one is marked |
+
+**A model carries its own languages.** `%%meta languages: es, ar` and one
+`%%translate <language>: <English label> = <translation> | <plural>` line per label
+(`common/language/translations.ts`, the one reading). The generator writes those
+languages (`--languages` overrides) and the model's word wins over the shipped
+`labels.json`. The checker lists every label with no line (`EML692`), from
+`modelLabels`, which `i18n/__tests__/model-labels.test.ts` holds to what an
+application is really labelled. `llms.txt` M18 asks the user which languages. The
+published models carry zh, hi, es, fr and ar.
+
+**Every language but English is in the database**: `sys_translation` and `sys_language` (migration `032`). The
+generator writes `i18n/<language>/` from the model and the shipped words, and seed `99b_i18n_translations` loads it on
+every setup (`templates/common/i18n-translations.ts`). The application reads and Admin → Translations writes the tables
+only. `delivered` is what the files said: a row whose text no longer matches it was changed in the application and is
+never overwritten; a removed language stays removed.
 
 **A language can be translated in a spreadsheet**, in both stacks' Translations window: download the listed texts as Excel or CSV,
 fill in the column beside each default text, upload, look at what would change, save. `frontend/src/lib/translation-sheet.ts` reads and
@@ -795,11 +815,11 @@ Things to keep true:
 - **The administrator's Window, Tab, Field and layout screens show the dictionary's own names**: they edit the source.
 - **A new controller that changes the dictionary needs `@UseInterceptors(I18nInterceptor)`.**
 - **One direction: dictionary → default file → screen.** Nothing reads a name back from the file into the dictionary.
-  The application writes only the default language's dictionary file and, from Admin → Translations, another language's;
+  The application writes only the default language's dictionary file; another language is written to the database;
   a status's words and a corrected plural, which the dictionary has no place for, are kept from the default one.
 - **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
   `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the
-  language is known. `packages/editors`, the reporting platform, the assistant and the phone app keep their own words.
+  language is known. `packages/editors` reads `src/i18n/en.json` (served as `editors.<key>` in `ui.json`); the reporting platform, the assistant and the phone app keep their own words.
 
 **The browser (`--standalone`) stack does the same from tables**, a tab having no files: `sys_i18n` holds the default
 labels and every translation, `sys_language` the languages. `model.json` carries `i18n.labels` and an `i18nKey` on each
@@ -1981,7 +2001,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the fifteen dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on
@@ -2077,7 +2097,7 @@ log line still get one.
 
 ### The dictionary warnings are not advisory, and the report used to say they were
 
-`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names eleven codes — `EML119`,
+`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names fifteen codes — `EML645`-`EML648` (help too slight to work from), `EML119`,
 `EML146`, `EML151`, `EML152`, `EML153`, `EML154`, the form-layout trio
 `EML170`, `EML172`, `EML177`, and the icon pair `EML169`, `EML179` — and both `formatNextSteps`
 and `formatReport`'s verdict single them out.
@@ -2235,8 +2255,8 @@ bun common/language/fixer.ts   common/language/examples/crm.eml.mmd.error
 
 The checker always writes the `.error` file — revert it unless the verdict changed.
 
-**The twenty-two directives** (`%%` comments Mermaid ignores):
-- structure: `%%meta`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`, `%%section`
+**The twenty-three directives** (`%%` comments Mermaid ignores):
+- structure: `%%meta`, `%%translate`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`, `%%section`
 - application dictionary: `%%tab`, `%%role`, `%%config`
 - behaviour: `%%rule`, `%%jdm-graph`, `%%workflow`, `%%step`, `%%loop`, `%%trigger`, `%%action`, `%%hook`
 - access: `%%rbac`

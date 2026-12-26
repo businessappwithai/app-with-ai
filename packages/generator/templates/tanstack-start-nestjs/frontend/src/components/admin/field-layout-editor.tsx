@@ -432,11 +432,11 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
           <div>
             <CardTitle className="flex items-center gap-2">
               {t("fieldLayoutEditor.fieldLayoutEditor")}
-              <Badge variant="outline" className="ml-2">
+              <Badge variant="outline" className="ms-2">
                 {editMode === "form" ? t("common.formFields") : t("fieldLayoutEditor.gridColumns")}
               </Badge>
               {hasChanges && (
-                <Badge variant="secondary" className="ml-2">
+                <Badge variant="secondary" className="ms-2">
                   {t("fieldLayoutEditor.unsavedChanges")}
                 </Badge>
               )}
@@ -456,7 +456,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                 size="sm"
                 onClick={() => setEditMode("form")}
               >
-                <FormInput className="h-4 w-4 mr-1" />
+                <FormInput className="h-4 w-4 me-1" />
                 {t("fieldLayoutEditor.form")}
               </Button>
               <Button
@@ -464,14 +464,14 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                 size="sm"
                 onClick={() => setEditMode("grid")}
               >
-                <Columns className="h-4 w-4 mr-1" />
+                <Columns className="h-4 w-4 me-1" />
                 {t("fieldLayoutEditor.grid")}
               </Button>
             </div>
 
             {/* Action buttons */}
             <Button variant="outline" size="sm" onClick={handleReset} disabled={!hasChanges}>
-              <RotateCcw className="h-4 w-4 mr-1" />
+              <RotateCcw className="h-4 w-4 me-1" />
               {t("common.reset")}
             </Button>
             <Button
@@ -479,7 +479,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
               onClick={handleSave}
               disabled={!hasChanges || batchUpdateMutation.isPending}
             >
-              <Save className="h-4 w-4 mr-1" />
+              <Save className="h-4 w-4 me-1" />
               {batchUpdateMutation.isPending ? t("common.saving2") : t("common.save")}
             </Button>
           </div>

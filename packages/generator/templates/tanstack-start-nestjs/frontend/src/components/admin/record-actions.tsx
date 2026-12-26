@@ -170,7 +170,7 @@ export function RecordActions({
           onClick={() => press.mutate(moves[0]!)}
           data-testid={`record-action-${moves[0]!.event || moves[0]!.to}`}
         >
-          {press.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          {press.isPending && <Loader2 className="me-1 h-3 w-3 animate-spin" />}
           {moves[0]!.label}
         </Button>
       )}
@@ -178,9 +178,9 @@ export function RecordActions({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" disabled={busy} data-testid="record-actions-menu">
-              {press.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {press.isPending && <Loader2 className="me-1 h-3 w-3 animate-spin" />}
               {t("recordActions.moveTo")}
-              <ChevronDown className="ml-1 h-3 w-3" />
+              <ChevronDown className="ms-1 h-3 w-3" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -207,7 +207,7 @@ export function RecordActions({
           onClick={() => press.mutate(reopen)}
           data-testid="record-action-reopen"
         >
-          <RotateCcw className="mr-1 h-3 w-3" />
+          <RotateCcw className="me-1 h-3 w-3" />
           {reopen.label}
         </Button>
       )}

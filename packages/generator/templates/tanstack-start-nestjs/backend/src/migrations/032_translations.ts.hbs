@@ -1,0 +1,42 @@
+/**
+ * Where every language but the default keeps its translations.
+ *
+ * `delivered` is what the application was generated with: the words of the
+ * model's `%%translate` lines and of the shipped language files. Where `text`
+ * no longer says it, somebody translated it here, and it is kept
+ * (src/common/i18n-translations.ts).
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { type Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sys_language (
+      locale TEXT PRIMARY KEY,
+      removed BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `.execute(db);
+  await sql`
+    CREATE TABLE IF NOT EXISTS sys_translation (
+      locale TEXT NOT NULL REFERENCES sys_language (locale),
+      scope TEXT NOT NULL CHECK (scope IN ('dictionary', 'ui', 'api')),
+      i18n_key TEXT NOT NULL,
+      text TEXT,
+      plural TEXT,
+      source TEXT,
+      delivered TEXT,
+      delivered_plural TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (locale, scope, i18n_key)
+    )
+  `.execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql`DROP TABLE IF EXISTS sys_translation`.execute(db);
+  await sql`DROP TABLE IF EXISTS sys_language`.execute(db);
+}

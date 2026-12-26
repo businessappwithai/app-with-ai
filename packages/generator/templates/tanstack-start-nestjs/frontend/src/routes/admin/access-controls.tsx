@@ -110,8 +110,8 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-              { label: 'Access Controls' },
+              { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+              { label: t('adminPages.accessControls') },
             ]}
           />
         </div>
@@ -131,7 +131,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
             <button
               type="button"
               onClick={() => setShowForm((o) => !o)}
-              className="ml-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+              className="ms-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
             >
               <Plus className="w-4 h-4" />
               {showForm ? t('common.cancel') : t('accessControls.newPolicy')}
@@ -204,8 +204,8 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
             <table className="w-full min-w-[48rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('accessControls.policyName2')}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.description')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('accessControls.policyName2')}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t('common.description')}</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t('common.entities')}</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t('common.roles')}</th>
                   <th className="px-4 py-3"><span className="sr-only">{t('common.actions')}</span></th>
@@ -227,7 +227,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
                     <td className="px-4 py-3 text-muted-foreground">{ac.description ?? '—'}</td>
                     <td className="px-4 py-3 text-center text-muted-foreground">{ac.entity_count}</td>
                     <td className="px-4 py-3 text-center text-muted-foreground">{ac.role_count}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <RowActions
                         label={ac.name}
                         onEdit={() => onSelect(ac.sys_access_control_id)}
@@ -473,9 +473,9 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-              { label: 'Access Controls', onClick: onBack },
-              { label: ac?.name ?? 'Loading…' },
+              { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+              { label: t('adminPages.accessControls'), onClick: onBack },
+              { label: ac?.name ?? t('common.loading') },
             ]}
           />
         </div>
@@ -572,7 +572,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                   <table className="w-full min-w-[36rem] text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">{t('common.entity')}</th>
+                        <th className="text-start px-4 py-2.5 font-medium text-muted-foreground">{t('common.entity')}</th>
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('accessControls.read')}</th>
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('common.create')}</th>
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('accessControls.update')}</th>
@@ -585,7 +585,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                         <tr key={ent.sys_access_control_entity_id} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-2.5">
                             <span className="font-medium">{nameOf(ent.table_name)}</span>
-                            <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
+                            <span className="ms-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
                           </td>
                           {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
                             <td key={flag} className="text-center px-3 py-2.5">
@@ -621,8 +621,8 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                         <tr key={`add-${ent.table_name}`} className="border-b border-border last:border-0 bg-green-50/50 dark:bg-green-900/10">
                           <td className="px-4 py-2.5">
                             <span className="font-medium">{ent.entity_name}</span>
-                            <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
-                            <span className="ml-2 text-xs text-green-600 dark:text-green-400 font-medium">{t('accessControls.new')}</span>
+                            <span className="ms-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
+                            <span className="ms-2 text-xs text-green-600 dark:text-green-400 font-medium">{t('accessControls.new')}</span>
                           </td>
                           {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
                             <td key={flag} className="text-center px-3 py-2.5">

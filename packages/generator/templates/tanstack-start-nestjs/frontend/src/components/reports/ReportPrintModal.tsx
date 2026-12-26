@@ -15,7 +15,7 @@ import { referenceLabel } from "@/lib/utils";
 // AnkaReport ships its stylesheet as a separate file rather than inlining it in
 // the bundle, so importing the module alone gives an unstyled document.
 import "ankareport/dist/ankareport.css";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 interface ReportPrintModalProps {
   open: boolean;
@@ -70,11 +70,11 @@ const HIDDEN_COLUMNS = new Set(["deleted_at", "version"]);
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? t("common.yes") : t("common.no");
-  if (value instanceof Date) return value.toLocaleString();
+  if (value instanceof Date) return value.toLocaleString(formatLocale());
   if (typeof value === "string") {
     // An ISO timestamp is the common case and reads badly unformatted.
     const asDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? new Date(value) : null;
-    if (asDate && !Number.isNaN(asDate.getTime())) return asDate.toLocaleString();
+    if (asDate && !Number.isNaN(asDate.getTime())) return asDate.toLocaleString(formatLocale());
     return value;
   }
   if (typeof value === "number") return String(value);
@@ -89,7 +89,7 @@ function typedDisplay(referenceId: number): ((value: unknown) => string | null) 
       // A date has no time zone; read it in UTC, which is how it was stored.
       return Number.isNaN(date.getTime())
         ? null
-        : date.toLocaleDateString(undefined, { timeZone: "UTC", dateStyle: "medium" });
+        : date.toLocaleDateString(formatLocale(), { timeZone: "UTC", dateStyle: "medium" });
     };
   }
   if (referenceId === 16) {
@@ -97,7 +97,7 @@ function typedDisplay(referenceId: number): ((value: unknown) => string | null) 
       const date = new Date(String(value));
       return Number.isNaN(date.getTime())
         ? null
-        : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+        : date.toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
     };
   }
   if (referenceId === 11 || referenceId === 12) {
@@ -105,8 +105,8 @@ function typedDisplay(referenceId: number): ((value: unknown) => string | null) 
       const n = Number(value);
       if (!Number.isFinite(n)) return null;
       return referenceId === 11
-        ? n.toLocaleString()
-        : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+        ? n.toLocaleString(formatLocale())
+        : n.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     };
   }
   return null;
@@ -163,7 +163,7 @@ export function ReportPrintModal({
   recordUrl,
   fields = [],
 }: ReportPrintModalProps) {
-  const printedAt = new Date().toLocaleString();
+  const printedAt = new Date().toLocaleString(formatLocale());
   /**
    * A callback ref, not `useRef`.
    *
@@ -363,7 +363,7 @@ export function ReportPrintModal({
           </DialogTitle>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportPdf}>
-              <Printer className="h-4 w-4 mr-2" />
+              <Printer className="h-4 w-4 me-2" />
               {t("reportPrintModal.exportPdf")}
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportXlsx}>

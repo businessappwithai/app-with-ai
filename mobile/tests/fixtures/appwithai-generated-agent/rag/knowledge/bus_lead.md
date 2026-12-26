@@ -1,6 +1,6 @@
 # Lead
 
-An unqualified enquiry that has not been connected to an account yet. A lead is either converted into an account, a contact and an opportunity, or disqualified.
+An unqualified enquiry that has not been connected to an account yet. A lead is either converted into an account, a contact and an opportunity, or disqualified. Record one for every new enquiry, work it with the engage, nurture and qualify buttons, and finish it by converting it or disqualifying it with a reason, after which it is locked.
 
 ## Finding one
 A Lead is known by **First Name** and **Last Name**. Ask to find Lead and give that value, then open the match.
@@ -9,20 +9,20 @@ A Lead is known by **First Name** and **Last Name**. Ask to find Lead and give t
 Opened in the **Lead** window, on the **Lead** tab.
 
 ### Lead — The person who showed interest and how to get back to them.
-- **First Name**, Text, required — Given name, as supplied on the enquiry.
-- **Last Name**, Text, required — Family name, as supplied on the enquiry.
+- **First Name**, Text, required — Given name, as supplied on the enquiry. Correct the spelling before converting, because it is carried into the contact.
+- **Last Name**, Text, required — Family name, as supplied on the enquiry. It identifies the enquiry in the list and becomes the contact’s family name on conversion.
 - **Email**, Email address, required — The address the enquiry came from, and the one you will reply to.
-- **Phone**, Telephone — A number to call them back on.
+- **Phone**, Telephone — A number to call them back on. A lead with a number can be qualified in one conversation.
 - **Job Title**, Text — Their stated role, which is most of what decides whether this lead is worth working.
 
 ### Company — The business behind the lead — what decides whether it is worth a sales rep's time.
 - **Company Name**, Text, required — The company they said they were from. It becomes the account name on conversion.
-- **Industry**, Choice, one of Technology, Financial services, Healthcare, Manufacturing, Retail, Public sector, Energy, Education, Other — The sector their company trades in.
-- **Employee Count**, Whole number — Roughly how big their company is. Feeds the score.
-- **Annual Revenue**, Amount — Their company's turnover, where you know it. Feeds the score.
+- **Industry**, Choice, one of Technology, Financial services, Healthcare, Manufacturing, Retail, Public sector, Energy, Education, Other — The sector their company trades in. Use the same wording as on accounts so conversion keeps reports consistent.
+- **Employee Count**, Whole number — Roughly how big their company is. Feeds the score. An estimate is better than leaving it empty when the figure is not public.
+- **Annual Revenue**, Amount — Their company's turnover, where you know it. Feeds the score. A larger turnover usually justifies more effort from sales.
 
 ### Qualification — Where the lead stands, who is working it, how warm it is, and which campaign produced it.
-- **Owner**, Lookup, required, points at User — The user working this lead.
+- **Owner**, Lookup, required, points at User — The user working this lead. Assign it early, because an unowned enquiry tends to go cold.
 - **Rating**, Choice, one of Hot, Warm, Cold — A quick judgement of quality. The scoring rule sets it; you may override it.
 - **Score**, Whole number — A 0-100 fit score the scoring rule calculates from title, size and source. Do not type into it.
 - **Lead Source**, Choice, required, one of Web, Inbound call, Referral, Event, Partner, Outbound, Advertisement — How this lead reached you — a campaign, a referral, the website.

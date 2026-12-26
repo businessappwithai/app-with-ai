@@ -186,51 +186,194 @@ export function declaredNames(model: ParsedModel): Map<string, string> {
   );
 }
 
+/**
+ * The entity each reference column points at.
+ *
+ * A column named after its parent (`party_id`) resolves by name. One that is not
+ * (`owner_id`, whose parent is `User`) cannot be resolved that way, and the
+ * parsed relationship's `foreignKey` is not reliable either (it reads `user_id`
+ * there). So a column left unresolved is paired with the parent no other column
+ * claimed — when exactly one of each is left. Anything still ambiguous is left
+ * unresolved rather than guessed.
+ */
+export function referenceTargets(
+  model: ParsedModel,
+  entity: Entity,
+  declared: Map<string, string>
+): Map<string, string> {
+  const declaredNames = new Set(declared.values());
+  const targets = new Map<string, string>();
+  const unresolved: string[] = [];
+  for (const attribute of entity.attributes) {
+    if (!attribute.isForeignKey) continue;
+    const target = referenceTarget(attribute.name, declared);
+    if (target && declaredNames.has(target)) targets.set(attribute.name, target);
+    else unresolved.push(attribute.name);
+  }
+  const parents = model.relationships
+    .filter(
+      (relationship) =>
+        (relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany") ||
+        (relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne")
+    )
+    .map((relationship) =>
+      relationship.targetEntity === entity.name
+        ? relationship.sourceEntity
+        : relationship.targetEntity
+    );
+  const claimed = new Set(targets.values());
+  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
+  if (unresolved.length === 1 && unclaimed.length === 1) {
+    targets.set(unresolved[0] as string, unclaimed[0] as string);
+  }
+  return targets;
+}
+
 /* ------------------------------------------------------------------ sections */
 
-function fieldRows(entity: Entity, declared: Map<string, string>): string {
-  const primaryKey = entity.primaryKey || "id";
+/** A model's help, a paragraph for each line it wrote. */
+function prose(text: string): string {
+  return text
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`)
+    .join("\n      ");
+}
 
-  return entity.attributes
-    .map((attribute) => {
-      const isPrimary = attribute.name === primaryKey;
-      const referenceId = referenceIdFor(attribute, isPrimary);
-      const control = controlFor(attribute, referenceId);
+const LOGIC_WORDS = [
+  ["displayLogic", "Shown only when"],
+  ["readOnlyLogic", "Read only when"],
+  ["mandatoryLogic", "Required when"],
+] as const;
 
-      const constraints: string[] = [];
-      if (isPrimary) constraints.push("key");
-      if (attribute.required && !isPrimary) constraints.push("required");
-      if (attribute.unique) constraints.push("unique");
-      if (attribute.maxLength) constraints.push(`max ${attribute.maxLength}`);
+/** One field as the reader meets it: its label, what it takes and what it is for. */
+function fieldEntry(
+  entity: Entity,
+  attribute: EntityAttribute,
+  label: string,
+  targets: Map<string, string>,
+  labels: Record<string, string>
+): string {
+  const isPrimary = attribute.name === (entity.primaryKey || "id");
+  const control = controlFor(attribute, referenceIdFor(attribute, isPrimary));
+  const marks = [control];
+  if (attribute.required && !isPrimary) marks.push("Required");
+  if (attribute.unique) marks.push("Unique");
+  if (attribute.maxLength) marks.push(`Up to ${attribute.maxLength} characters`);
 
-      /* A field with no help text gets a dash, not a sentence. The complaint
-         belongs once per entity (see below) rather than on every row of a
-         seventeen-row table, where it drowns the rows that *are* described. */
-      const help = attribute.description
-        ? escapeHtml(attribute.description)
-        : '<span class="unset">&mdash;</span>';
+  const detail: string[] = [];
+  if (attribute.enumValues?.length) {
+    detail.push(
+      `Choices: ${attribute.enumValues.map((value) => escapeHtml(labels[value] ?? title(value))).join(", ")}.`
+    );
+  }
+  if (attribute.isForeignKey) {
+    const target = targets.get(attribute.name);
+    if (target) {
+      detail.push(
+        `Chosen from <a href="#entity-${slug(target)}">${escapeHtml(title(target))}</a> records.`
+      );
+    }
+  }
+  const computed = computedSentence(attribute);
+  if (computed) detail.push(escapeHtml(computed));
+  for (const [key, words] of LOGIC_WORDS) {
+    const logic = attribute[key];
+    if (logic) detail.push(`${words} <code>${escapeHtml(logic)}</code>.`);
+  }
 
-      const detail: string[] = [];
-      if (attribute.enumValues?.length) {
-        detail.push(
-          `One of: ${attribute.enumValues.map((value) => `<code>${escapeHtml(value)}</code>`).join(", ")}`
-        );
-      }
-      if (attribute.isForeignKey) {
-        const target = referenceTarget(attribute.name, declared);
-        if (target) detail.push(`Points at <b>${escapeHtml(title(target))}</b>`);
-      }
-      const computed = computedSentence(attribute);
-      if (computed) detail.push(escapeHtml(computed));
+  return `        <div class="field">
+          <dt>${escapeHtml(label)} <span class="marks">${marks.map(escapeHtml).join(" &middot; ")}</span></dt>
+          <dd>${
+            attribute.description
+              ? prose(attribute.description)
+              : '<p class="missing">The model gives this field no help.</p>'
+          }${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
+        </div>`;
+}
 
-      return `        <tr>
-          <td><code>${escapeHtml(attribute.name)}</code></td>
-          <td>${escapeHtml(control)}</td>
-          <td>${constraints.length ? constraints.map((c) => `<span class="tag">${escapeHtml(c)}</span>`).join(" ") : "&mdash;"}</td>
-          <td>${help}${detail.length ? `<div class="detail">${detail.join("<br>")}</div>` : ""}</td>
-        </tr>`;
+/** The form, field by field, under the headings and in the order the screen draws them. */
+function fieldReference(
+  model: ParsedModel,
+  entity: Entity,
+  layout: ManualLayout | undefined,
+  declared: Map<string, string>
+): string {
+  if (!layout) return "";
+  const targets = referenceTargets(model, entity, declared);
+  const attributes = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
+  const labelsOf = (attribute: EntityAttribute) =>
+    model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
+  const groups = new Map<string, string[]>(layout.sections.map((section) => [section.name, []]));
+  for (const field of layout.fields) {
+    const attribute = attributes.get(field.column);
+    if (!attribute || !field.onForm || GRID_NOISE.has(field.column)) continue;
+    const name = field.section ?? "Fields";
+    const list = groups.get(name) ?? [];
+    list.push(fieldEntry(entity, attribute, field.label, targets, labelsOf(attribute)));
+    groups.set(name, list);
+  }
+
+  return [...groups]
+    .filter(([, fields]) => fields.length > 0)
+    .map(([name, fields]) => {
+      const help = layout.sections.find((section) => section.name === name)?.help;
+      return `      <h4>${escapeHtml(name)}</h4>
+${help ? `      <p class="section-help">${escapeHtml(help)}</p>\n` : ""}      <dl class="fields">
+${fields.join("\n")}
+      </dl>`;
     })
     .join("\n");
+}
+
+/** What a reader checks before starting: what names a record, what must be filled, what hangs off it. */
+function atAGlance(model: ParsedModel, entity: Entity, layout: ManualLayout | undefined): string {
+  const labelOf = new Map(layout?.fields.map((field) => [field.column, field.label]));
+  const label = (column: string) => labelOf.get(column) ?? title(column);
+  const required = entity.attributes
+    .filter((a) => a.required && a.name !== (entity.primaryKey || "id") && !GRID_NOISE.has(a.name))
+    .map((a) => label(a.name));
+  const lines = model.entities.filter((other) => other.parentEntity === entity.name);
+  const reports = model.reports.filter((report) => report.entity === entity.name);
+  const facts: Array<[string, string]> = [];
+  if (entity.identifierColumns?.length) {
+    facts.push(["A record is called by", entity.identifierColumns.map(label).join(", ")]);
+  }
+  if (required.length) facts.push(["Needed to save", required.join(", ")]);
+  if (entity.parentEntity) facts.push(["Kept inside", title(entity.parentEntity)]);
+  if (lines.length) facts.push(["Line items", lines.map((other) => title(other.name)).join(", ")]);
+  if (reports.length) facts.push(["Reports about it", reports.map((r) => r.title).join(", ")]);
+  if (facts.length === 0) return "";
+  return `      <dl class="facts">
+${facts.map(([term, value]) => `        <div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("\n")}
+      </dl>`;
+}
+
+function reportsSection(model: ParsedModel): string {
+  if (model.reports.length === 0) return "";
+  const titles = new Map(model.reports.map((report) => [report.name, report.title]));
+  const dashboards = model.dashboards
+    .map(
+      (board) => `    <div class="process">
+      <h3>${escapeHtml(board.title)}</h3>
+      ${board.role ? `<p class="meta">For ${escapeHtml(title(board.role))}</p>` : ""}
+      ${board.help ? prose(board.help) : ""}
+      <p class="detail">${board.reports.map((name) => escapeHtml(titles.get(name) ?? title(name))).join(" &middot; ")}</p>
+    </div>`
+    )
+    .join("\n");
+  return `  <section id="reports">
+    <h2>Reports and dashboards</h2>
+    <p>Each report answers one question about the records described above.</p>
+${dashboards}
+    <dl class="fields">
+${model.reports
+  .map(
+    (report) =>
+      `      <div class="field"><dt>${escapeHtml(report.title)}${report.entity ? ` <span class="marks">${escapeHtml(title(report.entity))}</span>` : ""}</dt><dd>${report.help ? prose(report.help) : ""}</dd></div>`
+  )
+  .join("\n")}
+    </dl>
+  </section>`;
 }
 
 /**
@@ -335,14 +478,16 @@ function screensFor(dictionary: ManualDictionary, entity: Entity): string {
       </ul>`
     : "";
 
-  return `      <h4>Where it appears</h4>
+  return `      <details class="layout">
+      <summary>Where it appears</summary>
       <p>The application opens this record in the <b>${escapeHtml(layout.window)}</b> window, on the <b>${escapeHtml(layout.tab)}</b> tab. These are its ${layout.fields.length} field${layout.fields.length === 1 ? "" : "s"} &mdash; what the screen draws, in the order it draws them. An administrator can change any of this in Application Dictionary &rarr; Fields without regenerating the application.</p>${sections}
       <table>
         <thead><tr><th>Column</th><th>Label</th>${sectioned ? "<th>Section</th><th>Place</th>" : ""}<th>On the form</th><th>In the list</th><th>Order</th><th>Read only</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
-      </table>`;
+      </table>
+      </details>`;
 }
 
 /** One entity's screen layout, as the Application Dictionary records it. */
@@ -460,10 +605,22 @@ function workflowFor(model: ParsedModel, entity: Entity): string {
 
   return workflows
     .map((workflow) => {
+      const pressedBy = (from: string, to: string, event?: string) => {
+        const roles = model.rbac.transitions
+          .filter(
+            (grant) =>
+              grant.entity === entity.name &&
+              (grant.transition === event || grant.transition === `${from}->${to}`)
+          )
+          .flatMap((grant) => grant.roles);
+        return roles.length > 0
+          ? [...new Set(roles)].map((role) => escapeHtml(title(role))).join(", ")
+          : "Anyone who may edit the record";
+      };
       const rows = workflow.transitions
         .map(
           (transition) =>
-            `          <tr><td><code>${escapeHtml(transition.from)}</code></td><td><code>${escapeHtml(transition.to)}</code></td><td>${transition.trigger ? `<code>${escapeHtml(transition.trigger)}</code>` : "&mdash;"}</td></tr>`
+            `          <tr><td>${escapeHtml(title(transition.from))}</td><td>${escapeHtml(title(transition.to))}</td><td>${transition.trigger ? escapeHtml(title(transition.trigger)) : "&mdash;"}</td><td>${pressedBy(transition.from, transition.to, transition.trigger)}</td></tr>`
         )
         .join("\n");
 
@@ -474,7 +631,7 @@ function workflowFor(model: ParsedModel, entity: Entity): string {
           : ""
       }. These are the moves it may make, and no others:</p>
       <table>
-        <thead><tr><th>From</th><th>To</th><th>Event</th></tr></thead>
+        <thead><tr><th>From</th><th>To</th><th>Button</th><th>Who may press it</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
@@ -591,64 +748,60 @@ export function renderManual(model: ParsedModel, options: ManualOptions): string
      dictionary is built by. */
   const dictionary = manualDictionary(model);
 
+  // A line item lives on a tab of its parent's window, so it goes by its own name here:
+  // the window's would list the parent twice.
+  const headingOf = (entity: Entity) =>
+    entity.parentEntity
+      ? title(entity.name)
+      : (dictionary.get(entity.name)?.window ?? title(entity.name));
+  const grouped = new Map<string, Entity[]>();
+  for (const entity of entities) {
+    const area = categoryOf.get(entity.name) ?? "Records";
+    grouped.set(area, [...(grouped.get(area) ?? []), entity]);
+  }
   const contents = `
-      <nav class="toc" aria-label="Contents">
-        <h2>Contents</h2>
-        <ol>
-          <li><a href="#overview">What this application is</a></li>
-          <li><a href="#signing-in">Signing in, and what each role sees</a></li>
-          <li><a href="#entities">The records it keeps</a>
-            <ul>
-${entities
+  <nav class="toc" aria-label="Contents">
+    <p class="product">${escapeHtml(options.name)}</p>
+    <ul>
+      <li><a href="#overview">About the application</a></li>
+      <li><a href="#working">Working in it</a></li>
+      <li><a href="#signing-in">Signing in and roles</a></li>
+      <li><a href="#concurrent-edits">Two people, one record</a></li>
+${model.rules.length ? '      <li><a href="#rules">Business rules</a></li>\n' : ""}${model.sagas.length ? '      <li><a href="#processes">Processes</a></li>\n' : ""}${model.reports.length ? '      <li><a href="#reports">Reports and dashboards</a></li>\n' : ""}    </ul>
+${[...grouped]
   .map(
-    (entity) =>
-      `              <li><a href="#entity-${slug(entity.name)}">${escapeHtml(title(entity.name))}</a></li>`
+    ([area, list]) => `    <p class="area">${escapeHtml(area)}</p>
+    <ul>
+${list.map((entity) => `      <li><a href="#entity-${slug(entity.name)}">${escapeHtml(headingOf(entity))}</a></li>`).join("\n")}
+    </ul>`
   )
   .join("\n")}
-            </ul>
-          </li>
-          <li><a href="#concurrent-edits">When two people change the same record</a></li>
-${model.rules.length ? '          <li><a href="#rules">The decisions it makes</a></li>\n' : ""}${
-    model.sagas.length ? '          <li><a href="#processes">The processes it runs</a></li>\n' : ""
-  }          <li><a href="#how-it-was-built">How this application was built</a></li>
-        </ol>
-      </nav>`;
+  </nav>`;
 
   const entitySections = entities
     .map((entity) => {
       const category = categoryOf.get(entity.name);
+      const layout = dictionary.get(entity.name);
       return `    <section id="entity-${slug(entity.name)}" class="entity">
-      <h3>${escapeHtml(title(entity.name))}${category ? ` <span class="group">${escapeHtml(category)}</span>` : ""}</h3>
-      <p class="lede">${
+      <h3>${escapeHtml(headingOf(entity))}</h3>
+      ${category ? `<p class="meta">${escapeHtml(category)}</p>` : ""}
+      ${
         entity.description
-          ? escapeHtml(entity.description)
-          : '<span class="missing">The model gives this entity no description. Add one with <code>%%entity ' +
-            escapeHtml(entity.name) +
-            " help: …</code>.</span>"
-      }</p>
-      <p class="meta">Stored as <code>${escapeHtml(tableNameFor(entity))}</code>, keyed by <code>${escapeHtml(entity.primaryKey || "id")}</code>.</p>
-
-      <h4>Its fields</h4>
-${
-  entity.attributes.some((attribute) => attribute.description)
-    ? ""
-    : `      <p class="missing">No field here carries help text. Add it with <code>%%field ${escapeHtml(entity.name)}.&lt;field&gt; help: …</code> and it appears in this column and in the application itself.</p>\n`
-}      <table>
-        <thead><tr><th>Field</th><th>Shown as</th><th></th><th>What it is for</th></tr></thead>
-        <tbody>
-${fieldRows(entity, declared)}
-        </tbody>
-      </table>
+          ? prose(entity.description)
+          : `<p class="missing">The model gives this window no help.</p>`
+      }
+      ${entity.tabHelp ? `<h4>Working on the ${escapeHtml(layout?.tab ?? title(entity.name))} tab</h4>\n      ${prose(entity.tabHelp)}` : ""}
 ${[
-  screensFor(dictionary, entity),
-  relationshipsFor(model, entity),
+  atAGlance(model, entity, layout),
+  fieldReference(model, entity, layout, declared),
   workflowFor(model, entity),
   rulesFor(model, entity),
   accessFor(model, entity, access.entityVisibility),
+  relationshipsFor(model, entity),
+  screensFor(dictionary, entity),
 ]
   .filter(Boolean)
   .join("\n")}
-      <p class="back"><a href="#top">Back to contents</a></p>
     </section>`;
     })
     .join("\n\n");
@@ -668,8 +821,7 @@ ${model.rules
   .join("\n")}
       </tbody>
     </table>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>`
+      </section>`
     : "";
 
   const processSection = model.sagas.length
@@ -687,8 +839,7 @@ ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="t
     </div>`
   )
   .join("\n")}
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>`
+      </section>`
     : "";
 
   const accountRows = access.users
@@ -713,79 +864,85 @@ ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="t
    static directory, and by double-clicking it out of a zip. A stylesheet
    reference survives only the first two. */
 :root {
-  --bg: #ffffff; --surface: #f7f7f6; --border: #e3e3e0; --text: #17171a;
-  --soft: #5f6066; --faint: #8a8b91; --accent: #0d6e6e; --accent-soft: #e6f2f2;
-  --warn: #b45309;
+  --bg: #fafafa; --surface: #ffffff; --muted: #f5f5f5; --border: #e5e5e5;
+  --text: #1a1a1a; --soft: #5c5c5c; --accent: #0d6e6e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17171a; --surface: #1f1f23; --border: #33333a; --text: #ececee;
-    --soft: #a9aab0; --faint: #7e7f86; --accent: #4bb3b3; --accent-soft: #14312f;
-    --warn: #e0a355;
+    --bg: #141416; --surface: #1c1c1f; --muted: #232327; --border: #33333a;
+    --text: #ececee; --soft: #a9aab0; --accent: #5cc2c2;
   }
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.wrap { max-width: 60rem; margin: 0 auto; padding: 40px 24px 96px; }
-header.title { border-bottom: 2px solid var(--accent); padding-bottom: 18px; margin-bottom: 8px; }
-header.title h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.02em; }
-header.title p { margin: 0; color: var(--soft); }
-header.title .stamp { margin-top: 10px; font-size: 12.5px; color: var(--faint); }
-h2 { font-size: 21px; margin: 44px 0 10px; letter-spacing: -0.01em; }
-h3 { font-size: 18px; margin: 34px 0 6px; }
-h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em;
-     color: var(--soft); margin: 24px 0 8px; }
-p { margin: 0 0 12px; }
+.page { display: grid; grid-template-columns: 17rem minmax(0, 1fr); max-width: 80rem; margin: 0 auto; }
+.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+       padding: 24px 16px; border-right: 1px solid var(--border); font-size: 14px; }
+.toc ul { list-style: none; margin: 0 0 16px; padding: 0; }
+.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.toc a:hover { background: var(--muted); color: var(--accent); }
+.toc .product { font-weight: 700; margin: 0 8px 12px; }
+.toc .area { margin: 0 8px 4px; font-weight: 600; color: var(--soft); }
 a { color: var(--accent); }
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 4px; padding: 0.5px 4px;
-}
-.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-       padding: 18px 22px; margin: 26px 0 8px; }
-.toc h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase;
-          letter-spacing: 0.07em; color: var(--soft); }
-.toc ol { margin: 0; padding-left: 20px; }
-.toc ul { margin: 4px 0 8px; padding-left: 18px; list-style: none; }
-.toc ul li { font-size: 14px; }
-.toc li { margin: 3px 0; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { padding: 40px 40px 96px; min-width: 0; }
+main p, main dd { max-width: 46rem; text-wrap: pretty; }
+h1, h2, h3 { font-family: Newsreader, Georgia, "Times New Roman", serif; font-weight: 600;
+             line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 36px; margin: 0 0 12px; }
+h2 { font-size: 28px; margin: 56px 0 12px; }
+h3 { font-size: 26px; margin: 0 0 4px; }
+h4 { font-size: 16px; margin: 32px 0 8px; }
+p { margin: 0 0 12px; }
+.stamp, .meta { font-size: 13px; color: var(--soft); }
 section { scroll-margin-top: 16px; }
-.entity { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 34px; }
-.entity .lede { color: var(--text); }
-.group { font-size: 12px; font-weight: 500; color: var(--accent);
-         background: var(--accent-soft); border-radius: 999px; padding: 2px 9px;
-         vertical-align: middle; margin-left: 6px; }
-.meta { font-size: 13px; color: var(--faint); }
-table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 14.5px; display: block; overflow-x: auto; }
-thead th { text-align: left; background: var(--surface); color: var(--soft);
-           font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
-           padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-tbody tr:last-child td { border-bottom: none; }
-.tag { display: inline-block; font-size: 11.5px; color: var(--soft);
-       background: var(--surface); border: 1px solid var(--border);
-       border-radius: 4px; padding: 1px 6px; margin-right: 3px; }
-.missing { color: var(--muted); font-style: italic; }
-.unset { color: var(--muted); }
-.detail { margin-top: 5px; font-size: 13px; color: var(--soft); }
-.app-overview { margin: 18px 0; padding: 16px 20px; background: var(--surface); border-left: 4px solid var(--accent); border-radius: 4px; font-size: 15px; line-height: 1.7; }
+.entity { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 40px; }
+.facts { margin: 20px 0; padding: 12px 16px; background: var(--muted); border-radius: 8px; }
+.facts div { display: grid; grid-template-columns: 12rem 1fr; gap: 12px; padding: 4px 0; }
+.facts dt { color: var(--soft); }
+.facts dd, .fields dd { margin: 0; }
+.fields { margin: 0; border-top: 1px solid var(--border); }
+.field { display: grid; grid-template-columns: 14rem 1fr; gap: 24px; padding: 12px 0;
+         border-bottom: 1px solid var(--border); }
+.field dt { font-weight: 600; }
+.marks { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+.field dd p { margin: 0 0 6px; }
+.detail, .section-help { font-size: 14px; color: var(--soft); }
+code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.86em;
+       background: var(--muted); border-radius: 4px; padding: 1px 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
+thead th { text-align: left; color: var(--soft); font-weight: 600; padding: 8px 12px 8px 0;
+           border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.layout { margin-top: 32px; }
+.layout summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.missing { color: var(--soft); font-style: italic; }
 ul.plain { margin: 4px 0 12px; padding-left: 20px; }
-.process { border-left: 3px solid var(--border); padding-left: 16px; margin: 18px 0; }
-.back { margin-top: 18px; font-size: 13px; }
-footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border);
-         color: var(--faint); font-size: 13px; }
+.process { margin: 24px 0; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border);
+         color: var(--soft); font-size: 13px; }
+@media (max-width: 52rem) {
+  .page { display: block; }
+  .toc { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  main { padding: 24px 16px 64px; }
+  .field, .facts div { grid-template-columns: 1fr; gap: 4px; }
+}
 @media print {
-  .toc, .back { break-inside: avoid; }
+  .toc { display: none; }
+  .page { display: block; }
+  .entity { break-before: page; }
   a { color: inherit; text-decoration: none; }
 }
 </style>
 </head>
 <body>
-<div class="wrap" id="top">
+<div class="page" id="top">
+${contents}
+<main>
 
   <header class="title">
     <h1>${escapeHtml(options.name)}</h1>
@@ -797,32 +954,38 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border
          whenever the pair of runs straddles midnight. -->
     <div class="stamp">Manual for version ${escapeHtml(options.version)} &middot; generated <time datetime="${escapeHtml(generatedAt)}">${escapeHtml(generatedAt)}</time></div>
   </header>
-${contents}
 
   <section id="overview">
-    <h2>What this application is</h2>
-${options.description && options.description !== "Generated application" ? `    <div class="app-overview"><p>${escapeHtml(options.description)}</p></div>\n` : ""}    <p>${escapeHtml(options.name)} keeps ${model.entities.length} kinds of record${model.entities.length === 1 ? "" : "s"}${
-    model.categories.length ? `, grouped into ${model.categories.length} areas of the business` : ""
-  }. Every screen in it &mdash; every list, every form, every field label and every dropdown &mdash; is drawn from a description of those records held in the application itself, so the application can be changed by changing that description rather than by editing code.</p>
-    <p>This manual is generated from the same description. It cannot describe a record type the application does not have, and it cannot miss one it does.</p>
+    <h2>About the application</h2>
+    ${model.applicationHelp ? prose(model.applicationHelp) : `<p>${escapeHtml(options.description)}</p>`}
+    <p>${escapeHtml(options.name)} keeps ${model.entities.length} kinds of record${model.entities.length === 1 ? "" : "s"}${
+      model.categories.length ? ` in ${model.categories.length} areas of the business` : ""
+    }.</p>
 ${
   model.categories.length
-    ? `    <table>
-      <thead><tr><th>Area</th><th>Records</th></tr></thead>
-      <tbody>
+    ? `    <dl class="fields">
 ${model.categories
   .map(
     (category) =>
-      `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities
+      `      <div class="field"><dt>${escapeHtml(category.name)}</dt><dd>${category.description ? `<p>${escapeHtml(category.description)}</p>` : ""}<p class="detail">${category.entities
         .map((name) => `<a href="#entity-${slug(name)}">${escapeHtml(title(name))}</a>`)
-        .join(", ")}</td></tr>`
+        .join(", ")}</p></dd></div>`
   )
   .join("\n")}
-      </tbody>
-    </table>`
+    </dl>`
     : ""
 }
-    <p class="back"><a href="#top">Back to contents</a></p>
+  </section>
+
+  <section id="working">
+    <h2>Working in it</h2>
+    <dl class="fields">
+      <div class="field"><dt>Finding a record</dt><dd><p>Open its window from the dashboard. The list searches, sorts and filters; selecting a row opens the record.</p></dd></div>
+      <div class="field"><dt>Adding and changing</dt><dd><p>Press New for an empty form. A field marked with an asterisk has to be filled in before the record saves.</p></dd></div>
+      <div class="field"><dt>Saving</dt><dd><p>A save puts the record in Draft and runs its rules and workflows together. If they accept it the record moves on. If one refuses, the record shows the reason and stays open to correct.</p></dd></div>
+      <div class="field"><dt>Status buttons</dt><dd><p>A record with a lifecycle moves only by the buttons on it, and only the moves your role may make are offered. A record in a finished state is locked.</p></dd></div>
+      <div class="field"><dt>Help on screen</dt><dd><p>The ? button on a window opens its help, its tab help and the help of every field.</p></dd></div>
+    </dl>
   </section>
 
   <section id="signing-in">
@@ -839,12 +1002,11 @@ ${
     ? `    <p>Every seeded account uses the password <code>${escapeHtml(options.adminPassword)}</code>. It is demonstration data &mdash; change it before this application holds anything real.</p>`
     : ""
 }
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
   <section id="entities">
-    <h2>The records it keeps</h2>
-    <p>One section per record type. For each: what it is, every field it has and what that field is for, the records it connects to, the states it moves through, and who may use it.</p>
+    <h2>The windows</h2>
+    <p>One section for each window: what its records are, how they are worked, every field on the form, the moves a record may make, and who may use it.</p>
 
 ${entitySections}
   </section>
@@ -864,12 +1026,13 @@ ${entitySections}
       </tbody>
     </table>
     <p>Two saves of the same version arriving at the same moment cannot both win: exactly one is applied and the other is offered the same three choices.</p>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
 ${rulesSection}
 
 ${processSection}
+
+${reportsSection(model)}
 
   <section id="how-it-was-built">
     <h2>How this application was built</h2>
@@ -880,12 +1043,12 @@ ${processSection}
         : "deployable build</b>: NestJS and TanStack Start source you can read, edit and deploy, with a <code>docker-compose.yml</code> that brings up PostgreSQL, the API and the web front end together"
     }.</p>
     <p>Regenerating from an amended model rewrites all of it, this manual included. Nothing here is maintained by hand, which is why it cannot fall out of step with the application it describes.</p>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
   <footer>
     ${escapeHtml(options.name)} ${escapeHtml(options.version)} &middot; ${model.entities.length} record types &middot; ${model.rules.length} rules &middot; ${model.workflows.length + model.sagas.length} processes
   </footer>
+</main>
 </div>
 </body>
 </html>

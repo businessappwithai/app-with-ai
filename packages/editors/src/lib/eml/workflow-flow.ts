@@ -14,6 +14,7 @@
  */
 
 import { parseHooksFromFlowchart } from "../workflow/hook-parser";
+import { tr } from "../../i18n/translate";
 
 /* -------------------------------------------------------------------------- */
 /*  Hook workflows                                                             */
@@ -39,19 +40,45 @@ export const HOOK_TYPES = [
 export type HookType = (typeof HOOK_TYPES)[number];
 
 export const HOOK_HINTS: Record<string, string> = {
-  beforeCreate: "Runs before a record is written — hash a password, set a default.",
-  afterCreate: "Runs once the record exists — send a welcome email, emit an event.",
-  beforeUpdate: "Validate or transform before the write.",
-  afterUpdate: "Audit the change, invalidate a cache.",
-  beforeDelete: "Block the delete if the record is still referenced.",
-  afterDelete: "Clean up related rows or files.",
-  beforeRead: "Guard a single-record read.",
-  afterRead: "Redact or enrich a record on the way out.",
-  beforeQuery: "Scope the query — tenant filters, injected conditions.",
-  afterQuery: "Post-process the rows that came back.",
-  beforeList: "Adjust filtering, sorting or pagination.",
-  afterList: "Post-process a page of results.",
-  customValidate: "Cross-field or business validation on any write.",
+  get beforeCreate() {
+    return tr("workflowFlow.runsBeforeARecordIsWritten");
+  },
+  get afterCreate() {
+    return tr("workflowFlow.runsOnceTheRecordExistsSend");
+  },
+  get beforeUpdate() {
+    return tr("workflowFlow.validateOrTransformBeforeTheWrite");
+  },
+  get afterUpdate() {
+    return tr("workflowFlow.auditTheChangeInvalidateACache");
+  },
+  get beforeDelete() {
+    return tr("workflowFlow.blockTheDeleteIfTheRecord");
+  },
+  get afterDelete() {
+    return tr("workflowFlow.cleanUpRelatedRowsOrFiles");
+  },
+  get beforeRead() {
+    return tr("workflowFlow.guardASingleRecordRead");
+  },
+  get afterRead() {
+    return tr("workflowFlow.redactOrEnrichARecordOn");
+  },
+  get beforeQuery() {
+    return tr("workflowFlow.scopeTheQueryTenantFiltersInjected");
+  },
+  get afterQuery() {
+    return tr("workflowFlow.postProcessTheRowsThatCame");
+  },
+  get beforeList() {
+    return tr("workflowFlow.adjustFilteringSortingOrPagination");
+  },
+  get afterList() {
+    return tr("workflowFlow.postProcessAPageOfResults");
+  },
+  get customValidate() {
+    return tr("workflowFlow.crossFieldOrBusinessValidationOn");
+  },
 };
 
 export interface WorkflowHook {
@@ -110,16 +137,19 @@ export function emitHookWorkflow(entity: string, hooks: WorkflowHook[]): string 
 
 export function validateHookWorkflow(entity: string, hooks: WorkflowHook[]): string[] {
   const problems: string[] = [];
-  if (!entity) problems.push("Pick the entity this workflow runs for.");
-  if (!hooks.length) problems.push("Add at least one lifecycle step.");
+  if (!entity) problems.push(tr("workflowFlow.pickTheEntityThisWorkflowRuns"));
+  if (!hooks.length) problems.push(tr("workflowFlow.addAtLeastOneLifecycleStep"));
 
   const seen = new Set<string>();
   for (const hook of hooks) {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(hook.handler)) {
-      problems.push(`"${hook.handler || "(unnamed)"}" is not a valid handler name.`);
+      problems.push(
+        tr("workflowFlow.isNotAValidHandlerName", { handler: hook.handler || "(unnamed)" })
+      );
     }
     const key = `${hook.type}:${hook.handler}`;
-    if (seen.has(key)) problems.push(`${hook.type} ${hook.handler} is listed twice.`);
+    if (seen.has(key))
+      problems.push(tr("workflowFlow.isListedTwice", { type: hook.type, handler: hook.handler }));
     seen.add(key);
   }
   return problems;
@@ -169,17 +199,41 @@ const RBAC_MOVE = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_][\w-]*(?:->[
 
 /** `close won`, `Close-Won` and `close_won` are one event. */
 function oneToken(event: string): string {
-  return event.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return event
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 function rolesOf(expression: string): string[] {
   return expression
     .split("|")
-    .map((part) => part.trim().replace(/^role:/i, "").trim())
+    .map((part) =>
+      part
+        .trim()
+        .replace(/^role:/i, "")
+        .trim()
+    )
     .filter(Boolean);
 }
 
-const CRUD_TARGETS = new Set(["create", "read", "update", "delete", "*", "write", "modify", "remove", "destroy", "view", "list", "get", "insert", "add", "edit"]);
+const CRUD_TARGETS = new Set([
+  "create",
+  "read",
+  "update",
+  "delete",
+  "*",
+  "write",
+  "modify",
+  "remove",
+  "destroy",
+  "view",
+  "list",
+  "get",
+  "insert",
+  "add",
+  "edit",
+]);
 
 /** Read a `stateDiagram-v2` into the editable model. */
 export function parseStateFlow(diagram: string): StateFlow {
@@ -344,7 +398,9 @@ export function emitStateFlow(flow: StateFlow, entity = flow.entity): string {
   if (flow.reopenRoles?.length) moves.set("reopen", new Set(flow.reopenRoles));
   const extra = [
     ...(owner
-      ? [...moves].map(([target, roles]) => `    %%rbac role:${[...roles].join("|")} on ${owner}.${target}`)
+      ? [...moves].map(
+          ([target, roles]) => `    %%rbac role:${[...roles].join("|")} on ${owner}.${target}`
+        )
       : []),
     ...(flow.directives ?? []).map((line) => `    ${line}`),
   ];
@@ -355,13 +411,13 @@ export function emitStateFlow(flow: StateFlow, entity = flow.entity): string {
 
 export function validateStateFlow(flow: StateFlow): string[] {
   const problems: string[] = [];
-  if (!flow.states.length) return ["No states yet — add the first one."];
-  if (!flow.initial) problems.push("No starting state — mark the state the entity begins in.");
-  if (!flow.terminal.length) problems.push("No finishing state — mark at least one as an end.");
+  if (!flow.states.length) return [tr("workflowFlow.noStatesYetAddTheFirst")];
+  if (!flow.initial) problems.push(tr("workflowFlow.noStartingStateMarkTheState"));
+  if (!flow.terminal.length) problems.push(tr("workflowFlow.noFinishingStateMarkAtLeast"));
 
   for (const state of flow.states) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(state.name)) {
-      problems.push(`"${state.name}" is not a valid status value (letters, digits, underscore).`);
+      problems.push(tr("workflowFlow.isNotAValidStatusValue", { name: state.name }));
     }
   }
   // Two states with one value are one node in the saved diagram: the second
@@ -369,7 +425,7 @@ export function validateStateFlow(flow: StateFlow): string[] {
   const seen = new Set<string>();
   for (const state of flow.states) {
     if (seen.has(state.name)) {
-      problems.push(`Two states are called "${state.name}" — give each state its own value.`);
+      problems.push(tr("workflowFlow.twoStatesAreCalledGiveEach", { name: state.name }));
     }
     seen.add(state.name);
   }
@@ -401,12 +457,24 @@ export const SAGA_STEP_TYPES = [
 export type SagaStepType = (typeof SAGA_STEP_TYPES)[number];
 
 export const SAGA_STEP_HINTS: Record<SagaStepType, string> = {
-  Decision: "Run a decision table and publish what it decides for later steps.",
-  Formula: "Work out a value — or stage a literal — for a later step to use.",
-  CreateEntity: "Insert a row. Name the variable its id lands in so a later step can reach it.",
-  UpdateEntity: "Write one column, on this record or on a related one.",
-  DeleteEntity: "Delete a record. Soft by default, so the audit trail still resolves.",
-  REST: "Call an external endpoint.",
+  get Decision() {
+    return tr("workflowFlow.runADecisionTableAndPublish");
+  },
+  get Formula() {
+    return tr("workflowFlow.workOutAValueOrStage");
+  },
+  get CreateEntity() {
+    return tr("workflowFlow.insertARowNameTheVariable");
+  },
+  get UpdateEntity() {
+    return tr("workflowFlow.writeOneColumnOnThisRecord");
+  },
+  get DeleteEntity() {
+    return tr("workflowFlow.deleteARecordSoftByDefault");
+  },
+  get REST() {
+    return tr("workflowFlow.callAnExternalEndpoint");
+  },
 };
 
 export const FORMULA_OPERATIONS = ["set", "copy", "multiply", "divide", "add", "subtract"] as const;
@@ -422,24 +490,56 @@ export const SAGA_STEP_FIELDS: Record<SagaStepType, string[]> = {
 };
 
 export const SAGA_FIELD_LABELS: Record<string, string> = {
-  rule: "Evaluate the saved rule",
-  publish: "Publish only these outputs",
-  decisionTable: "Decision table (JSON)",
-  entity: "Entity",
-  field: "Column to write",
-  value: "Literal value",
-  source: "Read from variable",
-  target: "Store in variable",
-  targetField: "Match rows on column",
+  get rule() {
+    return tr("workflowFlow.evaluateTheSavedRule");
+  },
+  get publish() {
+    return tr("workflowFlow.publishOnlyTheseOutputs");
+  },
+  get decisionTable() {
+    return tr("workflowFlow.decisionTableJson");
+  },
+  get entity() {
+    return tr("workflowFlow.entity");
+  },
+  get field() {
+    return tr("workflowFlow.columnToWrite");
+  },
+  get value() {
+    return tr("workflowFlow.literalValue");
+  },
+  get source() {
+    return tr("workflowFlow.readFromVariable");
+  },
+  get target() {
+    return tr("workflowFlow.storeInVariable");
+  },
+  get targetField() {
+    return tr("workflowFlow.matchRowsOnColumn");
+  },
   targetSource: "…against this variable",
-  operation: "Operation",
-  operand: "Operand",
-  as: "Bind new row id to",
-  hard: "Hard delete",
-  fields: "Columns to set (JSON)",
+  get operation() {
+    return tr("workflowFlow.operation");
+  },
+  get operand() {
+    return tr("workflowFlow.operand");
+  },
+  get as() {
+    return tr("workflowFlow.bindNewRowIdTo");
+  },
+  get hard() {
+    return tr("workflowFlow.hardDelete");
+  },
+  get fields() {
+    return tr("workflowFlow.columnsToSetJson");
+  },
   url: "URL",
-  method: "Method",
-  bodyTemplate: "Body template",
+  get method() {
+    return tr("workflowFlow.method");
+  },
+  get bodyTemplate() {
+    return tr("workflowFlow.bodyTemplate");
+  },
 };
 
 export interface SagaStep {
@@ -569,7 +669,11 @@ export function parseSagaFlow(diagram: string): SagaFlow {
  */
 export function emitSagaFlow(flow: SagaFlow): string {
   const lines = ["flowchart TD"];
-  const ids = ["Start", ...flow.steps.map((_step, index) => stepNodeId(index)), "Done"];
+  const ids = [
+    tr("workflowFlow.start"),
+    ...flow.steps.map((_step, index) => stepNodeId(index)),
+    tr("workflowFlow.done"),
+  ];
 
   lines.push(`    Start([Start])`);
   flow.steps.forEach((step, index) => {
@@ -608,46 +712,51 @@ export function emitSagaFlow(flow: SagaFlow): string {
  */
 export function validateSagaFlow(flow: SagaFlow): string[] {
   const problems: string[] = [];
-  if (!flow.steps.length) return ["No steps yet — add the first one."];
+  if (!flow.steps.length) return [tr("workflowFlow.noStepsYetAddTheFirst")];
 
   const published = new Set<string>();
 
   flow.steps.forEach((step, index) => {
-    const at = `Step ${index + 1}`;
+    const at = tr("workflowFlow.step", { index: index + 1 });
     const has = (key: string) => (step.props[key] ?? "").trim().length > 0;
 
     if (step.type === "Formula") {
-      if (!has("target")) problems.push(`${at}: name the variable to store the result in.`);
+      if (!has("target")) problems.push(tr("workflowFlow.nameTheVariableToStoreThe", { at: at }));
       const operation = (step.props.operation ?? "").trim();
-      if (!operation) problems.push(`${at}: choose an operation.`);
-      else if (operation === "set" && !has("value")) problems.push(`${at}: give a value to stage.`);
+      if (!operation) problems.push(tr("workflowFlow.chooseAnOperation", { at: at }));
+      else if (operation === "set" && !has("value"))
+        problems.push(tr("workflowFlow.giveAValueToStage", { at: at }));
       else if (operation === "copy" && !has("source"))
-        problems.push(`${at}: name the variable to copy from.`);
+        problems.push(tr("workflowFlow.nameTheVariableToCopyFrom", { at: at }));
       else if (operation !== "set" && operation !== "copy" && (!has("source") || !has("operand")))
-        problems.push(`${at}: ${operation} needs both a source variable and an operand.`);
+        problems.push(
+          tr("workflowFlow.needsBothASourceVariableAnd", { at: at, operation: operation })
+        );
     }
 
     if (step.type === "CreateEntity") {
-      if (!has("entity")) problems.push(`${at}: choose the entity to insert into.`);
-      if (!has("fields")) problems.push(`${at}: set at least one column.`);
+      if (!has("entity")) problems.push(tr("workflowFlow.chooseTheEntityToInsertInto", { at: at }));
+      if (!has("fields")) problems.push(tr("workflowFlow.setAtLeastOneColumn", { at: at }));
       else {
         try {
           const parsed = JSON.parse(step.props.fields!);
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-          if (!Object.keys(parsed).length) problems.push(`${at}: set at least one column.`);
+          if (!Object.keys(parsed).length)
+            problems.push(tr("workflowFlow.setAtLeastOneColumn", { at: at }));
         } catch {
-          problems.push(`${at}: the columns must be a JSON object, e.g. {"status":"open"}.`);
+          problems.push(tr("workflowFlow.theColumnsMustBeAJson", { at: at }));
         }
       }
     }
 
     if (step.type === "UpdateEntity") {
-      if (!has("field")) problems.push(`${at}: choose the column to write.`);
+      if (!has("field")) problems.push(tr("workflowFlow.chooseTheColumnToWrite", { at: at }));
       if (!has("value") && !has("source"))
-        problems.push(`${at}: give a literal value or a variable to read from.`);
+        problems.push(tr("workflowFlow.giveALiteralValueOrA", { at: at }));
     }
 
-    if (step.type === "REST" && !has("url")) problems.push(`${at}: give the URL to call.`);
+    if (step.type === "REST" && !has("url"))
+      problems.push(tr("workflowFlow.giveTheUrlToCall", { at: at }));
 
     // The executor refuses a cross-entity write it cannot aim at a row.
     if (
@@ -657,14 +766,14 @@ export function validateSagaFlow(flow: SagaFlow): string[] {
       (step.props.targetField ?? "id").trim() === "id"
     ) {
       problems.push(
-        `${at}: say which row of ${step.props.entity} — a variable holding its id, or a foreign key column to match on.`
+        tr("workflowFlow.sayWhichRowOfAVariable", { at: at, entity: step.props.entity })
       );
     }
 
     const reference = (step.props.targetSource ?? "").trim();
     if (reference && !published.has(reference)) {
       problems.push(
-        `${at}: nothing before it stores "${reference}" — unless that is a column of the triggering record.`
+        tr("workflowFlow.nothingBeforeItStoresUnlessThat", { at: at, reference: reference })
       );
     }
 

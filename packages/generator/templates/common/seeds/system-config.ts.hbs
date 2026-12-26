@@ -41,6 +41,15 @@ const rows: ConfigRow[] = [
     is_sensitive: false,
   },
 
+  {
+    config_key: 'APP_HELP',
+    config_value: '',
+    data_type: 'text',
+    category: 'app_identity',
+    description: 'The application help shown on the dashboard: what the application is for, who works in it and how work moves through it.',
+    is_sensitive: false,
+  },
+
   // ── AI ───────────────────────────────────────────────────────────────
   {
     config_key: 'AI_BASE_URL',
@@ -198,6 +207,12 @@ export async function seed(db: Kysely<any>): Promise<void> {
       .executeTakeFirst();
 
     if (existing) {
+      // The application's help is the model's text: a regenerated model brings it
+      // up to date until an administrator writes their own, which moves updated_at.
+      if (row.config_key === 'APP_HELP' && row.config_value !== '') {
+        await sql`UPDATE sys_system SET config_value = ${row.config_value}
+          WHERE config_key = 'APP_HELP' AND updated_at = created_at`.execute(db);
+      }
       skipped++;
       continue;
     }

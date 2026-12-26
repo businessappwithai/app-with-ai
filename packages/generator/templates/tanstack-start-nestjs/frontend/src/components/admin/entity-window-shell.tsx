@@ -33,7 +33,7 @@ import { getFieldTypeColor, getFieldTypeLabel } from "@/lib/field-schema";
 import { ADRecordNav } from "./ad-record-nav";
 import { ADToolbar } from "./ad-toolbar";
 import { WindowHelpButton } from "./window-help-button";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -345,7 +345,7 @@ function MetadataPanel({
   );
 
   return (
-    <div className="w-72 flex-shrink-0 border-l border-border bg-muted/20 overflow-auto">
+    <div className="w-72 flex-shrink-0 border-s border-border bg-muted/20 overflow-auto">
       <div className="p-4 border-b border-border bg-gradient-to-r from-primary/10 to-primary/5">
         <div className="flex items-center gap-2 mb-1">
           <Info className="w-4 h-4 text-primary" />
@@ -461,7 +461,7 @@ function MetadataPanel({
                 <div className="min-w-0">
                   <p className="text-[10px] text-muted-foreground">{t("common.created2")}</p>
                   <p className="text-xs text-foreground">
-                    {new Date(record.created_at as string).toLocaleString()}
+                    {new Date(record.created_at as string).toLocaleString(formatLocale())}
                   </p>
                 </div>
               </div>
@@ -472,7 +472,7 @@ function MetadataPanel({
                 <div className="min-w-0">
                   <p className="text-[10px] text-muted-foreground">{t("common.updated")}</p>
                   <p className="text-xs text-foreground">
-                    {new Date(record.updated_at as string).toLocaleString()}
+                    {new Date(record.updated_at as string).toLocaleString(formatLocale())}
                   </p>
                 </div>
               </div>

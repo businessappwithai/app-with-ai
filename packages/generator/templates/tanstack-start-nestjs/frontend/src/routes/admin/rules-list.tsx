@@ -8,6 +8,7 @@
  * Business Rules list page.
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -41,7 +42,7 @@ import { Input } from "@/components/ui/input";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
-import { rich, t } from "@/lib/translate";
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules-list")({
   component: RulesListPage,
@@ -74,6 +75,7 @@ interface PaginatedRules {
 const PAGE_SIZE = 25;
 
 function RulesListPage() {
+  const operations = useOperationLabels();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -153,8 +155,8 @@ function RulesListPage() {
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: "Administration", onClick: () => void navigate({ to: "/admin" }) },
-              { label: "Business Rules" },
+              { label: t("common.administration"), onClick: () => void navigate({ to: "/admin" }) },
+              { label: t("adminPages.businessRules") },
             ]}
           />
         </div>
@@ -170,9 +172,9 @@ function RulesListPage() {
             <Scale className="w-4 h-4 text-primary" />
             <h1 className="font-display text-lg font-semibold">{t("rules.businessRules")}</h1>
             <WindowHelpButton windowName="Business Rules" entityLabel={t("rules.businessRules")} />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ms-auto flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={refetch} disabled={isLoading}>
-                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`h-3.5 w-3.5 me-1.5 ${isLoading ? "animate-spin" : ""}`} />
                 {t("common.refresh")}
               </Button>
               <Link to="/admin/rules/new">
@@ -208,13 +210,13 @@ function RulesListPage() {
         {/* Filters */}
         <div className="flex gap-3 mb-4">
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
               placeholder={t("rules.searchNameEntityTitle")}
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-              className="pl-10"
+              className="ps-10"
             />
           </div>
           <select
@@ -246,7 +248,7 @@ function RulesListPage() {
             </p>
             <Link to="/admin/rules/new" className="inline-block mt-4">
               <Button variant="outline" size="sm">
-                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                <Plus className="h-3.5 w-3.5 me-1.5" />
                 {t("rules.newRule")}
               </Button>
             </Link>
@@ -256,11 +258,11 @@ function RulesListPage() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.updated")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.updated")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -284,7 +286,7 @@ function RulesListPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs font-medium">{item.operation}</span>
+                      <span className="text-xs font-medium">{operations.name(item.operation, item.entityName)}</span>
                     </td>
                     <td className="px-4 py-3">
                       {item.isActive ? (
@@ -300,9 +302,9 @@ function RulesListPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {new Date(item.updatedAt).toLocaleDateString()}
+                      {new Date(item.updatedAt).toLocaleDateString(formatLocale())}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex gap-1 justify-end">
                         <Link to={`/admin/rules/${item.id}/edit` as string}>
                           <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title={t("common.edit")}>
@@ -344,7 +346,7 @@ function RulesListPage() {
                 onClick={() => setPage(Math.max(0, currentPage - 1))}
                 disabled={currentPage === 0}
               >
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4 me-1" />
                 {t("common.previous")}
               </Button>
               <span className="text-sm text-muted-foreground">
@@ -357,7 +359,7 @@ function RulesListPage() {
                 disabled={currentPage >= totalPages - 1}
               >
                 {t("common.next")}
-                <ChevronRight className="h-4 w-4 ml-1" />
+                <ChevronRight className="h-4 w-4 ms-1" />
               </Button>
             </div>
           </div>

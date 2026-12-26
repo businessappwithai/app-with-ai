@@ -325,6 +325,10 @@ const DICTIONARY_COMPLETENESS = new Set([
   "EML172",
   "EML177",
   "EML179",
+  "EML645",
+  "EML646",
+  "EML647",
+  "EML648",
 ]);
 
 /**
@@ -337,6 +341,9 @@ const DICTIONARY_COMPLETENESS = new Set([
  * Application Dictionary, and the closing words must not say they are.
  */
 const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
+
+/** A label or help sentence with no translation into a language the model declares. */
+const TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
 
 /**
  * A state with no flow, and a workflow on a flow that names no state (§5.2.1). The closing words name
@@ -407,12 +414,18 @@ export function formatReport(report: CheckReport): string {
     DICTIONARY_COMPLETENESS.has(issue.code)
   ).length;
   const reportingGaps = report.issues.filter((issue) => REPORTING_COVERAGE.has(issue.code)).length;
+  const translationGaps = report.issues.filter((issue) =>
+    TRANSLATION_COVERAGE.has(issue.code)
+  ).length;
   const gaps = [
     dictionaryGaps > 0
       ? `${dictionaryGaps} Application Dictionary gap${dictionaryGaps === 1 ? "" : "s"}`
       : "",
     reportingGaps > 0
       ? `${reportingGaps} reporting coverage gap${reportingGaps === 1 ? "" : "s"}`
+      : "",
+    translationGaps > 0
+      ? `${translationGaps} translation gap${translationGaps === 1 ? "" : "s"}`
       : "",
   ].filter(Boolean);
   const advisory = !report.ok

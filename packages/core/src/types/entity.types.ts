@@ -115,6 +115,8 @@ export interface Entity {
   name: string;
   tableName: string;
   description?: string;
+  /** `%%tab <E> help:` — what a person does on the entity's tab. */
+  tabHelp?: string;
   attributes: EntityAttribute[];
   primaryKey: string;
   timestamps: boolean;

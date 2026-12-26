@@ -459,6 +459,7 @@
         "EML195": "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         "EML196": "error - both rollup: and calculated: on one column.",
         "EML198": "warning - a total stored on a header whose line items (%%entity parent:) carry the figures, read by no %%rule, %%action or saga step, guard or loop. Declare it rollup: or calculated:.",
+        "EML308": "warning - a %%report returns a column under the name of a column of an entity it reads (or SELECT *). Give each result column a name of the report's own, status AS claim_status, and point x:, y: and ORDER BY at it.",
         "EML197": "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },
@@ -541,9 +542,13 @@
         "EML170": "%%section on every entity \u2014 without it the form is one flat, unheaded column of fields",
         "EML172": "every column but the primary key placed in a %%section row \u2014 an unplaced column falls into a trailing Other section",
         "EML177": "help: on every %%section that says what the section is for \u2014 it is the sentence under the heading",
-        "EML179": "an icon: lucide has \u2014 a name it does not have draws a placeholder"
+        "EML179": "an icon: lucide has \u2014 a name it does not have draws a placeholder",
+        "EML645": "%%meta help: of 150 words or more on the application",
+        "EML646": "%%entity <Name> help: of 100 words or more",
+        "EML647": "%%field <Entity>.<column> help: of 30 words or more",
+        "EML648": "%%tab <Name> help: of 60 words or more"
       },
-      "required": "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      "required": "A delivered model carries none of these fifteen. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       "planFirst": "Decide every value before writing the document \u2014 per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
       "reviewUntilClean": "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
     },
@@ -1260,18 +1265,19 @@
     "reserved": [
       {
         "keyword": "%%meta",
-        "form": "%%meta <key>: <value>",
+        "form": "%%meta <key>: <value>   |   %%meta help: <paragraph>",
         "status": "compiled",
         "consumedBy": [
           "language/composer.ts (section classification and round-trip)",
           "packages/generator/src/eml (section extraction via composer)"
         ],
-        "purpose": "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        "purpose": "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack, help (the application help, one paragraph a line: sys_system.APP_HELP, the ? on the dashboard and the opening of the manual; EML645).",
         "examples": [
           "%%meta name: CRM Core",
           "%%meta kind: rules",
           "%%meta entity: Order",
           "%%meta version: 1.0.0",
+          "%%meta help: Sales, delivery and support work in one place. An account is where every deal and case hangs.",
           "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
         ]
       },
@@ -1404,7 +1410,7 @@
       },
       {
         "keyword": "%%tab",
-        "form": "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        "form": "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false   |   %%tab <Entity> help: <paragraph>",
         "status": "compiled",
         "consumedBy": [
           "language/dictionary-directives.ts (the one reading)",
@@ -1413,12 +1419,13 @@
           "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
           "language/checker.ts (EML620-EML625)"
         ],
-        "purpose": "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        "purpose": "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins. help: is the exception: each help: line is one paragraph of sys_tab.help, the guidance for working on the tab (EML648).",
         "examples": [
           "%%tab ADMISSION order: admitted_at DESC",
           "%%tab ADMISSION where: status=notEquals:CANCELLED",
           "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
+          "%%tab PAYMENT insert: false",
+          "%%tab PAYMENT help: Record money as it arrives, against the invoice it settles. Check the amount against the bank entry before saving."
         ],
         "notes": {
           "operators": "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
@@ -1456,6 +1463,18 @@
         ],
         "purpose": "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
         "examples": ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
+      },
+      {
+        "keyword": "%%translate",
+        "form": "%%translate <language>: <English label> = <translation> | <plural>",
+        "status": "compiled",
+        "consumedBy": [
+          "language/translations.ts (the one reading)",
+          "language/checker.ts (EML690-EML693)",
+          "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
+        ],
+        "purpose": "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692). Help and column description text is translated a sentence at a time with `%%translate <language> help: <English sentence> => <translation>`, one line for every sentence the model writes (EML693); the application shows it in the reader's language.",
+        "examples": ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra", "%%translate es help: A deal in progress. => Una venta en curso."]
       },
       {
         "keyword": "%%index",
@@ -1766,7 +1785,7 @@
         }
       ],
       "signIn": "Two applications, two sign-ins, never merged. The application's account for a role is <role>@<app>.example.com and the reporting account is <role>@<app>.reports.example.com; the administrator is admin@admin.com on both sides, as two different accounts in two different user tables. Neither password works on the other side. A role in the application decides what a user may do to a record; a reporting role decides which tables their queries may read. Only read rules narrow a reporting role.",
-      "verification": "The checker holds %%report to its shape (EML290-EML296), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
+      "verification": "The checker holds %%report to its shape (EML290-EML296) and to column names of its own (EML308), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
     },
     "generatedE2E": {
       "description": "Every generated application carries an end-to-end suite that is derived from the same model and runs on demand from its docker-compose.yml. Nothing in it is written by hand per application: the generator (packages/generator/src/generators/tests/bun-e2e.generator.ts) renders the tests/ project from the parsed model, and the reporting suites read the same reporting-pack.json the seeder loaded.",
@@ -1913,7 +1932,7 @@
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML693), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     "codes": {

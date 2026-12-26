@@ -74,6 +74,50 @@ erDiagram
 %%section entity: Customer; name: Customer; help: Who is buying, under the name and address every invoice carries.; rows: name, email
 ```
 
+### 2.1 Languages — `%%meta languages:` and `%%translate`
+
+A generated application is always in English. `%%meta languages:` names the other
+languages it is delivered in, as tags separated by commas (`es, ar, fr, hi, zh`).
+`%%translate` says what a label of this model is called in one of them:
+
+```
+%%meta languages: es, ar
+%%translate es: Purchase Order = Pedido de compra | Pedidos de compra
+%%translate es: Due On = Fecha de vencimiento
+%%translate ar: Due On = تاريخ الاستحقاق
+```
+
+- The label is the **English text the screen shows**: an entity's name as words
+  (`PurchaseOrder` → `Purchase Order`), a column's (`due_on` → `Due On`), a foreign
+  key by what it points at (`supplier_id` → `Supplier`), an enum value
+  (`pending_review` → `Pending Review`, or its `=Label`), a state (`closed_won` →
+  `Closed won`), and a category's or section's `name:`.
+- One line serves every place that shows the same word.
+- After `|` comes the plural, for an entity's name, which heads its list.
+- **Every label needs a line in every declared language** (`EML692` lists the ones
+  missing). `zh`, `hi`, `es`, `fr` and `ar` ship with the words every application shares
+  (the administrative windows, `Created By`, `General`, `Reopen`), and with the
+  screens' and the API's own words. Any other language also needs a line for each
+  of those shared words, which `EML692` lists, and its screens stay English until
+  an administrator translates them in Admin → Translations.
+- A wrong line is `EML690`; a translation into an undeclared language is `EML691`.
+- **Help text is translated too, one sentence to a line**, and every sentence of every
+  `help:` and column description needs one in every declared language (`EML693`):
+
+```
+%%entity Team help: A group of users under one manager. Teams are how sales targets roll up.
+%%translate es help: A group of users under one manager. => Un grupo de usuarios a cargo de un responsable.
+%%translate es help: Teams are how sales targets roll up. => Los equipos son la forma en que se consolidan los objetivos de venta.
+```
+
+  The English sentence is copied exactly as the model writes it, up to and including
+  its full stop; a sentence written in two places has one line. Change a `help:` and
+  change its line. The sentences the application writes around them (field rules,
+  lifecycles, system columns) ship translated and are not listed, and a model's help
+  on `is_active`, `created_by`, `created_at`, `updated_by` or `updated_at` is not used.
+- Translate meaning, not letters: the word a person in that business would use.
+  Keep product names, codes and abbreviations that are written the same.
+
 ## 3. The ERD section
 
 ### 3.1 Entities and attributes
@@ -1375,13 +1419,14 @@ entity is unrestricted".
 
 ## 7. Directive reference
 
-Twenty-two directives. **`status` is the field that matters**: *compiled* means a
+Twenty-three directives. **`status` is the field that matters**: *compiled* means a
 reader consumes it and the generated application changes; *validated* means only
 the checker reads it.
 
 | Directive | Form | Status |
 |---|---|---|
 | `%%meta` | `%%meta <key>: <value>` | compiled |
+| `%%translate` | `%%translate <language>: <label> = <translation> \| <plural>` | compiled *(with `%%meta languages:` — §2.1)* |
 | `%%enum` | `%%enum <Name>: a, b=Label, c` | compiled *(a value's `=Label` is what the dropdown shows)* |
 | `%%field` | `%%field <E>.<attr> <k>: <v>` | compiled *(`enum:`, `help:`, the field logic `display:`, `readonly:`, `mandatory:` — §3.7.9 — the computed fields `rollup:`, `calculated:` — §3.7.10 — and the field properties — §3.7.11; `ui:` and `format:` are reserved)* |
 | `%%index` | `%%index <E>(<a>[, <b>]) [unique]` | compiled |
@@ -1422,7 +1467,9 @@ The checker holds it to its shape and no further: a query must exist
 key a report is stored under and the platform keeps one report per title (`EML292`), the query must begin `SELECT` or
 `WITH` rather than write, and be one statement (`EML293`), a `chart:` must name both `x:` and `y:`
 (`EML294`), an `entity:` must be one the model declares (`EML295`), and a chart
-type must be one of `bar`, `line`, `pie`, `area` (`EML296`). It cannot tell you
+type must be one of `bar`, `line`, `pie`, `area` (`EML296`). Every column it
+returns has a name of the report's own, never an entity column's
+(`reference AS job_reference`; `EML308`, §7.2.5). It cannot tell you
 a column name is wrong — it has no database.
 
 **`%%dashboard` groups a role's own reports.** It names the declared `%%rbac`
@@ -1468,7 +1515,7 @@ a foreign key as `VARCHAR`; it is not any more, and a cast left in is now what
 breaks the query.
 
 ```
-%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference, scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for
+%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference AS job_reference, scheduled_for AS job_scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for
 ```
 
 **Do not tell a user a directive "will do X" without checking its status.**

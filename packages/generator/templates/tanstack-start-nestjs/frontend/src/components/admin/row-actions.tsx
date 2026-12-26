@@ -78,7 +78,7 @@ export function RowActions({
         )}
       </div>
       {removal.isError && (
-        <p className="max-w-xs text-right text-xs text-destructive">{errorText(removal.error, t("rowActions.couldNotDelete"))}</p>
+        <p className="max-w-xs text-end text-xs text-destructive">{errorText(removal.error, t("rowActions.couldNotDelete"))}</p>
       )}
     </div>
   );

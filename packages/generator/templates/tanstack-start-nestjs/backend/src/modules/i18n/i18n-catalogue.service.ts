@@ -17,11 +17,21 @@ import {
   placeholders,
   reopenKey,
   serializeCatalogue,
-  serializeMessages,
   stateKey,
 } from "../../common/i18n-catalogue";
+import { helpTranslator } from "../../common/i18n-help";
 import { appError } from "../../common/errors/app-error";
 import { giveKeys, readDictionary } from "../../common/i18n-store";
+import {
+  addStoredLanguage,
+  clearStoredTranslations,
+  removeStoredLanguage,
+  type StoredTranslation,
+  storedLanguages,
+  storedTranslations,
+  writeStoredTranslations,
+  syncHelpTranslations,
+} from "../../common/i18n-translations";
 import { getLogger } from "../../common/logging/logger.service";
 import { forgetWords, haveWords, say } from "../../common/say";
 import { cacheTtl } from "../../common/ttl-cache";
@@ -34,9 +44,9 @@ const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const FILE = "dictionary.json";
 /** The files of messages, beside the labels. */
 const MESSAGE_FILES = ["ui", "api"] as const;
-/** What the English said when each entry was translated. */
-const SOURCE_FILE = "source.json";
 const LONGEST = 4000;
+const HELP_SUFFIXES = ["help", "description", "about"] as const;
+const isHelpKey = (key: string) => /\.(help|description|about)$/.test(key);
 
 export type TranslationFile = "dictionary" | (typeof MESSAGE_FILES)[number];
 const FILES: readonly TranslationFile[] = ["dictionary", ...MESSAGE_FILES];
@@ -86,16 +96,16 @@ export interface ServedCatalogue {
 }
 
 /**
- * The application's label files, `i18n/<language>/dictionary.json`.
+ * The application's labels and words, in every language.
  *
  * Every label on screen is read from them. The default language's file is
  * written from the Application Dictionary: at start, and by I18nInterceptor
  * before the answer to any change of the dictionary. The dictionary is the source: a
- * name typed into that file is replaced by the dictionary's the next time. Another language's files are
- * written only by Admin → Translations, one entry at a time, or by hand.
+ * name typed into that file is replaced by the dictionary's the next time. `ui.json`,
+ * the words of the screens, and `api.json`, the API's messages, stand beside it.
  *
- * Beside each `dictionary.json` stand `ui.json`, the words of the screens, and
- * `api.json`, the API's messages. A language is a folder with any of the three.
+ * Every other language is in `sys_translation`, loaded at setup from the files
+ * the application was generated with and written by Admin → Translations.
  */
 @Injectable()
 export class I18nCatalogueService implements OnModuleInit {
@@ -108,7 +118,9 @@ export class I18nCatalogueService implements OnModuleInit {
   private audience: Audience = new Map();
   private checkedAt = 0;
   private queue: Promise<unknown> = Promise.resolve();
-  /** Files already read, by language, until they change on disk. */
+  /** Translations read from the database, by language, until CACHE_TTL_I18N_MS. */
+  private readonly stored = new Map<string, { at: number; rows: StoredTranslation[] }>();
+  /** Files already read, by name, until they change on disk. */
   private readonly files = new Map<string, { stamp: string; entries: unknown }>();
   private followedAt = 0;
 
@@ -139,7 +151,7 @@ export class I18nCatalogueService implements OnModuleInit {
     forgetWords(locales);
   }
 
-  /** Files changed by hand are taken up without a restart, at most once per CACHE_TTL_I18N_MS. */
+  /** Words changed by another instance or by hand are taken up without a restart, at most once per CACHE_TTL_I18N_MS. */
   private async followFiles(): Promise<void> {
     if (Date.now() - this.followedAt >= cacheTtl("i18n").ttlMs) await this.loadWords();
   }
@@ -236,22 +248,15 @@ export class I18nCatalogueService implements OnModuleInit {
     this.checkedAt = Date.now();
     const rows = await readDictionary(this.db);
     const derived = JSON.stringify(buildCatalogue(rows, this.lifecycles.effective()));
-    if (derived !== this.derived) await this.refresh();
+    if (derived === this.derived) return;
+    await this.refresh();
+    await syncHelpTranslations(this.db, this.root);
   }
 
-  /** The languages there is a file for. The default is always one. */
+  /** The default language and every one the database holds. */
   private async locales(): Promise<string[]> {
-    const names = await fs.readdir(this.root).catch(() => [] as string[]);
-    const found = new Set([DEFAULT_LOCALE]);
-    for (const name of names) {
-      if (!LOCALE.test(name)) continue;
-      for (const file of FILES) {
-        if (!(await fs.stat(this.file(name, `${file}.json`)).catch(() => null))) continue;
-        found.add(name);
-        break;
-      }
-    }
-    return [...found].sort();
+    const stored = (await storedLanguages(this.db)).filter((locale) => LOCALE.test(locale));
+    return [...new Set([DEFAULT_LOCALE, ...stored])].sort();
   }
 
   /** A file, or what was last read of it when it cannot be read now. */
@@ -275,16 +280,45 @@ export class I18nCatalogueService implements OnModuleInit {
     }
   }
 
-  private read(locale: string): Promise<LabelCatalogue> {
-    const otherwise = locale === DEFAULT_LOCALE ? this.current : {};
-    return this.readFile(this.file(locale), parseCatalogue, otherwise);
+  private async rows(locale: string): Promise<StoredTranslation[]> {
+    const known = this.stored.get(locale);
+    if (known && Date.now() - known.at < cacheTtl("i18n").ttlMs) return known.rows;
+    const rows = await storedTranslations(this.db, locale);
+    this.stored.set(locale, { at: Date.now(), rows });
+    return rows;
   }
 
-  private messages(
+  /** The labels of one language. */
+  private async read(locale: string): Promise<LabelCatalogue> {
+    if (locale === DEFAULT_LOCALE) {
+      return this.readFile(this.file(locale), parseCatalogue, this.current);
+    }
+    return Object.fromEntries(
+      (await this.rows(locale))
+        .filter((row) => row.scope === "dictionary")
+        .map((row) => [row.key, { name: row.text!, ...(row.plural && { plural: row.plural }) }])
+    );
+  }
+
+  private async messages(
     locale: string,
-    file: (typeof MESSAGE_FILES)[number] | "source"
+    file: (typeof MESSAGE_FILES)[number]
   ): Promise<MessageCatalogue> {
-    return this.readFile(this.file(locale, `${file}.json`), parseMessages, {});
+    if (locale === DEFAULT_LOCALE) {
+      return this.readFile(this.file(locale, `${file}.json`), parseMessages, {});
+    }
+    return Object.fromEntries(
+      (await this.rows(locale)).filter((row) => row.scope === file).map((row) => [row.key, row.text!])
+    );
+  }
+
+  /** The default text each translation was made from, by `file:key`. */
+  private async sources(locale: string): Promise<MessageCatalogue> {
+    return Object.fromEntries(
+      (await this.rows(locale))
+        .filter((row) => row.source !== null)
+        .map((row) => [`${row.scope}:${row.key}`, row.source!])
+    );
   }
 
   /** The language asked for, its parent, or the default. */
@@ -342,23 +376,26 @@ export class I18nCatalogueService implements OnModuleInit {
 
   /**
    * Remember the default text of each translation nobody has noted it for, such
-   * as one that came in a file. Before the default file changes, so that the
-   * change can be told.
+   * as one that came with the application. Before the default file changes, so
+   * that the change can be told.
    */
   private async noteSources(): Promise<void> {
     for (const locale of await this.locales()) {
       if (locale === DEFAULT_LOCALE) continue;
-      const noted = await this.messages(locale, "source");
-      const [needed, has] = [await this.needed(locale), await this.translated(locale)];
-      const missing = [...needed].filter(([id, { file, key }]) => has[file][key] && !noted[id]);
-      if (missing.length === 0) continue;
-      const next = { ...noted };
-      for (const [id, entry] of missing) next[id] = sourceText(entry);
-      await this.replace(this.file(locale, SOURCE_FILE), serializeMessages(next));
+      const unnoted = (await this.rows(locale)).filter((row) => row.source === null);
+      if (unnoted.length === 0) continue;
+      const needed = await this.needed(locale);
+      const noted = unnoted.flatMap((row) => {
+        const entry = needed.get(`${row.scope}:${row.key}`);
+        return entry ? [{ ...row, source: sourceText(entry) }] : [];
+      });
+      if (noted.length === 0) continue;
+      await writeStoredTranslations(this.db, locale, noted);
+      this.stored.delete(locale);
     }
   }
 
-  /** A language there is a folder for, other than the default, spelled as its folder is. */
+  /** A language the application has, other than the default, spelled as it is stored. */
   private async another(asked: string): Promise<string> {
     const locale = (await this.locales()).find((each) => each === asked);
     if (!locale) throw appError("NOT_FOUND", { message: say("i18n.noSuchLanguage", { code: asked }) });
@@ -373,8 +410,9 @@ export class I18nCatalogueService implements OnModuleInit {
     const locale = await this.another(asked);
     return this.serialized(async () => {
       await this.noteSources().catch((error) => this.failed(error));
-      const noted = await this.messages(locale, "source");
+      const noted = await this.sources(locale);
       const has = await this.translated(locale);
+      has.dictionary = { ...(await this.composed(locale)), ...has.dictionary };
       const entries = [...(await this.needed(locale))].map(([id, entry]) => {
         const own = has[entry.file][entry.key];
         if (!own) return entry;
@@ -429,32 +467,19 @@ export class I18nCatalogueService implements OnModuleInit {
     });
   }
 
-  /** Each file once, however many entries it is for. */
   private async save(locale: string, savings: Saving[]): Promise<void> {
-    for (const file of FILES) {
-      const mine = savings.filter(({ entry }) => entry.file === file);
-      if (mine.length === 0) continue;
-      const text =
-        file === "dictionary"
-          ? serializeCatalogue(
-              changed(
-                await this.read(locale),
-                mine.map(({ entry, own }) => [entry.key, own])
-              )
-            )
-          : serializeMessages(
-              changed(
-                await this.messages(locale, file),
-                mine.map(({ entry, own }) => [entry.key, own?.name ?? null])
-              )
-            );
-      await this.replace(this.file(locale, `${file}.json`), text);
-    }
-    const noted = changed(
-      await this.messages(locale, "source"),
-      savings.map(({ entry, own, source }) => [idOf(entry), own ? source : null])
+    await writeStoredTranslations(
+      this.db,
+      locale,
+      savings.map(({ entry, own, source }) => ({
+        scope: entry.file,
+        key: entry.key,
+        text: own?.name ?? null,
+        plural: own?.plural ?? null,
+        source: own ? source : null,
+      }))
     );
-    await this.replace(this.file(locale, SOURCE_FILE), serializeMessages(noted));
+    this.stored.delete(locale);
     await this.loadWords();
   }
 
@@ -465,7 +490,7 @@ export class I18nCatalogueService implements OnModuleInit {
     return this.serialized(async () => {
       const known = (await this.locales()).some((each) => each.toLowerCase() === locale.toLowerCase());
       if (known) throw appError("CONFLICT", { message: say("i18n.languageExists", { code: locale }) });
-      await this.replace(this.file(locale, "ui.json"), serializeMessages({}));
+      await addStoredLanguage(this.db, locale);
       await this.loadWords();
       return { locale };
     });
@@ -477,10 +502,8 @@ export class I18nCatalogueService implements OnModuleInit {
     return this.serialized(async () => {
       const has = await this.translated(locale);
       const cleared = FILES.reduce((sum, file) => sum + Object.keys(has[file]).length, 0);
-      await this.replace(this.file(locale, "dictionary.json"), serializeCatalogue({}));
-      for (const file of [...MESSAGE_FILES, "source"]) {
-        await this.replace(this.file(locale, `${file}.json`), serializeMessages({}));
-      }
+      await clearStoredTranslations(this.db, locale);
+      this.stored.delete(locale);
       await this.loadWords();
       return { cleared };
     });
@@ -495,11 +518,8 @@ export class I18nCatalogueService implements OnModuleInit {
       if (count > 0) {
         throw appError("CONFLICT", { message: say("i18n.languageInUse", { code: locale, count }) });
       }
-      for (const file of [...FILES, "source"]) {
-        await fs.rm(this.file(locale, `${file}.json`), { force: true });
-      }
-      // Whatever else somebody keeps there is theirs.
-      await fs.rmdir(path.join(this.root, locale)).catch(() => undefined);
+      await removeStoredLanguage(this.db, locale);
+      this.stored.delete(locale);
       await this.loadWords();
     });
   }
@@ -508,17 +528,52 @@ export class I18nCatalogueService implements OnModuleInit {
    * The labels in one language, over the default language's, for the windows
    * this caller may see: a key says what a table and its columns are called.
    */
+  /**
+   * Help and description text in one language, put together from the sentences
+   * and patterns in `i18n/<language>/help.json`. A translation written in Admin →
+   * Translations is read instead.
+   */
+  private async composed(locale: string): Promise<LabelCatalogue> {
+    const memory = await this.readFile(this.file(locale, "help.json"), parseMessages, {});
+    if (Object.keys(memory).length === 0) return {};
+    const base = await this.read(DEFAULT_LOCALE);
+    const chosen = await this.read(locale);
+    const labels = new Map<string, string>();
+    for (const [key, entry] of Object.entries(base)) {
+      const own = chosen[key];
+      if (!own || isHelpKey(key)) continue;
+      labels.set(entry.name.toLowerCase(), own.name);
+      if (entry.plural && own.plural) labels.set(entry.plural.toLowerCase(), own.plural);
+    }
+    const translate = helpTranslator(locale, memory, (word) => labels.get(word.toLowerCase()));
+    const out: LabelCatalogue = {};
+    for (const [key, entry] of Object.entries(base)) {
+      if (!isHelpKey(key)) continue;
+      const name = translate(entry.name);
+      if (name) out[key] = { name };
+    }
+    return out;
+  }
+
   async serve(asked: string, capabilities: Capabilities): Promise<ServedCatalogue> {
     await this.followDictionary().catch((error) => this.failed(error));
     const locales = await this.locales();
     const locale = this.nearest(asked, locales);
     const base = await this.read(DEFAULT_LOCALE);
-    const chosen = locale === DEFAULT_LOCALE ? base : await this.read(locale);
+    const chosen =
+      locale === DEFAULT_LOCALE
+        ? base
+        : { ...(await this.composed(locale)), ...(await this.read(locale)) };
 
     const tables = new Set([...this.audience.values()].flatMap((names) => names ?? []));
     const readable = new Set(await this.access.readable(capabilities, [...tables]));
     const entries: LabelCatalogue = {};
+    // A help text is read by whoever may read the label it belongs to.
+    const audience = new Map(this.audience);
     for (const [key, names] of this.audience) {
+      for (const suffix of HELP_SUFFIXES) audience.set(`${key}.${suffix}`, names);
+    }
+    for (const [key, names] of audience) {
       if (names === null && !capabilities.isMaster) continue;
       if (names?.length && !names.some((name) => readable.has(name))) continue;
       const entry = base[key];
@@ -580,18 +635,6 @@ function refusalOf(entry: TranslationEntry, write: TranslationWrite): string | n
   return say("i18n.unknownPlaceholder", { names: unknown.map((name) => `{${name}}`).join(", ") });
 }
 
-function changed<T>(
-  entries: Record<string, T>,
-  changes: Array<[key: string, value: T | null]>
-): Record<string, T> {
-  const next = { ...entries };
-  for (const [key, value] of changes) {
-    if (value === null) delete next[key];
-    else next[key] = value;
-  }
-  return next;
-}
-
 /** Null: an administrative window's, for the administrator. Empty: everybody signed in. */
 type Audience = Map<string, string[] | null>;
 
@@ -619,6 +662,8 @@ function audienceOf(rows: DictionaryRows, flows: Record<string, LifecycleStates>
     if (row.key) out.set(row.key, table ? [table] : null);
   }
   for (const row of [...rows.categories, ...rows.values]) if (row.key) out.set(row.key, []);
+  // The application's own help, which everybody who is signed in may read.
+  out.set("application", []);
   for (const [table, flow] of Object.entries(flows)) {
     out.set(reopenKey(table), [table]);
     for (const state of flow.values) out.set(stateKey(table, state), [table]);

@@ -67,7 +67,7 @@ export function VersionConflictDialog({
         {fields.length > 0 && (
           <div className="max-h-72 overflow-auto rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
+              <thead className="bg-muted/50 text-start">
                 <tr>
                   <th className="px-3 py-2 font-medium">{t("common.field")}</th>
                   <th className="px-3 py-2 font-medium">{t("versionConflict.theirSavedValue")}</th>
@@ -79,7 +79,7 @@ export function VersionConflictDialog({
                   <tr key={f.field} className={f.clash ? "bg-amber-50 dark:bg-amber-950/30" : undefined}>
                     <td className="px-3 py-2 font-medium">
                       {labelOf(f.field)}
-                      {f.clash && <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">{t("versionConflict.bothChanged")}</span>}
+                      {f.clash && <span className="ms-2 text-xs text-amber-700 dark:text-amber-400">{t("versionConflict.bothChanged")}</span>}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs">{show(f.theirs)}</td>
                     <td className="px-3 py-2 font-mono text-xs">{show(f.mine)}</td>

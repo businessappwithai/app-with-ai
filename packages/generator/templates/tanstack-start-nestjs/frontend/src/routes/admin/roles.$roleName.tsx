@@ -187,8 +187,8 @@ function RoleDetailPage() {
       <header className="border-b border-border bg-gradient-to-r from-background to-muted/30">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb levels={[
-            { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-            { label: 'Role Management', onClick: () => void navigate({ to: '/admin/roles' }) },
+            { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+            { label: t('adminPages.roleManagement'), onClick: () => void navigate({ to: '/admin/roles' }) },
             { label: role?.name ?? roleName },
           ]} />
         </div>
@@ -317,9 +317,9 @@ function RoleDetailPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/40">
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.name')}</th>
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.email')}</th>
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.status')}</th>
+                      <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t('common.name')}</th>
+                      <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t('common.email')}</th>
+                      <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t('common.status')}</th>
                       <th className="px-4 py-2"><span className="sr-only">{t('common.actions')}</span></th>
                     </tr>
                   </thead>
@@ -341,7 +341,7 @@ function RoleDetailPage() {
                             {m.is_active ? t('common.active') : t('common.inactive')}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="px-4 py-2 text-end">
                           <Link
                             to="/admin/users/$userId"
                             params={{ userId: m.sys_user_id }}
@@ -409,7 +409,7 @@ function RoleDetailPage() {
                           <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
                           <div className="flex-1 min-w-0">
                             <span className="text-sm font-medium">{ac.name}</span>
-                            <span className="ml-2 text-xs text-muted-foreground">
+                            <span className="ms-2 text-xs text-muted-foreground">
                               {t("common.entityCount", { count: Number(ac.entity_count) })}
                             </span>
                           </div>

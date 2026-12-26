@@ -125,6 +125,18 @@ explicitly did not ask for.
 | **Walk me through it** | Every gate is a question to the user, asked with real options (a choice tool where your surface has one). A gate is a loop: present → they look → amend → re-present → approve. Offer the amend arm explicitly every time — *"tell me what to change and I'll show you again"* |
 | **Just build it**, or a surface that cannot ask (a research or batch run, an API call with nobody on the other end) | Run every phase yourself, in order. Do not skip one because nobody is there to approve it — decide each gate the way a careful analyst would, and list every decision in the reply as an assumption the user can overturn |
 
+**Then ask the languages**, in the same message:
+
+> The application is in English. **Which other languages should it be in?**
+> Chinese (`zh`), Hindi (`hi`), Spanish (`es`), French (`fr`) and Arabic (`ar`) come with their
+> screens translated; for any other I translate every label of your business.
+
+Wait for the answer; never assume one. *Just build it* with nobody to answer:
+English only, listed as an assumption. An enhancement keeps the base's languages
+and translates every label it adds. Write them as `%%meta languages:` and
+`%%translate` lines (eml-syntax.txt §2.1) once the labels are settled, after
+Gate D.
+
 **How to ask, when you ask.** One question at a time *when the answer changes the
 next question* — who pays for this changes what you ask about billing.
 Independent questions may go together. Never a numbered list of eleven questions
@@ -576,7 +588,7 @@ Alongside the file — in the reply, never inside it — give:
 | **The checker result** | Errors, warnings and infos, with counts | The same, for the model as received *and* as delivered |
 | **Header totals** | Every header, each of its totals and the child column it adds up, or the rule that keeps it stored (§3.7.10) | The same, marking each converted from the base and saying that its saved values are replaced |
 | **The state flows** | The state walk of every record: each state, who moves it there, and the workflow bound to it or *none*. Then the entities with no flow, each with its reason, and the workflows attached to them directly | The same, marking what was already there, what you added, and any workflow of the original that hangs on no state |
-| **The dictionary and reporting** | Zero of the eleven dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
+| **The dictionary and reporting** | Zero of the fifteen dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
 | **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any diagnostic that at least 20 cycles did not clear, with what you tried |
 | **What to do next** | Upload the file at `https://www.appwithai.org/guide/run-in-browser.html#upload`, where it becomes a running application in the browser tab, or open it in `https://www.appwithai.org/viewers/` to see every rule, workflow and form. The downloadable archive tests itself on demand: `docker compose run --rm e2e` runs a suite derived from the model against the application and its reporting platform together | Same |
 

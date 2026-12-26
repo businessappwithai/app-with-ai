@@ -1,3 +1,5 @@
+import { useOperationLabels } from "@/lib/operation-label";
+import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -18,7 +20,7 @@ import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
 import { WindowHelpButton } from "../../../components/admin/window-help-button";
 import { apiClient } from "../../../lib/api-client";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/workflow-definitions/")({
   component: WorkflowDefinitionsList,
@@ -37,6 +39,8 @@ interface WfDef {
 }
 
 function WorkflowDefinitionsList() {
+  const operations = useOperationLabels();
+  const { data: entities } = useRuleEntities();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filterEntity, setFilterEntity] = useState("");
@@ -134,12 +138,12 @@ function WorkflowDefinitionsList() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("workflowDefinitions.runsWhen")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.created2")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("workflowDefinitions.runsWhen")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.created2")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -157,20 +161,20 @@ function WorkflowDefinitionsList() {
                       {d.source === "model" && (
                         <Badge
                           variant="outline"
-                          className="ml-2 text-[10px] border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
+                          className="ms-2 text-[10px] border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
                           title={t("workflowDefinitions.declaredWorkflowSectionModelEdit")}
                         >
                           {t("workflowDefinitions.fromTheModel")}
                         </Badge>
                       )}
                       {d.description && (
-                        <div className="text-xs text-muted-foreground/70 mt-0.5">{d.description}</div>
+                        <div className="text-xs text-muted-foreground/70 mt-0.5">{operations.summary(d)}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{d.entity_name}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{ruleEntityLabel(entities, d.entity_name)}</td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className="text-xs">
-                        {d.operation}
+                        {operations.name(d.operation, d.entity_name)}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
@@ -190,9 +194,9 @@ function WorkflowDefinitionsList() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {new Date(d.created_at).toLocaleDateString()}
+                      {new Date(d.created_at).toLocaleDateString(formatLocale())}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex gap-2 justify-end">
                         {/* Opens this row. It used to send every workflow to
                             the builder's own rail at /admin/automations, which

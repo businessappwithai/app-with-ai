@@ -34,6 +34,7 @@ import {
   type DecisionTable,
   newRowId,
 } from "./decision-table";
+import { tr } from "../../i18n/translate";
 
 /* -------------------------------------------------------------------------- */
 /*  A very small flowchart reader                                              */
@@ -193,8 +194,7 @@ export function parseOutcome(label: string): ParsedOutcome | null {
 /* -------------------------------------------------------------------------- */
 
 export type ConversionResult =
-  | { ok: true; table: DecisionTable; notes: string[] }
-  | { ok: false; reason: string };
+  { ok: true; table: DecisionTable; notes: string[] } | { ok: false; reason: string };
 
 const YES = /^(yes|y|true)$/i;
 const NO = /^(no|n|false)$/i;
@@ -216,7 +216,7 @@ export function convertFlowchartToTable(
   knownFields: string[] = []
 ): ConversionResult {
   const { nodes, edges } = readFlowchart(flowchart);
-  if (!nodes.size) return { ok: false, reason: "There is no diagram here to read." };
+  if (!nodes.size) return { ok: false, reason: tr("flowchartToTable.thereIsNoDiagramHereTo") };
 
   const outgoing = new Map<string, Edge[]>();
   for (const edge of edges) {
@@ -226,11 +226,11 @@ export function convertFlowchartToTable(
   }
 
   const start = findStart(nodes, edges);
-  if (!start) return { ok: false, reason: "The diagram has no single starting point." };
+  if (!start) return { ok: false, reason: tr("flowchartToTable.theDiagramHasNoSingleStarting") };
 
   const firstDecision = walkToDecision(start, nodes, outgoing);
   if (!firstDecision) {
-    return { ok: false, reason: "The diagram asks no questions, so there is nothing to tabulate." };
+    return { ok: false, reason: tr("flowchartToTable.theDiagramAsksNoQuestionsSo") };
   }
 
   const inputOrder: string[] = [];
@@ -243,7 +243,7 @@ export function convertFlowchartToTable(
   const visit = (nodeId: string, branches: Branch[]): void => {
     if (failure) return;
     if (visiting.has(nodeId)) {
-      failure = "The diagram loops back on itself, which a table cannot express.";
+      failure = tr("flowchartToTable.theDiagramLoopsBackOnItself");
       return;
     }
 
@@ -253,7 +253,7 @@ export function convertFlowchartToTable(
     if (node.shape === "diamond") {
       const condition = parseCondition(node.label);
       if (!condition) {
-        failure = `"${node.label}" is not a comparison this can read as a column and a value.`;
+        failure = tr("flowchartToTable.isNotAComparisonThisCan", { label: node.label });
         return;
       }
       if (!inputOrder.includes(condition.field)) inputOrder.push(condition.field);
@@ -262,7 +262,7 @@ export function convertFlowchartToTable(
       const yes = branchEdges.find((e) => YES.test(e.label ?? ""));
       const no = branchEdges.find((e) => NO.test(e.label ?? ""));
       if (!yes || !no) {
-        failure = `"${node.label}" does not have both a Yes and a No branch.`;
+        failure = tr("flowchartToTable.doesNotHaveBothAYes", { label: node.label });
         return;
       }
 
@@ -303,14 +303,14 @@ export function convertFlowchartToTable(
     }
 
     failure =
-      `"${node.label}" does not say which field it sets. ` +
-      `A table row has to name a column and a value.`;
+      tr("flowchartToTable.doesNotSayWhichFieldIt", { label: node.label }) +
+      tr("flowchartToTable.aTableRowHasToName");
   };
 
   visit(firstDecision, []);
 
   if (failure) return { ok: false, reason: failure };
-  if (!rows.length) return { ok: false, reason: "No outcome in the diagram could be read." };
+  if (!rows.length) return { ok: false, reason: tr("flowchartToTable.noOutcomeInTheDiagramCould") };
 
   const inputs: DecisionColumn[] = inputOrder.map((field, index) => ({
     id: `i${index + 1}`,
@@ -336,7 +336,7 @@ export function convertFlowchartToTable(
   const unknown = inputOrder.filter((field) => knownFields.length && !knownFields.includes(field));
   if (unknown.length) {
     notes.push(
-      `${unknown.join(", ")} ${unknown.length === 1 ? "is not a column" : "are not columns"} on this entity — check the name before saving.`
+      tr("flowchartToTable.notColumns", { count: unknown.length, names: unknown.join(", ") })
     );
   }
   // No coverage note here on purpose. Every diamond is walked down both arms,

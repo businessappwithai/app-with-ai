@@ -10,6 +10,8 @@
  * %%hook beforeCreate generateSlug on Post[field: slug]
  */
 
+import { tr } from "../../i18n/translate";
+
 export type HookType =
   | "beforeCreate"
   | "afterCreate"
@@ -152,7 +154,7 @@ export function parseHooksFromFlowchart(flowchartCode: string): ParseResult {
       hookOrder++;
     } else if (trimmedLine.startsWith("%%hook")) {
       // It looks like a hook comment but failed to parse
-      errors.push(`Invalid hook syntax: "${trimmedLine}"`);
+      errors.push(tr("hookParser.invalidHookSyntax", { trimmedLine: trimmedLine }));
     }
   }
 
@@ -253,29 +255,25 @@ export function validateHookDefinition(hook: ParsedHookDefinition): string[] {
 
   // Validate hook type
   if (!HOOK_TYPE_PATTERN.test(hook.type)) {
-    errors.push(`Invalid hook type: ${hook.type}`);
+    errors.push(tr("hookParser.invalidHookType", { type: hook.type }));
   }
 
   // Validate hook name
   if (!hook.name || hook.name.length === 0) {
-    errors.push("Hook name cannot be empty");
+    errors.push(tr("hookParser.hookNameCannotBeEmpty"));
   }
 
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(hook.name)) {
-    errors.push(
-      `Invalid hook name: ${hook.name}. Must start with letter or underscore and contain only letters, numbers, and underscores`
-    );
+    errors.push(tr("hookParser.invalidHookNameMustStartWith", { name: hook.name }));
   }
 
   // Validate entity name
   if (!hook.entity || hook.entity.length === 0) {
-    errors.push("Entity name cannot be empty");
+    errors.push(tr("hookParser.entityNameCannotBeEmpty"));
   }
 
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(hook.entity)) {
-    errors.push(
-      `Invalid entity name: ${hook.entity}. Must start with letter or underscore and contain only letters, numbers, and underscores`
-    );
+    errors.push(tr("hookParser.invalidEntityNameMustStartWith", { entity: hook.entity }));
   }
 
   return errors;

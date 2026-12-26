@@ -21,6 +21,7 @@
  * ```
  */
 
+import { type ModelHelp, readHelp } from "../../../../common/language/help";
 import type {
   Entity,
   EntityAttribute,
@@ -147,7 +148,6 @@ export class MermaidParser {
     const declaredEnums = new Map<string, string[]>();
     const enumLabels = new Map<string, Record<string, string>>();
     const enumBindings: Array<{ entity: string; column: string; enumName: string }> = [];
-    const fieldHelpText: Array<{ entity: string; column: string; help: string }> = [];
     const fieldComputed: Array<{
       entity: string;
       column: string;
@@ -160,7 +160,6 @@ export class MermaidParser {
       kind: FieldLogicKey;
       logic: string;
     }> = [];
-    const entityHelpText = new Map<string, string>();
     const entityIcons = new Map<string, string>();
     const entityIdentifiers = new Map<string, string[]>();
     const entityParents = new Map<string, string>();
@@ -185,14 +184,10 @@ export class MermaidParser {
         }
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding) enumBindings.push(binding);
-        const fieldHelp = this.parseFieldHelpDirective(trimmed);
-        if (fieldHelp) fieldHelpText.push(fieldHelp);
         const logic = this.parseFieldLogicDirective(trimmed);
         if (logic) fieldLogic.push(logic);
         const computed = this.parseFieldComputeDirective(trimmed);
         if (computed) fieldComputed.push(computed);
-        const entityHelp = this.parseEntityHelpDirective(trimmed);
-        if (entityHelp) entityHelpText.set(entityHelp.entity, entityHelp.help);
         const entityIcon = this.parseEntityIconDirective(trimmed);
         if (entityIcon) entityIcons.set(entityIcon.entity, entityIcon.icon);
         const entityIdentifier = this.parseEntityIdentifierDirective(trimmed);
@@ -253,7 +248,7 @@ export class MermaidParser {
     }
 
     this.attachIndexes(entities, declaredIndexes);
-    this.attachHelp(entities, fieldHelpText, entityHelpText);
+    this.attachHelp(entities, readHelp(normalizedContent));
     this.attachFieldLogic(entities, fieldLogic);
     this.attachIcons(entities, entityIcons);
     this.attachIdentifiers(entities, entityIdentifiers);
@@ -277,20 +272,16 @@ export class MermaidParser {
    * a column conjured out of a help line would be a column the schema has no
    * place for.
    */
-  private attachHelp(
-    entities: Entity[],
-    fieldHelp: Array<{ entity: string; column: string; help: string }>,
-    entityHelp: Map<string, string>
-  ): void {
-    for (const [name, help] of entityHelp) {
-      const entity = entities.find((candidate) => candidate.name === name);
-      if (entity) entity.description = help;
-    }
-    for (const { entity: name, column, help } of fieldHelp) {
-      const attribute = entities
-        .find((candidate) => candidate.name === name)
-        ?.attributes.find((candidate) => candidate.name === column);
-      if (attribute) attribute.description = help;
+  private attachHelp(entities: Entity[], written: ModelHelp): void {
+    for (const entity of entities) {
+      const help = written.entities.get(entity.name)?.text;
+      if (help) entity.description = help;
+      const tab = written.tabs.get(entity.name)?.text;
+      if (tab) entity.tabHelp = tab;
+      for (const attribute of entity.attributes) {
+        const field = written.fields.get(`${entity.name}.${attribute.name}`)?.text;
+        if (field) attribute.description = field;
+      }
     }
   }
 
@@ -477,22 +468,6 @@ export class MermaidParser {
   }
 
   /**
-   * `%%field Order.total_amount help: What the customer is charged, before tax.`
-   *
-   * The text runs to the end of the line, punctuation and all: it is prose for
-   * a person filling in the form, not an identifier. It becomes
-   * sys_column.description, which the generated form renders under the control.
-   */
-  private parseFieldHelpDirective(
-    line: string
-  ): { entity: string; column: string; help: string } | null {
-    const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+help\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2] || !match[3]) return null;
-    const help = match[3].trim();
-    return help ? { entity: match[1], column: match[2], help } : null;
-  }
-
-  /**
    * `%%field Opportunity.loss_reason display: @stage@=closed_lost` — and
    * `readonly:` and `mandatory:` the same way. The expression is kept as
    * written: the checker validates it (EML156) and the runtimes evaluate it.
@@ -666,14 +641,6 @@ export class MermaidParser {
       else if (kind === "readonly") attribute.readOnlyLogic = expression;
       else attribute.mandatoryLogic = expression;
     }
-  }
-
-  /** `%%entity Order help: One purchase, from raising to closing.` */
-  private parseEntityHelpDirective(line: string): { entity: string; help: string } | null {
-    const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2]) return null;
-    const help = match[2].trim();
-    return help ? { entity: match[1], help } : null;
   }
 
   /**

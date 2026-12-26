@@ -92,6 +92,13 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+
+  /* A screen-reader-only label in a cell is absolutely placed; without a placed cell it
+     escapes the table's scroller and, right to left, widens the whole page. */
+  th,
+  td {
+    position: relative;
+  }
 }
 
 @layer components {
@@ -244,4 +251,23 @@
   .swiss-alert-info {
     @apply swiss-alert border-blue-500/20 bg-blue-50;
   }
+}
+
+/* Right-to-left languages: what points along the line points the other way. */
+[dir="rtl"]
+  :is(
+    .lucide-chevron-left,
+    .lucide-chevron-right,
+    .lucide-chevrons-left,
+    .lucide-chevrons-right,
+    .lucide-arrow-left,
+    .lucide-arrow-right
+  ) {
+  transform: scaleX(-1);
+}
+
+/* Diagrams and code are laid out left to right in every language. */
+[dir="rtl"] :is(.react-flow, .monaco-editor, pre, code) {
+  direction: ltr;
+  text-align: left;
 }

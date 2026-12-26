@@ -244,7 +244,7 @@ function MasterDetailTabContent({
             onClick={() => setIsCreating(false)}
             className="shadow-sm"
           >
-            <ChevronLeft className="mr-2 h-4 w-4" />
+            <ChevronLeft className="me-2 h-4 w-4" />
             {t("tabs.backToList")}
           </Button>
         </div>
@@ -284,7 +284,7 @@ function MasterDetailTabContent({
             onClick={() => setSelectedId(null)}
             className="shadow-sm"
           >
-            <ChevronLeft className="mr-2 h-4 w-4" />
+            <ChevronLeft className="me-2 h-4 w-4" />
             {t("tabs.backToList")}
           </Button>
         </div>
@@ -324,7 +324,7 @@ function MasterDetailTabContent({
           </div>
         </div>
         <Button onClick={() => setIsCreating(true)} className="shadow-md">
-          <Plus className="mr-2 h-4 w-4" />
+          <Plus className="me-2 h-4 w-4" />
           {t("common.new", { label: tab.label })}
         </Button>
       </div>

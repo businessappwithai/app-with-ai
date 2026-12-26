@@ -11,6 +11,7 @@
  */
 
 import { cn } from "../../lib/utils";
+import { tr } from "../../i18n/translate";
 
 export const PAGE_SIZE = 200;
 
@@ -41,7 +42,7 @@ export function RailSection({
   onSelect,
   onLoadMore,
   loadingMore = false,
-  emptyText = "None yet.",
+  emptyText = tr("railList.noneYet"),
 }: RailSectionProps) {
   const knownTotal = total ?? items.length;
   const hasMore = items.length < knownTotal;
@@ -109,8 +110,10 @@ export function RailSection({
           className="mx-2 mt-1 rounded-lg border border-dashed border-border px-2.5 py-2 text-[12.5px] font-semibold text-muted-foreground hover:border-primary/50 hover:text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {loadingMore
-            ? "Loading…"
-            : `Show ${Math.min(PAGE_SIZE, knownTotal - items.length).toLocaleString()} more`}
+            ? tr("railList.loading")
+            : tr("railList.showMore", {
+                number: Math.min(PAGE_SIZE, knownTotal - items.length).toLocaleString(),
+              })}
         </button>
       ) : null}
     </>

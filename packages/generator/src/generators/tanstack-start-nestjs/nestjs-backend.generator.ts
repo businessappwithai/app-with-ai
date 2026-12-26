@@ -1971,6 +1971,12 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/031_widen_workflow_run_operation.ts.hbs",
         required: true,
       },
+      // Where every language but the default keeps its translations.
+      {
+        slug: "translations",
+        template: "src/migrations/032_translations.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This
@@ -3277,9 +3283,12 @@ export async function seed(db: Kysely<any>): Promise<void> {
       ]),
       [path.join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
       [path.join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      [path.join(common, "i18n-help.ts"), "src/common/i18n-help.ts"],
       // Before the seeds that empty the dictionary, and after every one of them.
       [path.join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
       [path.join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
+      [path.join(common, "i18n-translations.ts"), "src/common/i18n-translations.ts"],
+      [path.join(common, "seeds/i18n-translations.ts"), "seeds/99b_i18n_translations.ts"],
     ];
     for (const file of ["say.ts", "languages.ts"]) {
       files.push([path.join(backend, "src/common", file), `src/common/${file}`]);

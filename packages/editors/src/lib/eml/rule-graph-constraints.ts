@@ -12,6 +12,7 @@
 
 import type { RuleConstraints } from "./rule-constraints";
 import { isOwnCheck } from "./rule-templates";
+import { tr } from "../../i18n/translate";
 
 /** What a rule may answer. Starting a process is chosen in the workflow editor. */
 export const ANSWERS = ["validation-error", "transform", "allow"] as const;
@@ -237,12 +238,14 @@ function checkComparisons(
   )) {
     const [, name, raw] = m as unknown as [string, string, string];
     if (!fields.has(name)) {
-      problems.add(`"${name}" is not a field of this entity.`);
+      problems.add(tr("ruleGraphConstraints.isNotAFieldOfThis", { name: name }));
       continue;
     }
     const allowed = constraints.values[name];
     if (allowed && /^["']/.test(raw) && !allowed.includes(unquote(raw))) {
-      problems.add(`"${unquote(raw)}" is not a ${name} this entity can have.`);
+      problems.add(
+        tr("ruleGraphConstraints.isNotAThisEntityCan", { raw: unquote(raw), name: name })
+      );
     }
   }
 }
@@ -273,7 +276,7 @@ export function graphProblems(graph: Graph, constraints: RuleConstraints): strin
 
     for (const { c, kind } of columns) {
       if (kind === "input" && c.field && !fields.has(c.field)) {
-        problems.add(`"${c.field}" is not a field of this entity.`);
+        problems.add(tr("ruleGraphConstraints.isNotAFieldOfThis2", { field: c.field }));
       }
       const allowed = c.field ? allowedFor(c.field, kind, constraints) : null;
       if (!c.id || !c.field || !allowed) continue;
@@ -289,12 +292,12 @@ export function graphProblems(graph: Graph, constraints: RuleConstraints): strin
           // mean "field is null / is not null", not the string literal "null".
           if (value === "null") continue;
           if (c.field === "action" && value === "trigger-workflow") {
-            problems.add(
-              "A rule cannot start a workflow — attach the rule to the workflow in the workflow editor."
-            );
+            problems.add(tr("ruleGraphConstraints.aRuleCannotStartAWorkflow"));
           } else if (!allowed.includes(value)) {
             const what = c.field === "workflowName" ? "process" : c.field;
-            problems.add(`"${value}" is not an existing ${what} for this entity.`);
+            problems.add(
+              tr("ruleGraphConstraints.isNotAnExistingForThis", { value: value, what: what })
+            );
           }
         }
       }

@@ -7,7 +7,9 @@
  * screens stay in English.
  */
 
+import { DirectionProvider } from "@radix-ui/react-direction";
 import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { setEditorWords } from "@/editors/i18n/translate";
 import { getClientLogger } from "@/lib/logger";
 import {
   DEFAULT_LANGUAGE,
@@ -15,6 +17,8 @@ import {
   setMessages,
   type UiMessages,
   wantedLanguage,
+  directionOf,
+  markDocumentLanguage,
 } from "@/lib/translate";
 
 interface Language {
@@ -29,6 +33,9 @@ const LanguageContext = createContext<Language>({
 });
 
 const log = getClientLogger("translations");
+
+/** The rule and workflow editors' words are served with the screens', under this. */
+const EDITORS = "editors.";
 
 export function TranslationProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<Language>({
@@ -47,11 +54,18 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
       })
       .then(({ locale, locales, messages }) => {
         if (gone) return;
-        const same = sameMessages(messages);
-        setMessages(locale, messages);
-        document.documentElement.lang = locale;
+        const screens: UiMessages = {};
+        const editors: UiMessages = {};
+        for (const [key, text] of Object.entries(messages)) {
+          if (key.startsWith(EDITORS)) editors[key.slice(EDITORS.length)] = text;
+          else screens[key] = text;
+        }
+        const sameScreens = sameMessages(screens);
+        const sameEditors = !setEditorWords(locale, editors);
+        setMessages(locale, screens);
+        markDocumentLanguage(locale);
         setLanguage({ locale, locales });
-        if (!same) setVersion((before) => before + 1);
+        if (!sameScreens || !sameEditors) setVersion((before) => before + 1);
       })
       .catch((error) => {
         log.warn(`The words of the screens could not be loaded: ${error?.message ?? error}`);
@@ -64,7 +78,10 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
   return (
     <LanguageContext.Provider value={language}>
       {/* A new key draws everything below again: `t` is a function, not state. */}
-      <Fragment key={version}>{children}</Fragment>
+      {/* Menus, selects and tooltips open towards the reading direction. */}
+      <DirectionProvider dir={directionOf(language.locale)}>
+        <Fragment key={version}>{children}</Fragment>
+      </DirectionProvider>
     </LanguageContext.Provider>
   );
 }

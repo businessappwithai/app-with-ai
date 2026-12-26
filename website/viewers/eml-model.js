@@ -35,6 +35,167 @@ var init_node_path = __esm(() => {
 var fileURLToPath = (url) => String(url).replace(/^file:\/\//, "");
 var init_node_url = () => {};
 
+// common/language/help.ts
+function add(map, key, text, line) {
+  const known = map.get(key);
+  if (known)
+    known.text = `${known.text}
+
+${text}`;
+  else
+    map.set(key, { text, line });
+}
+function readHelp(source) {
+  const application = [];
+  const entities = new Map;
+  const tabs = new Map;
+  const fields = new Map;
+  for (const [index, text] of source.split(`
+`).entries()) {
+    const line = index + 1;
+    let found = APPLICATION.exec(text);
+    if (found) {
+      application.push(found[1]);
+      continue;
+    }
+    found = ENTITY.exec(text);
+    if (found) {
+      add(entities, found[1], found[2], line);
+      continue;
+    }
+    found = TAB.exec(text);
+    if (found) {
+      add(tabs, found[1], found[2], line);
+      continue;
+    }
+    found = FIELD.exec(text);
+    if (found)
+      add(fields, found[1], found[2], line);
+  }
+  return {
+    application: application.length > 0 ? application.join(`
+
+`) : undefined,
+    entities,
+    tabs,
+    fields
+  };
+}
+var APPLICATION, ENTITY, TAB, FIELD;
+var init_help = __esm(() => {
+  APPLICATION = /^\s*%%meta\s+help\s*:\s*(.+?)\s*$/;
+  ENTITY = /^\s*%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+?)\s*$/;
+  TAB = /^\s*%%tab\s+([A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+  FIELD = /^\s*%%field\s+([A-Za-z_]\w*\.[A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+});
+
+// common/language/report-aliases.ts
+function sqlTokens(sql) {
+  const tokens = [];
+  let depth = 0;
+  for (const match of sql.matchAll(TOKEN)) {
+    const text = match[0];
+    if (/^\s+$/.test(text))
+      continue;
+    if (text === ")")
+      depth--;
+    tokens.push({ text, start: match.index, end: match.index + text.length, depth });
+    if (text === "(")
+      depth++;
+  }
+  return tokens;
+}
+function output(item) {
+  const first = item[0];
+  const last = item[item.length - 1];
+  const span = { start: first.start, end: last.end };
+  const before = item[item.length - 2];
+  if (before && before.text.toLowerCase() === "as" && IDENTIFIER.test(last.text)) {
+    return { ...span, name: bare(last.text), aliasStart: last.start };
+  }
+  if (last.text === "*" && (item.length === 1 || before?.text === ".")) {
+    return { ...span, name: "*" };
+  }
+  let cast = item.length - 1;
+  while (cast >= 0 && !(item[cast]?.text === "::" && item[cast]?.depth === first.depth))
+    cast--;
+  const column = cast > 0 ? item.slice(0, cast) : item;
+  if (column.every((token, i) => i % 2 === 0 ? IDENTIFIER.test(token.text) : token.text === ".")) {
+    return { ...span, name: bare(column[column.length - 1].text) };
+  }
+  if (cast < 0 && before && IDENTIFIER.test(last.text) && !NOT_AN_ALIAS.has(last.text.toLowerCase()) && (before.text === ")" || before.text.toLowerCase() === "end" || /^['\d]/.test(before.text))) {
+    return { ...span, name: bare(last.text), aliasStart: last.start };
+  }
+  return { ...span, name: "" };
+}
+function reportOutputs(sql) {
+  const tokens = sqlTokens(sql);
+  let i = tokens.findIndex((token) => token.depth === 0 && token.text.toLowerCase() === "select");
+  if (i < 0)
+    return [];
+  i++;
+  const word = (at) => tokens[at]?.text.toLowerCase();
+  if (word(i) === "distinct") {
+    i++;
+    if (word(i) === "on") {
+      i += 2;
+      while (i < tokens.length && tokens[i].depth > 0)
+        i++;
+      i++;
+    }
+  } else if (word(i) === "all")
+    i++;
+  const outputs = [];
+  let item = [];
+  const close = () => {
+    if (item.length > 0)
+      outputs.push(output(item));
+    item = [];
+  };
+  for (;i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.depth === 0) {
+      if (token.text === ",") {
+        close();
+        continue;
+      }
+      const comparison = word(i) === "from" && word(i - 1) === "distinct";
+      if (LIST_ENDS.has(token.text.toLowerCase()) && !comparison)
+        break;
+    }
+    item.push(token);
+  }
+  close();
+  return outputs;
+}
+var MANAGED_REPORT_COLUMNS, TOKEN, IDENTIFIER, NOT_AN_ALIAS, LIST_ENDS, bare = (identifier) => identifier.replace(/^"|"$/g, "").toLowerCase();
+var init_report_aliases = __esm(() => {
+  MANAGED_REPORT_COLUMNS = [
+    "id",
+    "created_at",
+    "updated_at",
+    "version",
+    "doc_status"
+  ];
+  TOKEN = /\s+|'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_][A-Za-z0-9_$]*|\d+(?:\.\d+)?|::|<>|!=|<=|>=|\|\||./gs;
+  IDENTIFIER = /^(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")*")$/;
+  NOT_AN_ALIAS = new Set(["end", "null", "true", "false", "unknown"]);
+  LIST_ENDS = new Set([
+    "from",
+    "where",
+    "group",
+    "order",
+    "having",
+    "limit",
+    "offset",
+    "union",
+    "intersect",
+    "except",
+    "window",
+    ";"
+  ]);
+});
+
 // common/language/composer.ts
 function tidy(block) {
   return block.split(`
@@ -127,6 +288,275 @@ function extractSections(source, lead) {
 }
 var RULE_LEAD = "%%rule ", WORKFLOW_LEAD = "%%workflow ";
 
+// common/language/sections.ts
+function parseKeys(body) {
+  const keys = new Map;
+  let last;
+  for (const segment of body.split(";")) {
+    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
+    const key = match?.[1]?.toLowerCase();
+    if (match && key && KEYS.has(key)) {
+      keys.set(key, (match[2] ?? "").trim());
+      last = key;
+    } else if (last && segment.trim()) {
+      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
+    }
+  }
+  return keys;
+}
+function parseRows(text) {
+  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
+}
+function formatRows(rows) {
+  return rows.map((row) => row.join(", ")).join(" | ");
+}
+function parseSectionDirectives(source) {
+  const found = [];
+  const lines = source.replace(/\r\n/g, `
+`).split(`
+`);
+  lines.forEach((text, index) => {
+    const match = text.match(DIRECTIVE);
+    if (!match)
+      return;
+    const keys = parseKeys(match[1] ?? "");
+    const rowsText = keys.get("rows");
+    found.push({
+      line: index + 1,
+      entity: keys.get("entity") || undefined,
+      name: keys.get("name") || undefined,
+      help: keys.get("help") || undefined,
+      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
+      rows: rowsText === undefined ? undefined : parseRows(rowsText),
+      missing: REQUIRED.filter((key) => !keys.get(key))
+    });
+  });
+  return found;
+}
+function sectionsByEntity(directives) {
+  const byEntity = new Map;
+  for (const directive of directives) {
+    if (directive.missing.length > 0 || !directive.entity || !directive.name)
+      continue;
+    const sections = byEntity.get(directive.entity) ?? [];
+    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
+    if (existing) {
+      existing.rows.push(...directive.rows ?? []);
+      existing.lines.push(directive.line);
+      if (!existing.help && directive.help)
+        existing.help = directive.help;
+      existing.collapsed = existing.collapsed || directive.collapsed;
+    } else {
+      sections.push({
+        name: directive.name,
+        help: directive.help,
+        collapsed: directive.collapsed,
+        rows: [...directive.rows ?? []],
+        lines: [directive.line]
+      });
+    }
+    byEntity.set(directive.entity, sections);
+  }
+  return byEntity;
+}
+var KEYS, REQUIRED, DIRECTIVE, UNPLACED_SECTION = "Other";
+var init_sections = __esm(() => {
+  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
+  REQUIRED = ["entity", "name", "rows"];
+  DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
+});
+
+// common/language/translations.ts
+function displayName(name) {
+  return name.replace(/[_\s-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim().split(/\s+/).filter(Boolean).map((word) => /^[A-Z0-9]+$/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+function modelLabels(source, model) {
+  const labels = new Set;
+  const squash = (name) => name.toLowerCase().replace(/_/g, "");
+  const declared = new Map(model.entities.map((entity) => [squash(entity.name), entity.name]));
+  for (const entity of model.entities) {
+    labels.add(entity.label ?? displayName(entity.name));
+    for (const column of entity.attributes) {
+      if (MANAGED_COLUMNS.has(column.name))
+        continue;
+      const reference = column.isForeignKey && column.name.endsWith("_id") && !column.name.endsWith("_by_id");
+      const stem = reference ? column.name.slice(0, -"_id".length) : column.name;
+      labels.add(displayName(reference && declared.get(squash(stem)) || stem));
+    }
+  }
+  for (const list of model.enums) {
+    for (const value of list.values) {
+      labels.add(list.labels?.[value] ?? value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" "));
+    }
+  }
+  for (const flow of model.workflows) {
+    if (flow.kind !== "state" || !flow.entity)
+      continue;
+    const states = flow.transitions.flatMap((edge) => [edge.from, edge.to]);
+    for (const state of [...states, "draft", "error"]) {
+      if (state === "[*]")
+        continue;
+      const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+      labels.add(text.charAt(0).toUpperCase() + text.slice(1));
+    }
+  }
+  for (const match of source.matchAll(/^\s*%%category\s.*?\bname:\s*([^;\n]+)/gm)) {
+    labels.add(match[1].trim());
+  }
+  for (const { name } of parseSectionDirectives(source)) {
+    if (name)
+      labels.add(name);
+  }
+  for (const system of SYSTEM_LABELS) {
+    if (!model.entities.some((entity) => displayName(entity.name) === system)) {
+      labels.delete(system);
+    } else {
+      labels.add(`${system} Management`);
+    }
+  }
+  return labels;
+}
+function sentences(text) {
+  return text.split(BOUNDARY).map((sentence) => sentence.trim()).filter(Boolean);
+}
+function modelHelpSentences(source, model) {
+  const texts = [];
+  const written = readHelp(source);
+  if (written.application)
+    texts.push(written.application);
+  for (const tab of written.tabs.values())
+    texts.push(tab.text);
+  for (const entity of model.entities) {
+    if (entity.help)
+      texts.push(entity.help);
+    for (const column of entity.attributes) {
+      if (column.description && !MANAGED_COLUMNS.has(column.name))
+        texts.push(column.description);
+    }
+  }
+  for (const section of parseSectionDirectives(source)) {
+    if (section.help)
+      texts.push(section.help);
+  }
+  return new Set(texts.flatMap((text) => text.split(/\n{2,}/).flatMap(sentences)));
+}
+function untranslatedHelp(language, required, translations) {
+  const known = translations.help[language] ?? {};
+  return [...required].filter((sentence) => !Object.hasOwn(known, sentence));
+}
+function untranslatedLabels(language, required, translations) {
+  const known = translations.labels[language] ?? {};
+  const all = SHIPPED_LANGUAGES.includes(language) ? required : [...required, ...SYSTEM_LABELS];
+  return [...new Set(all)].filter((label) => !(label in known));
+}
+function readTranslations(source) {
+  const languages = [];
+  const labels = {};
+  const help = {};
+  const problems = [];
+  const written = [];
+  const bad = (line, message) => problems.push({ line, code: "EML690", message });
+  for (const [index, text] of source.split(`
+`).entries()) {
+    const line = index + 1;
+    const declared = DECLARED.exec(text);
+    if (declared) {
+      for (const tag of declared[1].split(",").map((part) => part.trim())) {
+        if (!LANGUAGE.test(tag))
+          bad(line, `"${tag}" is not a language tag.`);
+        else if (tag !== "en" && !languages.includes(tag))
+          languages.push(tag);
+      }
+      continue;
+    }
+    const directive = DIRECTIVE2.exec(text);
+    if (!directive)
+      continue;
+    const sentence = HELP.exec(directive[1]);
+    if (sentence) {
+      const [, language = "", english = "", translated = ""] = sentence;
+      if (!LANGUAGE.test(language))
+        bad(line, `"${language}" is not a language tag.`);
+      else {
+        help[language] ??= {};
+        if (english in help[language]) {
+          bad(line, `This sentence is translated into ${language} twice.`);
+        }
+        help[language][english] = translated;
+        written.push({ line, language });
+      }
+      continue;
+    }
+    const parts = /^\s+([A-Za-z-]+)\s*:\s*([^=]+?)\s*=\s*(.+?)\s*$/.exec(directive[1]);
+    if (!parts) {
+      bad(line, "Syntax: %%translate <language>: <English label> = <translation> | <plural>");
+      continue;
+    }
+    const [, language = "", label = "", value = ""] = parts;
+    const [name = "", plural, ...more] = value.split("|").map((part) => part.trim());
+    if (!LANGUAGE.test(language) || !name || plural === "" || more.length > 0) {
+      bad(line, `"${value}" is not a translation, or "${language}" is not a language tag.`);
+      continue;
+    }
+    labels[language] ??= {};
+    const known = labels[language];
+    if (label in known)
+      bad(line, `"${label}" is translated into ${language} twice.`);
+    known[label] = plural ? [name, plural] : name;
+    written.push({ line, language });
+  }
+  for (const { line, language } of written) {
+    if (!languages.includes(language)) {
+      problems.push({
+        line,
+        code: "EML691",
+        message: `"${language}" is not in %%meta languages, so this translation is not generated.`
+      });
+    }
+  }
+  return { languages, labels, help, problems };
+}
+var LANGUAGE, DIRECTIVE2, HELP, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES, BOUNDARY;
+var init_translations = __esm(() => {
+  init_help();
+  init_sections();
+  LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
+  DIRECTIVE2 = /^\s*%%translate\b(.*)$/;
+  HELP = /^\s+([A-Za-z-]+)\s+help\s*:\s*(.+?)\s+=>\s+(.+?)\s*$/;
+  DECLARED = /^\s*%%meta\s+languages\s*:\s*(.*)$/;
+  SYSTEM_LABELS = [
+    "Automations",
+    "Audit Log",
+    "Table and Column",
+    "Window, Tab and Field",
+    "User",
+    "Role",
+    "System Configuration",
+    "Access Controls",
+    "Active",
+    "Created By",
+    "Created Date",
+    "Updated By",
+    "Updated Date",
+    "Highlights",
+    "General",
+    "Details",
+    "System",
+    "Other",
+    "Reopen"
+  ];
+  MANAGED_COLUMNS = new Set([
+    "is_active",
+    "created_by",
+    "created_at",
+    "updated_by",
+    "updated_at"
+  ]);
+  SHIPPED_LANGUAGES = ["ar", "es", "fr", "hi", "zh"];
+  BOUNDARY = /(?<=[.!?。])(?<!\b(?:e\.g|i\.e|vs|cf|approx)\.)\s+(?=[\p{Lu}\p{Lo}\p{Nd}"“(%])/u;
+});
+
 // common/language/dictionary-directives.ts
 function parseTabLine(line) {
   const match = line.match(TAB_LINE);
@@ -209,8 +639,8 @@ function whereClauseProblems(clause, columns) {
   return problems;
 }
 function readTabValue(key, raw) {
-  if (key === "order" || key === "where") {
-    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  if (key === "order" || key === "where" || key === "help") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a value` };
   }
   if (key === "readOnly" || key === "insert") {
     const bool = readBoolean(raw);
@@ -319,7 +749,7 @@ function readBoolean(raw) {
 }
 var TAB_KEYS, TAB_LINE, WHERE_OPERATORS, OPERATOR_SET, ROLE_KEYS, ROLE_LINE, CONFIG_KEYS, SECRET_WORDS, CONFIG_LINE, ENTITY_MOBILE_LINE;
 var init_dictionary_directives = __esm(() => {
-  TAB_KEYS = ["order", "where", "readOnly", "insert"];
+  TAB_KEYS = ["order", "where", "readOnly", "insert", "help"];
   TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
   WHERE_OPERATORS = [
     "equals",
@@ -2631,84 +3061,6 @@ var init_quoted_check = __esm(() => {
   PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
 });
 
-// common/language/sections.ts
-function parseKeys(body) {
-  const keys = new Map;
-  let last;
-  for (const segment of body.split(";")) {
-    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
-    const key = match?.[1]?.toLowerCase();
-    if (match && key && KEYS.has(key)) {
-      keys.set(key, (match[2] ?? "").trim());
-      last = key;
-    } else if (last && segment.trim()) {
-      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
-    }
-  }
-  return keys;
-}
-function parseRows(text) {
-  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
-}
-function formatRows(rows) {
-  return rows.map((row) => row.join(", ")).join(" | ");
-}
-function parseSectionDirectives(source) {
-  const found = [];
-  const lines = source.replace(/\r\n/g, `
-`).split(`
-`);
-  lines.forEach((text, index) => {
-    const match = text.match(DIRECTIVE);
-    if (!match)
-      return;
-    const keys = parseKeys(match[1] ?? "");
-    const rowsText = keys.get("rows");
-    found.push({
-      line: index + 1,
-      entity: keys.get("entity") || undefined,
-      name: keys.get("name") || undefined,
-      help: keys.get("help") || undefined,
-      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
-      rows: rowsText === undefined ? undefined : parseRows(rowsText),
-      missing: REQUIRED.filter((key) => !keys.get(key))
-    });
-  });
-  return found;
-}
-function sectionsByEntity(directives) {
-  const byEntity = new Map;
-  for (const directive of directives) {
-    if (directive.missing.length > 0 || !directive.entity || !directive.name)
-      continue;
-    const sections = byEntity.get(directive.entity) ?? [];
-    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
-    if (existing) {
-      existing.rows.push(...directive.rows ?? []);
-      existing.lines.push(directive.line);
-      if (!existing.help && directive.help)
-        existing.help = directive.help;
-      existing.collapsed = existing.collapsed || directive.collapsed;
-    } else {
-      sections.push({
-        name: directive.name,
-        help: directive.help,
-        collapsed: directive.collapsed,
-        rows: [...directive.rows ?? []],
-        lines: [directive.line]
-      });
-    }
-    byEntity.set(directive.entity, sections);
-  }
-  return byEntity;
-}
-var KEYS, REQUIRED, DIRECTIVE, UNPLACED_SECTION = "Other";
-var init_sections = __esm(() => {
-  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
-  REQUIRED = ["entity", "name", "rows"];
-  DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
-});
-
 // common/language/move-facts.ts
 function propsOf(rest) {
   const props = {};
@@ -2955,6 +3307,21 @@ var init_state_field = __esm(() => {
 function hasFlag(name) {
   return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
 }
+function withoutOtherTables(sql, table, column) {
+  const own = new Set;
+  const others = new Set;
+  const sources = /\b(?:FROM|JOIN)\s+((?:bus_)?\w+)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|ON|GROUP|ORDER|LIMIT|HAVING|UNION)\b)([A-Za-z_]\w*))?/gi;
+  for (const [, source = "", alias] of sql.matchAll(sources)) {
+    const name = source.toLowerCase();
+    (name === table || name === `bus_${table}` ? own : others).add(alias ?? source);
+  }
+  let rest = sql;
+  for (const alias of others) {
+    if (!own.has(alias))
+      rest = rest.replace(new RegExp(`\\b${alias}\\.${column}\\b`, "g"), "");
+  }
+  return rest;
+}
 
 class SourceIndex {
   lines;
@@ -3078,7 +3445,16 @@ class CheckEngine {
     ...FIELD_PROPERTY_KEYS,
     "unique"
   ]);
-  validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
+  validMetaKeys = new Set([
+    "name",
+    "kind",
+    "version",
+    "entity",
+    "stack",
+    "description",
+    "help",
+    "languages"
+  ]);
   validWorkflowKinds = new Set(["hook", "state", "saga"]);
   validTriggerSources = /^(cron:|webhook:|message:)/;
   validRoleExpr = /^role:[A-Za-z][A-Za-z0-9_]*(\|(?:role:)?[A-Za-z][A-Za-z0-9_]*)*$/;
@@ -3150,6 +3526,7 @@ class CheckEngine {
     this.checkEnumLabels();
     this.checkRoleDirectives();
     this.checkConfigDirectives();
+    this.checkTranslations();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -3663,7 +4040,7 @@ class CheckEngine {
         }
       }
       for (const report of this.model.reports) {
-        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(report.sql)) {
+        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(withoutOtherTables(report.sql, entity.tableName, d.column))) {
           this.error("EML197", `%%report ${report.name} reads ${d.column}, a computed field with no database column.`, {
             line: d.lineNo,
             hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead."
@@ -4476,19 +4853,37 @@ class CheckEngine {
     }
     return;
   }
+  checkHelpDepth(written) {
+    const words = (text) => text.split(/\s+/).filter(Boolean).length;
+    const note = (code, message, line, hint) => this.info(code, message, { line, hint });
+    if (this.model.entities.length === 0)
+      return;
+    if (!written.application || words(written.application) < HELP_WORDS.application) {
+      note("EML645", `The application has no %%meta help: of ${HELP_WORDS.application} words or more.`, undefined, "Add `%%meta help: …` lines: what the business does, who works in the application, how work moves through it.");
+    }
+    for (const entity of this.model.entities) {
+      const window = written.entities.get(entity.name);
+      if (window && words(window.text) < HELP_WORDS.window) {
+        note("EML646", `%%entity ${entity.name} help: is under ${HELP_WORDS.window} words.`, window.line, "Add further `%%entity … help:` lines: what a record is, when one is made and by whom, how it is worked, what depends on it.");
+      }
+      const tab = written.tabs.get(entity.name);
+      if (!tab || words(tab.text) < HELP_WORDS.tab) {
+        note("EML648", `${entity.name} has no %%tab help: of ${HELP_WORDS.tab} words or more.`, tab?.line ?? window?.line, `Add \`%%tab ${entity.name} help: …\`: what a person does on this tab, in what order, and what to check before saving.`);
+      }
+      const slight = entity.attributes.filter((a) => !a.isPrimaryKey && !MANAGED_COLUMN_NAMES.has(a.name.toLowerCase())).filter((a) => {
+        const field = written.fields.get(`${entity.name}.${a.name}`);
+        return field && words(field.text) < HELP_WORDS.field;
+      }).map((a) => a.name);
+      if (slight.length > 0) {
+        note("EML647", `${entity.name} has ${slight.length} %%field help: under ${HELP_WORDS.field} words: ${slight.slice(0, 6).join(", ")}${slight.length > 6 ? ", …" : ""}.`, window?.line, "Say what is expected in the field, why it matters in this business, and what reads it.");
+      }
+    }
+  }
   checkHelpText() {
-    const entityHelp = new Map;
-    const fieldHelp = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
+    const written = readHelp(this.src.text());
+    const entityHelp = written.entities;
+    const fieldHelp = written.fields;
+    this.checkHelpDepth(written);
     for (const entity of this.model.entities) {
       const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
       const help = entityHelp.get(entity.name);
@@ -4818,6 +5213,48 @@ class CheckEngine {
       });
     }
   }
+  checkReportAliases(name, subject, sql, line) {
+    const read = this.model.entities.filter((e) => new RegExp(`\\bbus_${e.tableName}\\b`, "i").test(sql) || e.name === subject);
+    if (read.length === 0)
+      return;
+    const columns = new Set(MANAGED_REPORT_COLUMNS);
+    for (const entity of read) {
+      for (const attribute of entity.attributes)
+        columns.add(attribute.name.toLowerCase());
+    }
+    const reused = reportOutputs(sql).map((o) => o.name).filter((o) => o === "*" || columns.has(o));
+    if (reused.length === 0)
+      return;
+    this.warn("EML308", `%%report "${name}" returns ${reused.map((o) => `"${o}"`).join(", ")} under ${reused.length === 1 ? "an entity's column name" : "entity column names"}.`, {
+      line,
+      hint: 'Give every column of a report its own name: "status AS claim_status". Point x: and y: at those names, and never SELECT *.'
+    });
+  }
+  checkTranslations() {
+    const translations = readTranslations(this.src.text());
+    for (const problem of translations.problems) {
+      const code = problem.code === "EML690" ? "EML690" : "EML691";
+      this.warn(code, problem.message, { line: problem.line });
+    }
+    if (translations.languages.length === 0)
+      return;
+    const required = modelLabels(this.src.text(), this.model);
+    const help = modelHelpSentences(this.src.text(), this.model);
+    for (const language of translations.languages) {
+      const unsaid = untranslatedHelp(language, help, translations);
+      if (unsaid.length > 0) {
+        const shown = unsaid.slice(0, 10).map((sentence) => `"${sentence}"`);
+        const rest = unsaid.length - shown.length;
+        this.warn("EML693", `${unsaid.length} help sentence(s) have no translation into "${language}": ${shown.join(" ")}${rest > 0 ? ` and ${rest} more.` : ""}`, {
+          hint: `Add one line for each:  %%translate ${language} help: <English sentence> => <translation>`
+        });
+      }
+      const missing = untranslatedLabels(language, required, translations);
+      if (missing.length === 0)
+        continue;
+      this.warn("EML692", `${missing.length} label(s) have no translation into "${language}": ${missing.join("; ")}.`, { hint: `Add one line for each:  %%translate ${language}: <English label> = <translation>` });
+    }
+  }
   checkTabDirectives() {
     const columnsOf = new Map(this.model.entities.map((e) => [
       e.name,
@@ -5035,6 +5472,7 @@ class CheckEngine {
           hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
         });
       }
+      this.checkReportAliases(report.name, report.entity, report.sql, lineNo);
       this.checkMobileValue("report", report.name, report.mobile, lineNo);
       if (report.entity && !entityNames.has(report.entity)) {
         this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
@@ -6399,10 +6837,13 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
+  init_help();
+  init_report_aliases();
   init_node_fs();
   init_node_path();
+  init_translations();
   init_parser();
   init_language();
   init_cron();
@@ -6416,6 +6857,7 @@ var init_checker = __esm(() => {
   init_move_facts();
   init_state_field();
   useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 };
   LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
   MANAGED_COLUMN_NAMES = new Set([
     "version",
@@ -7451,6 +7893,12 @@ function readDocument(source) {
         const [, subject = "", rawKey = "", value = ""] = m;
         const key = rawKey === "description" ? "help" : rawKey;
         const label = squash(`${keyword} ${subject} ${key}`);
+        const before = key === "help" ? facts.get(label) : undefined;
+        if (before) {
+          before.value = `${before.value}
+${squash(value)}`;
+          return;
+        }
         add({
           id: label,
           kind: keyword,
@@ -7808,7 +8256,8 @@ function difference(baseSource, nextSource) {
     const now = next.facts.get(fact.id);
     if (!now)
       missing.push(fact);
-    else if (now.value !== fact.value && !(isHelp(fact) && now.value.includes(fact.value)))
+    else if (now.value !== fact.value && !(isHelp(fact) && fact.value.split(`
+`).every((paragraph) => now.value.includes(paragraph))))
       changed.push({ fact, now });
   }
   let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));
@@ -8685,6 +9134,7 @@ var appwithai_language_default = {
         EML195: "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         EML196: "error - both rollup: and calculated: on one column.",
         EML198: "warning - a total stored on a header whose line items (%%entity parent:) carry the figures, read by no %%rule, %%action or saga step, guard or loop. Declare it rollup: or calculated:.",
+        EML308: "warning - a %%report returns a column under the name of a column of an entity it reads (or SELECT *). Give each result column a name of the report's own, status AS claim_status, and point x:, y: and ORDER BY at it.",
         EML197: "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },
@@ -8767,9 +9217,13 @@ var appwithai_language_default = {
         EML170: "%%section on every entity — without it the form is one flat, unheaded column of fields",
         EML172: "every column but the primary key placed in a %%section row — an unplaced column falls into a trailing Other section",
         EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
-        EML179: "an icon: lucide has — a name it does not have draws a placeholder"
+        EML179: "an icon: lucide has — a name it does not have draws a placeholder",
+        EML645: "%%meta help: of 150 words or more on the application",
+        EML646: "%%entity <Name> help: of 100 words or more",
+        EML647: "%%field <Entity>.<column> help: of 30 words or more",
+        EML648: "%%tab <Name> help: of 60 words or more"
       },
-      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      required: "A delivered model carries none of these fifteen. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
       reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
     },
@@ -9496,18 +9950,19 @@ var appwithai_language_default = {
     reserved: [
       {
         keyword: "%%meta",
-        form: "%%meta <key>: <value>",
+        form: "%%meta <key>: <value>   |   %%meta help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/composer.ts (section classification and round-trip)",
           "packages/generator/src/eml (section extraction via composer)"
         ],
-        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack, help (the application help, one paragraph a line: sys_system.APP_HELP, the ? on the dashboard and the opening of the manual; EML645).",
         examples: [
           "%%meta name: CRM Core",
           "%%meta kind: rules",
           "%%meta entity: Order",
           "%%meta version: 1.0.0",
+          "%%meta help: Sales, delivery and support work in one place. An account is where every deal and case hangs.",
           "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
         ]
       },
@@ -9640,7 +10095,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%tab",
-        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false   |   %%tab <Entity> help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/dictionary-directives.ts (the one reading)",
@@ -9649,12 +10104,13 @@ var appwithai_language_default = {
           "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
           "language/checker.ts (EML620-EML625)"
         ],
-        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins. help: is the exception: each help: line is one paragraph of sys_tab.help, the guidance for working on the tab (EML648).",
         examples: [
           "%%tab ADMISSION order: admitted_at DESC",
           "%%tab ADMISSION where: status=notEquals:CANCELLED",
           "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
+          "%%tab PAYMENT insert: false",
+          "%%tab PAYMENT help: Record money as it arrives, against the invoice it settles. Check the amount against the bank entry before saving."
         ],
         notes: {
           operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
@@ -9692,6 +10148,18 @@ var appwithai_language_default = {
         ],
         purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
         examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
+      },
+      {
+        keyword: "%%translate",
+        form: "%%translate <language>: <English label> = <translation> | <plural>",
+        status: "compiled",
+        consumedBy: [
+          "language/translations.ts (the one reading)",
+          "language/checker.ts (EML690-EML693)",
+          "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
+        ],
+        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692). Help and column description text is translated a sentence at a time with `%%translate <language> help: <English sentence> => <translation>`, one line for every sentence the model writes (EML693); the application shows it in the reader's language.",
+        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra", "%%translate es help: A deal in progress. => Una venta en curso."]
       },
       {
         keyword: "%%index",
@@ -10002,7 +10470,7 @@ var appwithai_language_default = {
         }
       ],
       signIn: "Two applications, two sign-ins, never merged. The application's account for a role is <role>@<app>.example.com and the reporting account is <role>@<app>.reports.example.com; the administrator is admin@admin.com on both sides, as two different accounts in two different user tables. Neither password works on the other side. A role in the application decides what a user may do to a record; a reporting role decides which tables their queries may read. Only read rules narrow a reporting role.",
-      verification: "The checker holds %%report to its shape (EML290-EML296), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
+      verification: "The checker holds %%report to its shape (EML290-EML296) and to column names of its own (EML308), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
     },
     generatedE2E: {
       description: "Every generated application carries an end-to-end suite that is derived from the same model and runs on demand from its docker-compose.yml. Nothing in it is written by hand per application: the generator (packages/generator/src/generators/tests/bun-e2e.generator.ts) renders the tests/ project from the parsed model, and the reporting suites read the same reporting-pack.json the seeder loaded.",
@@ -10149,7 +10617,7 @@ var appwithai_language_default = {
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML693), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     codes: {
@@ -10507,9 +10975,14 @@ var DICTIONARY_COMPLETENESS = new Set([
   "EML170",
   "EML172",
   "EML177",
-  "EML179"
+  "EML179",
+  "EML645",
+  "EML646",
+  "EML647",
+  "EML648"
 ]);
 var REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
+var TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
 var STATE_FLOWS = new Set(["EML246", "EML247"]);
 var STORED_TOTALS = new Set(["EML198"]);
 var KEEP_GOING = `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` + `${MAX_FIX_CYCLES} cycles of fixing and checking.`;
@@ -10538,9 +11011,11 @@ function formatReport(report) {
   ].join(", ");
   const dictionaryGaps = report.issues.filter((issue) => DICTIONARY_COMPLETENESS.has(issue.code)).length;
   const reportingGaps = report.issues.filter((issue) => REPORTING_COVERAGE.has(issue.code)).length;
+  const translationGaps = report.issues.filter((issue) => TRANSLATION_COVERAGE.has(issue.code)).length;
   const gaps = [
     dictionaryGaps > 0 ? `${dictionaryGaps} Application Dictionary gap${dictionaryGaps === 1 ? "" : "s"}` : "",
-    reportingGaps > 0 ? `${reportingGaps} reporting coverage gap${reportingGaps === 1 ? "" : "s"}` : ""
+    reportingGaps > 0 ? `${reportingGaps} reporting coverage gap${reportingGaps === 1 ? "" : "s"}` : "",
+    translationGaps > 0 ? `${translationGaps} translation gap${translationGaps === 1 ? "" : "s"}` : ""
   ].filter(Boolean);
   const advisory = !report.ok ? "" : gaps.length > 0 || warnings > 0 ? ` — the generator accepts this model, but ${gaps.length > 0 ? gaps.join(" and ") : count(warnings, "warning")} above must still be cleared (audit-model.mjs fails while they stand)` : report.issues.length > 0 ? report.issues.some((issue) => STATE_FLOWS.has(issue.code)) ? " — the generator accepts this model; the state flow notes above must be answered" : report.issues.some((issue) => STORED_TOTALS.has(issue.code)) ? " — the generator accepts this model; the stored header totals above must be rolled up" : " — notes are advisory; the generator accepts this model" : "";
   const kept = report.preservation ? ` · ${preservationVerdict(report.preservation)}` : "";
@@ -10572,6 +11047,9 @@ globalThis.EMLChecker = {
   AUTO_FIXABLE,
   LANGUAGE_VERSION
 };
+// packages/generator/src/pipeline/parse-model.ts
+init_help();
+
 // packages/generator/src/hooks/index.ts
 var HOOK_TYPES = [
   "beforeCreate",
@@ -10589,7 +11067,7 @@ var HOOK_TYPES = [
   "customValidate"
 ];
 var HOOK_TYPE_SET = new Set(HOOK_TYPES);
-var DIRECTIVE2 = /^%%+hook\s+(\w+)\s+([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*(\[[^\]]*\])?/;
+var DIRECTIVE3 = /^%%+hook\s+(\w+)\s+([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*(\[[^\]]*\])?/;
 var SECTION_LINE = /^%%+(?:workflow|rule|meta)\b/;
 var WORKFLOW_STATUS = /\bkind:\s*hook\b.*\bstatus:\s*(\S+)/;
 var DIRECTIVE_LINE = /^%%+hook\b/;
@@ -10619,7 +11097,7 @@ function compileHooks(source, knownEntities = [], onWarn = () => {}) {
       status = line.match(WORKFLOW_STATUS)?.[1];
     if (!DIRECTIVE_LINE.test(line))
       continue;
-    const match = line.match(DIRECTIVE2);
+    const match = line.match(DIRECTIVE3);
     if (!match) {
       onWarn(`Skipping malformed hook directive: ${line}`);
       continue;
@@ -10668,7 +11146,7 @@ function compileHooks(source, knownEntities = [], onWarn = () => {}) {
 // packages/generator/src/triggers/index.ts
 init_cron();
 var DIRECTIVE_LINE2 = /^\s*%%+trigger\b/;
-var DIRECTIVE3 = /^\s*%%+trigger\s+(.+?)\s*->\s*([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*$/;
+var DIRECTIVE4 = /^\s*%%+trigger\s+(.+?)\s*->\s*([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*$/;
 var WEBHOOK_NAME = /^[a-z][a-z0-9-]*$/;
 function compileTriggers(source, knownEntities = [], onWarn = () => {}) {
   const known = new Set(knownEntities);
@@ -10678,7 +11156,7 @@ function compileTriggers(source, knownEntities = [], onWarn = () => {}) {
 `)) {
     if (!DIRECTIVE_LINE2.test(raw))
       continue;
-    const match = raw.match(DIRECTIVE3);
+    const match = raw.match(DIRECTIVE4);
     if (!match) {
       onWarn(`Skipping malformed trigger directive: ${raw.trim()}`);
       continue;
@@ -10835,6 +11313,9 @@ function resolveCategories(source, entityNames) {
   }
   return declared;
 }
+
+// packages/generator/src/parsers/mermaid.parser.ts
+init_help();
 // packages/core/src/utils/naming.ts
 function snakeCase2(str) {
   if (!str)
@@ -14890,10 +15371,8 @@ class MermaidParser {
     const declaredEnums = new Map;
     const enumLabels = new Map;
     const enumBindings = [];
-    const fieldHelpText = [];
     const fieldComputed = [];
     const fieldLogic = [];
-    const entityHelpText = new Map;
     const entityIcons = new Map;
     const entityIdentifiers = new Map;
     const entityParents = new Map;
@@ -14915,18 +15394,12 @@ class MermaidParser {
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding)
           enumBindings.push(binding);
-        const fieldHelp = this.parseFieldHelpDirective(trimmed);
-        if (fieldHelp)
-          fieldHelpText.push(fieldHelp);
         const logic = this.parseFieldLogicDirective(trimmed);
         if (logic)
           fieldLogic.push(logic);
         const computed = this.parseFieldComputeDirective(trimmed);
         if (computed)
           fieldComputed.push(computed);
-        const entityHelp = this.parseEntityHelpDirective(trimmed);
-        if (entityHelp)
-          entityHelpText.set(entityHelp.entity, entityHelp.help);
         const entityIcon = this.parseEntityIconDirective(trimmed);
         if (entityIcon)
           entityIcons.set(entityIcon.entity, entityIcon.icon);
@@ -14976,7 +15449,7 @@ class MermaidParser {
       entities.push(this.completeEntity(currentEntity, currentAttributes));
     }
     this.attachIndexes(entities, declaredIndexes);
-    this.attachHelp(entities, fieldHelpText, entityHelpText);
+    this.attachHelp(entities, readHelp(normalizedContent));
     this.attachFieldLogic(entities, fieldLogic);
     this.attachIcons(entities, entityIcons);
     this.attachIdentifiers(entities, entityIdentifiers);
@@ -14990,16 +15463,19 @@ class MermaidParser {
     });
     return { entities, relationships, enums };
   }
-  attachHelp(entities, fieldHelp, entityHelp) {
-    for (const [name, help] of entityHelp) {
-      const entity = entities.find((candidate) => candidate.name === name);
-      if (entity)
+  attachHelp(entities, written) {
+    for (const entity of entities) {
+      const help = written.entities.get(entity.name)?.text;
+      if (help)
         entity.description = help;
-    }
-    for (const { entity: name, column, help } of fieldHelp) {
-      const attribute = entities.find((candidate) => candidate.name === name)?.attributes.find((candidate) => candidate.name === column);
-      if (attribute)
-        attribute.description = help;
+      const tab = written.tabs.get(entity.name)?.text;
+      if (tab)
+        entity.tabHelp = tab;
+      for (const attribute of entity.attributes) {
+        const field = written.fields.get(`${entity.name}.${attribute.name}`)?.text;
+        if (field)
+          attribute.description = field;
+      }
     }
   }
   attachIcons(entities, icons) {
@@ -15090,13 +15566,6 @@ class MermaidParser {
     if (!match?.[1] || !match[2] || !match[3])
       return null;
     return { entity: match[1], column: match[2], enumName: match[3] };
-  }
-  parseFieldHelpDirective(line) {
-    const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+help\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2] || !match[3])
-      return null;
-    const help = match[3].trim();
-    return help ? { entity: match[1], column: match[2], help } : null;
   }
   parseFieldLogicDirective(line) {
     const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+(display|readonly|mandatory)\s*:\s*(.+)$/);
@@ -15223,13 +15692,6 @@ class MermaidParser {
       else
         attribute.mandatoryLogic = expression;
     }
-  }
-  parseEntityHelpDirective(line) {
-    const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2])
-      return null;
-    const help = match[2].trim();
-    return help ? { entity: match[1], help } : null;
   }
   parseEntityIconDirective(line) {
     const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+icon\s*:\s*(.+)$/);
@@ -15416,7 +15878,7 @@ var OPERATION_ALIASES = {
   remove: "delete",
   destroy: "delete"
 };
-var DIRECTIVE4 = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
+var DIRECTIVE5 = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
 function parseRoleExpression(expression) {
   const roles = [];
   for (const part of expression.split("|")) {
@@ -15465,7 +15927,7 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
     const line = rawLine.trim();
     if (!line.startsWith("%%rbac"))
       continue;
-    const match = line.match(DIRECTIVE4);
+    const match = line.match(DIRECTIVE5);
     if (!match) {
       onWarn(`Skipping malformed %%rbac directive: ${line}`);
       continue;
@@ -16748,6 +17210,7 @@ function parseModel(sources) {
     rbac,
     reports,
     dashboards,
+    applicationHelp: readHelp(joined).application,
     config: application.config
   };
 }

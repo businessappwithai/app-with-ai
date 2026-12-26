@@ -18,9 +18,10 @@ export function MobileSidebar({ open, onOpenChange, children }: MobileSidebarPro
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed inset-y-0 left-0 z-50 h-full w-64 bg-background border-r border-border shadow-lg",
+            "fixed inset-y-0 start-0 z-50 h-full w-64 bg-background border-e border-border shadow-lg",
             "data-[state=open]:animate-in data-[state=closed]:animate-out",
             "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+            "rtl:data-[state=closed]:slide-out-to-right rtl:data-[state=open]:slide-in-from-right",
             "duration-200 md:hidden"
           )}
           aria-describedby={undefined}
@@ -32,7 +33,7 @@ export function MobileSidebar({ open, onOpenChange, children }: MobileSidebarPro
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-2 top-4 h-8 w-8"
+              className="absolute end-2 top-4 h-8 w-8"
               aria-label={t("mobileSidebar.closeNavigation")}
             >
               <X className="h-4 w-4" />

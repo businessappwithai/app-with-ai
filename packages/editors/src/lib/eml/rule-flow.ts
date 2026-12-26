@@ -14,6 +14,7 @@
  */
 
 import { type FlowAST, type NodeShape, parseMermaidFlowchart } from "../mermaid-flowchart-parser";
+import { tr } from "../../i18n/translate";
 
 /** What a node does, in the vocabulary a rule author thinks in. */
 export type RuleNodeRole = "start" | "end" | "decision" | "action" | "compute";
@@ -77,19 +78,39 @@ export const ROLE_SHAPES: Record<RuleNodeRole, { open: string; close: string; jd
 };
 
 export const ROLE_LABELS: Record<RuleNodeRole, string> = {
-  start: "Start",
-  end: "End",
-  decision: "Decision",
-  action: "Action",
-  compute: "Compute",
+  get start() {
+    return tr("ruleFlow.start");
+  },
+  get end() {
+    return tr("ruleFlow.end");
+  },
+  get decision() {
+    return tr("ruleFlow.decision");
+  },
+  get action() {
+    return tr("ruleFlow.action");
+  },
+  get compute() {
+    return tr("ruleFlow.compute");
+  },
 };
 
 export const ROLE_HINTS: Record<RuleNodeRole, string> = {
-  start: "Where the rule begins — the input context.",
-  decision: "A branch. Label each outgoing arrow with its condition.",
-  action: "Set a value or apply an outcome.",
-  compute: "Work out a value from the inputs.",
-  end: "The rule's result.",
+  get start() {
+    return tr("ruleFlow.whereTheRuleBeginsTheInput");
+  },
+  get decision() {
+    return tr("ruleFlow.aBranchLabelEachOutgoingArrow");
+  },
+  get action() {
+    return tr("ruleFlow.setAValueOrApplyAn");
+  },
+  get compute() {
+    return tr("ruleFlow.workOutAValueFromThe");
+  },
+  get end() {
+    return tr("ruleFlow.theRuleSResult");
+  },
 };
 
 /**
@@ -109,7 +130,7 @@ function safeLabel(label: string): string {
       )
       .replace(/["`]/g, "'")
       .replace(/\s+/g, " ")
-      .trim() || "Step"
+      .trim() || tr("ruleFlow.step")
   );
 }
 
@@ -235,12 +256,12 @@ export function emitRuleFlow(flow: RuleFlow): string {
 /** Problems worth showing before a rule is saved. */
 export function validateRuleFlow(flow: RuleFlow): string[] {
   const problems: string[] = [];
-  if (!flow.nodes.length) return ["The rule has no steps yet."];
+  if (!flow.nodes.length) return [tr("ruleFlow.theRuleHasNoStepsYet")];
 
   const starts = flow.nodes.filter((node) => node.role === "start");
   const ends = flow.nodes.filter((node) => node.role === "end");
-  if (!starts.length) problems.push("No Start step — add one so the rule has an input.");
-  if (!ends.length) problems.push("No End step — add one so the rule produces a result.");
+  if (!starts.length) problems.push(tr("ruleFlow.noStartStepAddOneSo"));
+  if (!ends.length) problems.push(tr("ruleFlow.noEndStepAddOneSo"));
 
   const connected = new Set<string>();
   for (const edge of flow.edges) {
@@ -249,17 +270,17 @@ export function validateRuleFlow(flow: RuleFlow): string[] {
   }
   for (const node of flow.nodes) {
     if (!connected.has(node.id) && flow.nodes.length > 1) {
-      problems.push(`"${node.label}" is not connected to anything.`);
+      problems.push(tr("ruleFlow.isNotConnectedToAnything", { label: node.label }));
     }
   }
 
   for (const decision of flow.nodes.filter((node) => node.role === "decision")) {
     const outgoing = flow.edges.filter((edge) => edge.source === decision.id);
     if (outgoing.length < 2) {
-      problems.push(`Decision "${decision.label}" needs at least two branches.`);
+      problems.push(tr("ruleFlow.decisionNeedsAtLeastTwoBranches", { label: decision.label }));
     }
     if (outgoing.some((edge) => !edge.label?.trim())) {
-      problems.push(`Every branch out of "${decision.label}" needs a condition label.`);
+      problems.push(tr("ruleFlow.everyBranchOutOfNeedsA", { label: decision.label }));
     }
   }
 

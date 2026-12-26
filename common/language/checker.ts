@@ -22,10 +22,19 @@
  *   2  bad invocation / file not found
  */
 
+import { type ModelHelp, readHelp } from "./help";
+import { MANAGED_REPORT_COLUMNS, reportOutputs } from "./report-aliases";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { EmlAttribute, EmlEntity, EmlModel, EmlRule, EmlWorkflow } from "./cli/src/model";
 import { stateToken } from "./composer";
+import {
+  modelHelpSentences,
+  modelLabels,
+  readTranslations,
+  untranslatedHelp,
+  untranslatedLabels,
+} from "./translations";
 import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
@@ -146,6 +155,31 @@ function hasFlag(name: string): boolean {
 // ---------------------------------------------------------------------------
 // Source line tracking (for accurate line numbers in checks that re-parse raw)
 // ---------------------------------------------------------------------------
+
+/**
+ * A report's SQL without the references to `column` that another table's alias
+ * qualifies. A header adds up a line column of the same name (`l.claimed_amount`
+ * over `bus_claim_line l`), and that reads the line's stored column, not the
+ * header's computed one.
+ */
+function withoutOtherTables(sql: string, table: string, column: string): string {
+  const own = new Set<string>();
+  const others = new Set<string>();
+  const sources =
+    /\b(?:FROM|JOIN)\s+((?:bus_)?\w+)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|ON|GROUP|ORDER|LIMIT|HAVING|UNION)\b)([A-Za-z_]\w*))?/gi;
+  for (const [, source = "", alias] of sql.matchAll(sources)) {
+    const name = source.toLowerCase();
+    (name === table || name === `bus_${table}` ? own : others).add(alias ?? source);
+  }
+  let rest = sql;
+  for (const alias of others) {
+    if (!own.has(alias)) rest = rest.replace(new RegExp(`\\b${alias}\\.${column}\\b`, "g"), "");
+  }
+  return rest;
+}
+
+/** The fewest words a help text is worked from, by what it explains (EML645-EML648). */
+export const HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 } as const;
 
 class SourceIndex {
   private lines: string[];
@@ -440,7 +474,16 @@ class CheckEngine {
     ...FIELD_PROPERTY_KEYS,
     "unique",
   ]);
-  private validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
+  private validMetaKeys = new Set([
+    "name",
+    "kind",
+    "version",
+    "entity",
+    "stack",
+    "description",
+    "help",
+    "languages",
+  ]);
   private validWorkflowKinds = new Set(["hook", "state", "saga"]);
   private validTriggerSources = /^(cron:|webhook:|message:)/;
   // role:name1|name2 or role:name1|role:name2 are both valid per spec
@@ -544,6 +587,7 @@ class CheckEngine {
     this.checkEnumLabels();
     this.checkRoleDirectives();
     this.checkConfigDirectives();
+    this.checkTranslations();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -1382,7 +1426,7 @@ class CheckEngine {
       for (const report of this.model.reports) {
         if (
           new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) &&
-          pattern.test(report.sql)
+          pattern.test(withoutOtherTables(report.sql, entity.tableName, d.column))
         ) {
           this.error(
             "EML197",
@@ -2644,23 +2688,72 @@ class CheckEngine {
     return undefined;
   }
 
+  /*
+   * EML645-EML648: help that is there but too slight to be worked from. A
+   * reader of the application has nothing but this text, so a window wants
+   * what its records are, when one is made and how it is worked.
+   */
+  private checkHelpDepth(written: ModelHelp): void {
+    const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+    const note = (code: string, message: string, line: number | undefined, hint: string) =>
+      this.info(code, message, { line, hint });
+
+    if (this.model.entities.length === 0) return;
+    if (!written.application || words(written.application) < HELP_WORDS.application) {
+      note(
+        "EML645",
+        `The application has no %%meta help: of ${HELP_WORDS.application} words or more.`,
+        undefined,
+        "Add `%%meta help: …` lines: what the business does, who works in the application, how work moves through it."
+      );
+    }
+    for (const entity of this.model.entities) {
+      const window = written.entities.get(entity.name);
+      if (window && words(window.text) < HELP_WORDS.window) {
+        note(
+          "EML646",
+          `%%entity ${entity.name} help: is under ${HELP_WORDS.window} words.`,
+          window.line,
+          "Add further `%%entity … help:` lines: what a record is, when one is made and by whom, how it is worked, what depends on it."
+        );
+      }
+      const tab = written.tabs.get(entity.name);
+      if (!tab || words(tab.text) < HELP_WORDS.tab) {
+        note(
+          "EML648",
+          `${entity.name} has no %%tab help: of ${HELP_WORDS.tab} words or more.`,
+          tab?.line ?? window?.line,
+          `Add \`%%tab ${entity.name} help: …\`: what a person does on this tab, in what order, and what to check before saving.`
+        );
+      }
+      const slight = entity.attributes
+        .filter((a) => !a.isPrimaryKey && !MANAGED_COLUMN_NAMES.has(a.name.toLowerCase()))
+        .filter((a) => {
+          const field = written.fields.get(`${entity.name}.${a.name}`);
+          return field && words(field.text) < HELP_WORDS.field;
+        })
+        .map((a) => a.name);
+      if (slight.length > 0) {
+        note(
+          "EML647",
+          `${entity.name} has ${slight.length} %%field help: under ${HELP_WORDS.field} words: ${slight.slice(0, 6).join(", ")}${slight.length > 6 ? ", …" : ""}.`,
+          window?.line,
+          "Say what is expected in the field, why it matters in this business, and what reads it."
+        );
+      }
+    }
+  }
+
   private checkHelpText(): void {
     /* The columns the generator adds itself. A model does not describe them —
        EML103 reports declaring one at all — so they are not counted as missing
        help. `id` is the exception the set already handles: a declared primary
        key is the model's own. */
 
-    const entityHelp = new Map<string, { text: string; line: number }>();
-    const fieldHelp = new Map<string, { text: string; line: number }>();
-
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2]) entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2]) fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
+    const written = readHelp(this.src.text());
+    const entityHelp = written.entities;
+    const fieldHelp = written.fields;
+    this.checkHelpDepth(written);
 
     for (const entity of this.model.entities) {
       const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
@@ -3188,6 +3281,39 @@ class CheckEngine {
     }
   }
 
+  /**
+   * EML308: a report names its own columns. A result column carrying the name of
+   * a column of an entity the report reads is that entity's definition shown as
+   * a report, and a change to the entity silently changes the report.
+   */
+  private checkReportAliases(
+    name: string,
+    subject: string | undefined,
+    sql: string,
+    line: number | undefined
+  ): void {
+    const read = this.model.entities.filter(
+      (e) => new RegExp(`\\bbus_${e.tableName}\\b`, "i").test(sql) || e.name === subject
+    );
+    if (read.length === 0) return;
+    const columns = new Set<string>(MANAGED_REPORT_COLUMNS);
+    for (const entity of read) {
+      for (const attribute of entity.attributes) columns.add(attribute.name.toLowerCase());
+    }
+    const reused = reportOutputs(sql)
+      .map((o) => o.name)
+      .filter((o) => o === "*" || columns.has(o));
+    if (reused.length === 0) return;
+    this.warn(
+      "EML308",
+      `%%report "${name}" returns ${reused.map((o) => `"${o}"`).join(", ")} under ${reused.length === 1 ? "an entity's column name" : "entity column names"}.`,
+      {
+        line,
+        hint: 'Give every column of a report its own name: "status AS claim_status". Point x: and y: at those names, and never SELECT *.',
+      }
+    );
+  }
+
   // EML290-EML299: %%report directive checks
   // -------------------------------------------------------------------------
   //
@@ -3200,6 +3326,39 @@ class CheckEngine {
   // -------------------------------------------------------------------------
   // EML620-EML624: %%tab and %%entity label: (language/dictionary-directives.ts)
   // -------------------------------------------------------------------------
+
+  // EML690-EML693: %%translate, and the languages %%meta declares.
+  private checkTranslations(): void {
+    const translations = readTranslations(this.src.text());
+    for (const problem of translations.problems) {
+      const code = problem.code === "EML690" ? "EML690" : "EML691";
+      this.warn(code, problem.message, { line: problem.line });
+    }
+    if (translations.languages.length === 0) return;
+    const required = modelLabels(this.src.text(), this.model);
+    const help = modelHelpSentences(this.src.text(), this.model);
+    for (const language of translations.languages) {
+      const unsaid = untranslatedHelp(language, help, translations);
+      if (unsaid.length > 0) {
+        const shown = unsaid.slice(0, 10).map((sentence) => `"${sentence}"`);
+        const rest = unsaid.length - shown.length;
+        this.warn(
+          "EML693",
+          `${unsaid.length} help sentence(s) have no translation into "${language}": ${shown.join(" ")}${rest > 0 ? ` and ${rest} more.` : ""}`,
+          {
+            hint: `Add one line for each:  %%translate ${language} help: <English sentence> => <translation>`,
+          }
+        );
+      }
+      const missing = untranslatedLabels(language, required, translations);
+      if (missing.length === 0) continue;
+      this.warn(
+        "EML692",
+        `${missing.length} label(s) have no translation into "${language}": ${missing.join("; ")}.`,
+        { hint: `Add one line for each:  %%translate ${language}: <English label> = <translation>` }
+      );
+    }
+  }
 
   private checkTabDirectives(): void {
     const columnsOf = new Map(
@@ -3509,6 +3668,7 @@ class CheckEngine {
         );
       }
 
+      this.checkReportAliases(report.name, report.entity, report.sql, lineNo);
       this.checkMobileValue("report", report.name, report.mobile, lineNo);
 
       // EML295: an entity that does not exist is almost always a typo, and it

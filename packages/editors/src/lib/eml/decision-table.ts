@@ -9,6 +9,7 @@
 
 // Whole-record checks are evaluated by the copy the generated app ships too.
 import { evaluateExpression, expressionFields } from "../workflow/bpmn-model";
+import { tr } from "../../i18n/translate";
 
 export interface DecisionColumn {
   id: string;
@@ -21,14 +22,54 @@ export interface DecisionColumn {
 
 /** The output columns the generated rule engine recognises. */
 export const KNOWN_OUTPUT_FIELDS = [
-  { field: "action", label: "Action" },
-  { field: "message", label: "Message" },
-  { field: "ruleId", label: "Rule ID" },
-  { field: "workflowName", label: "Workflow Name" },
-  { field: "field", label: "Field" },
-  { field: "value", label: "Value" },
-  { field: "targetEntity", label: "Target Entity" },
-  { field: "linkField", label: "Link Field" },
+  {
+    field: "action",
+    get label() {
+      return tr("decisionTable.action");
+    },
+  },
+  {
+    field: "message",
+    get label() {
+      return tr("decisionTable.message");
+    },
+  },
+  {
+    field: "ruleId",
+    get label() {
+      return tr("decisionTable.ruleId");
+    },
+  },
+  {
+    field: "workflowName",
+    get label() {
+      return tr("decisionTable.workflowName");
+    },
+  },
+  {
+    field: "field",
+    get label() {
+      return tr("decisionTable.field");
+    },
+  },
+  {
+    field: "value",
+    get label() {
+      return tr("decisionTable.value");
+    },
+  },
+  {
+    field: "targetEntity",
+    get label() {
+      return tr("decisionTable.targetEntity");
+    },
+  },
+  {
+    field: "linkField",
+    get label() {
+      return tr("decisionTable.linkField");
+    },
+  },
 ] as const;
 
 /** Auto-applied options when a column field matches a known name. */
@@ -86,21 +127,23 @@ export function parseDecisionTable(json: string | undefined): DecisionTable | nu
 
 export function validateDecisionTable(table: DecisionTable): string[] {
   const problems: string[] = [];
-  if (table.inputs.length === 0) problems.push("Add at least one input column to test against.");
+  if (table.inputs.length === 0) problems.push(tr("decisionTable.addAtLeastOneInputColumn"));
   if (table.outputs.length === 0) {
-    problems.push("Add at least one output column — a table that publishes nothing does nothing.");
+    problems.push(tr("decisionTable.addAtLeastOneOutputColumn"));
   }
-  if (table.rules.length === 0) problems.push("Add at least one row.");
+  if (table.rules.length === 0) problems.push(tr("decisionTable.addAtLeastOneRow"));
   for (const input of table.inputs) {
     // A `collect` table is the one `%%action` compiles to: its input reads the
     // whole record and each cell is an expression, so no field is correct.
     if (!input.field.trim() && table.hitPolicy !== "collect") {
-      problems.push(`Input "${input.name || input.id}" reads no field.`);
+      problems.push(tr("decisionTable.inputReadsNoField", { name: input.name || input.id }));
     }
   }
   for (const output of table.outputs) {
     if (!output.field.trim()) {
-      problems.push(`Output "${output.name || output.id}" publishes under no name.`);
+      problems.push(
+        tr("decisionTable.outputPublishesUnderNoName", { name: output.name || output.id })
+      );
     }
   }
   return problems;
@@ -208,12 +251,11 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
       blank >= 0
         ? {
             level: "warn",
-            message: `Row ${blank + 1} has no check, so its action runs on every record.`,
+            message: tr("decisionTable.rowHasNoCheckSoIts", { blank: blank + 1 }),
           }
         : {
             level: "ok",
-            message:
-              "Each row runs on its own when its check fits. A record that no row fits passes untouched.",
+            message: tr("decisionTable.eachRowRunsOnItsOwn"),
           },
     ];
   }
@@ -222,11 +264,10 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
   );
   notes.push(
     hasCatchAll
-      ? { level: "ok", message: "Every combination of inputs reaches a row. No gaps." }
+      ? { level: "ok", message: tr("decisionTable.everyCombinationOfInputsReachesA") }
       : {
           level: "warn",
-          message:
-            "No catch-all row. If nothing fits, this table returns no answer. Add a row with every check left blank.",
+          message: tr("decisionTable.noCatchAllRowIfNothing"),
         }
   );
   for (let i = 0; i < table.rules.length; i++) {
@@ -242,7 +283,11 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
       if (shadowed) {
         notes.push({
           level: "warn",
-          message: `Row ${i + 1} already covers everything row ${j + 1} does, so row ${j + 1} can never fire.`,
+          message: tr("decisionTable.rowAlreadyCoversEverythingRowDoes", {
+            i: i + 1,
+            j: j + 1,
+            j2: j + 1,
+          }),
         });
         return notes;
       }

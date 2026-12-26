@@ -422,6 +422,12 @@ function readDocument(source: string): Document {
         const [, subject = "", rawKey = "", value = ""] = m;
         const key = rawKey === "description" ? "help" : rawKey;
         const label = squash(`${keyword} ${subject} ${key}`);
+        // A help text is written a paragraph to a line, so its lines are one fact.
+        const before = key === "help" ? facts.get(label) : undefined;
+        if (before) {
+          before.value = `${before.value}\n${squash(value)}`;
+          return;
+        }
         add(
           {
             id: label,
@@ -884,7 +890,10 @@ function difference(baseSource: string, nextSource: string): Difference {
     const now = next.facts.get(fact.id);
     if (!now) missing.push(fact);
     // A sentence added to a help text leaves every word of the base's own in place.
-    else if (now.value !== fact.value && !(isHelp(fact) && now.value.includes(fact.value)))
+    else if (
+      now.value !== fact.value &&
+      !(isHelp(fact) && fact.value.split("\n").every((paragraph) => now.value.includes(paragraph)))
+    )
       changed.push({ fact, now });
   }
   let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));

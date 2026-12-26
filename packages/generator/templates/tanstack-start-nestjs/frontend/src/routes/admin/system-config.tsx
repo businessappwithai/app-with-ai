@@ -1,3 +1,4 @@
+import english from "@/i18n/ui.en.json";
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
@@ -8,7 +9,7 @@ import { Settings, ArrowLeft, Loader2, AlertCircle, Eye, EyeOff, Power, PowerOff
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { errorText } from '@/components/admin/row-actions';
-import { t } from '@/lib/translate';
+import { t, type UiKey } from "@/lib/translate";
 
 export const Route = createFileRoute('/admin/system-config')({
   component: SystemConfigPage,
@@ -50,6 +51,35 @@ const CATEGORY_LABELS: Record<string, string> = {
     return t('systemConfig.general');
   },
 };
+
+const SETTING_HELP: Record<string, UiKey> = {
+  APP_NAME: "systemConfig.help_APP_NAME",
+  APP_DESCRIPTION: "systemConfig.help_APP_DESCRIPTION",
+  AI_BASE_URL: "systemConfig.help_AI_BASE_URL",
+  AI_API_KEY: "systemConfig.help_AI_API_KEY",
+  AI_EMBEDDING_MODEL: "systemConfig.help_AI_EMBEDDING_MODEL",
+  AI_EMBEDDING_DIMENSIONS: "systemConfig.help_AI_EMBEDDING_DIMENSIONS",
+  ENABLE_MODEL_CONTEXT: "systemConfig.help_ENABLE_MODEL_CONTEXT",
+  CHAT_ENABLED: "systemConfig.help_CHAT_ENABLED",
+  CHAT_ONLY_MODE: "systemConfig.help_CHAT_ONLY_MODE",
+  ELECTRIC_URL: "systemConfig.help_ELECTRIC_URL",
+  IMMUDB_ENABLED: "systemConfig.help_IMMUDB_ENABLED",
+  AUDIT_READS: "systemConfig.help_AUDIT_READS",
+  THROTTLE_TTL: "systemConfig.help_THROTTLE_TTL",
+  THROTTLE_LIMIT: "systemConfig.help_THROTTLE_LIMIT",
+  LOG_LEVEL: "systemConfig.help_LOG_LEVEL",
+  LOG_PRETTY: "systemConfig.help_LOG_PRETTY",
+  CORS_ORIGIN: "systemConfig.help_CORS_ORIGIN",
+};
+
+/**
+ * The words under a setting. The one the application ships with is shown in the
+ * reader's language; one somebody has rewritten is shown as they wrote it.
+ */
+function settingHelp(key: string, stored: string): string {
+  const at = SETTING_HELP[key];
+  return at && (english as Record<string, string>)[at] === stored ? t(at) : stored;
+}
 
 function SystemConfigPage() {
   const navigate = useNavigate();
@@ -156,8 +186,8 @@ function SystemConfigPage() {
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-              { label: 'System Configuration' },
+              { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+              { label: t('adminPages.systemConfiguration') },
             ]}
           />
         </div>
@@ -243,7 +273,7 @@ function SystemConfigPage() {
                               )}
                             </div>
                             {row.description && (
-                              <p className="text-xs text-muted-foreground mt-0.5">{row.description}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5">{settingHelp(row.config_key, row.description)}</p>
                             )}
                           </div>
 
@@ -273,7 +303,7 @@ function SystemConfigPage() {
                               <span className="text-muted-foreground">••••••••••••</span>
                             ) : isBoolean ? (
                               <span className={row.config_value === 'true' ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}>
-                                {row.config_value}
+                                {t(row.config_value === 'true' ? 'systemConfig.true' : 'systemConfig.false')}
                               </span>
                             ) : (
                               <span className="whitespace-pre-wrap break-all">{row.config_value || <em className="text-muted-foreground not-italic">—</em>}</span>

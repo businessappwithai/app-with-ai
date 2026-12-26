@@ -32,7 +32,7 @@ import { computeValues, isComputed, stripComputed } from "@/lib/field-compute";
 import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -157,6 +157,8 @@ interface TableReferenceFieldProps {
   isDisabled: boolean;
   error: string | undefined;
   parentContext?: Record<string, unknown>;
+  /** The label of the field whose value narrows this list. */
+  filterSourceName?: string;
 }
 
 function TableReferenceField({
@@ -166,6 +168,7 @@ function TableReferenceField({
   isDisabled,
   error,
   parentContext,
+  filterSourceName,
 }: TableReferenceFieldProps) {
   const referencedTableName = field.ref_table_name || null;
   const idField = field.ref_id_field || "id";
@@ -266,8 +269,8 @@ function TableReferenceField({
       )}
     >
       <option value="">
-        {awaitingParent
-          ? t("form.selectFirst", { refFilterSource: field.ref_filter_source?.replace(/_id$/, "").replace(/_/g, " ") })
+        {awaitingParent && filterSourceName
+          ? t("form.selectFirst", { refFilterSource: filterSourceName })
           : t("form.select", { name: field.name })}
       </option>
       {tableRecords.map((record: any) => {
@@ -315,7 +318,7 @@ function FieldHelpButton({ help, fieldName }: { help: string; fieldName: string 
       label={fieldName}
       topic={{
         key: `field:${fieldName}`,
-        title: `${fieldName} — Help`,
+        title: t("helpToaster.helpFor", { label: fieldName }),
         body: <HelpText>{help}</HelpText>,
       }}
     />
@@ -372,6 +375,7 @@ interface FieldRendererProps {
   tableName: string;
   readOnlyFields?: string[];
   parentContext?: Record<string, unknown>;
+  filterSourceName?: string;
 }
 
 function FieldRenderer({
@@ -382,6 +386,7 @@ function FieldRenderer({
   tableName,
   readOnlyFields = [],
   parentContext,
+  filterSourceName,
 }: FieldRendererProps) {
   const isFormReadOnly = (form as any).readOnly || false;
   const formMode = (form as any).mode || "edit";
@@ -443,7 +448,7 @@ function FieldRenderer({
               className={cn("text-sm font-medium", error && "text-destructive")}
             >
               {fieldLabel}
-              {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
+              {field.is_mandatory && <span className="text-red-500 ms-0.5">*</span>}
             </Label>
             <FieldTypeBadge field={field} />
             {isDisabled && (
@@ -536,7 +541,7 @@ function FieldRenderer({
             // scale ("480000000.000000"). Grouped as the grid groups it, and with
             // more than two decimals only where the value has them.
             if (field.sys_reference_id === 12 && !Number.isNaN(Number(currentValue))) {
-              return Number(currentValue).toLocaleString(undefined, {
+              return Number(currentValue).toLocaleString(formatLocale(), {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 6,
               });
@@ -642,6 +647,7 @@ function FieldRenderer({
                 isDisabled={isReadOnly}
                 error={error}
                 parentContext={parentContext}
+                filterSourceName={filterSourceName}
               />
               {errorBlock}
             </div>
@@ -716,7 +722,7 @@ function FieldRenderer({
                       className={cn("text-sm", error && "text-destructive")}
                     >
                       {fieldLabel}
-                      {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
+                      {field.is_mandatory && <span className="text-red-500 ms-0.5">*</span>}
                     </Label>
                     <FieldTypeBadge field={field} />
                   </div>
@@ -1507,6 +1513,9 @@ export function DynamicForm({
                           mode === "edit" ? [...readOnlyFields, pkColumnName] : readOnlyFields
                         }
                         parentContext={parentContext}
+                        filterSourceName={
+                          fields.find((f: FieldMetadata) => f.column_name === field.ref_filter_source)?.name
+                        }
                       />
                     </div>
                   );

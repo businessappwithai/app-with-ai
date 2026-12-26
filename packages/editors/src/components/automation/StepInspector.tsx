@@ -23,6 +23,7 @@ import {
   STEP_LABELS,
 } from "../../lib/automation/model";
 import { cn } from "../../lib/utils";
+import { tr, trRich } from "../../i18n/translate";
 
 /* -------------------------------------------------------------------------- */
 /*  Run output                                                                 */
@@ -43,7 +44,9 @@ export interface StepRunResult {
 function ValueRows({ values }: { values: Record<string, unknown> }) {
   const entries = Object.entries(values);
   if (entries.length === 0) {
-    return <div className="px-3 py-1.5 text-xs text-muted-foreground">Nothing</div>;
+    return (
+      <div className="px-3 py-1.5 text-xs text-muted-foreground">{tr("stepInspector.nothing")}</div>
+    );
   }
   return (
     <>
@@ -92,11 +95,12 @@ function RunOutput({
           {result.status === "ok" ? "✓" : result.status === "failed" ? "!" : "–"}
         </span>
         <h4 className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-muted-foreground">
-          What this step did
+          {tr("stepInspector.whatThisStepDid")}
         </h4>
         <span className="ml-auto text-[11px] text-muted-foreground">
-          last test run
-          {typeof result.durationMs === "number" ? ` · ${result.durationMs} ms` : ""}
+          {trRich("stepInspector.lastTestRun", {
+            ms: typeof result.durationMs === "number" ? ` · ${result.durationMs} ms` : "",
+          })}
         </span>
       </div>
 
@@ -109,7 +113,7 @@ function RunOutput({
       {result.input ? (
         <div className="mb-2 overflow-hidden rounded-lg border border-border bg-card">
           <div className="border-b border-border bg-muted/50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Went in
+            {tr("stepInspector.wentIn")}
           </div>
           <ValueRows values={result.input} />
         </div>
@@ -124,8 +128,12 @@ function RunOutput({
       {result.output ? (
         <div className="mb-2 overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex border-b border-border bg-muted/50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Came out
-            {resultName ? <span className="ml-auto text-primary">as {resultName}</span> : null}
+            {tr("stepInspector.cameOut")}
+            {resultName ? (
+              <span className="ml-auto text-primary">
+                {trRich("stepInspector.as", { resultName: resultName })}
+              </span>
+            ) : null}
           </div>
           <ValueRows values={result.output} />
         </div>
@@ -137,14 +145,14 @@ function RunOutput({
           onClick={onRerun}
           className="w-full rounded-lg border border-border bg-card py-2 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          Run this step again
+          {tr("stepInspector.runThisStepAgain")}
         </button>
       ) : null}
 
       {result.stale ? (
         <p className="mt-2 flex gap-1.5 text-[11.5px] leading-snug text-amber-700 dark:text-amber-300">
           <span aria-hidden="true">⚠</span>
-          <span>You changed this step since that run. Re-run to see what it does now.</span>
+          <span>{tr("stepInspector.youChangedThisStepSinceThat")}</span>
         </p>
       ) : null}
     </section>
@@ -260,7 +268,7 @@ export function StepInspector({
         </span>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-primary">
-            Step {index + 1} · Then do this
+            {trRich("stepInspector.stepThenDoThis", { index: index + 1 })}
           </span>
           <h3 className="text-[15px] font-bold">{STEP_LABELS[step.type]}</h3>
         </div>
@@ -280,11 +288,11 @@ export function StepInspector({
 
         {fields.includes("ruleTable") ? (
           <Field
-            label="Rule table"
+            label={tr("stepInspector.ruleTable")}
             hint={
               table ? (
                 <>
-                  {table.rowCount} rows · decides{" "}
+                  {trRich("stepInspector.rowsDecides", { rowCount: table.rowCount })}{" "}
                   {table.outputs.map((o, i) => (
                     <span key={o}>
                       {i > 0 ? " and " : ""}
@@ -298,12 +306,12 @@ export function StepInspector({
                       onClick={() => onOpenRuleTable(table.name)}
                       className="font-semibold text-primary hover:underline"
                     >
-                      Open table →
+                      {tr("stepInspector.openTable")}
                     </button>
                   ) : null}
                 </>
               ) : (
-                "Pick the table this step should ask."
+                tr("stepInspector.pickTheTableThisStepShould")
               )
             }
           >
@@ -312,7 +320,7 @@ export function StepInspector({
               value={step.props.ruleTable ?? ""}
               onChange={(e) => setProp("ruleTable", e.target.value)}
             >
-              <option value="">Choose a rule table…</option>
+              <option value="">{tr("stepInspector.chooseARuleTable")}</option>
               {ruleTables.map((t) => (
                 <option key={t.id} value={t.name}>
                   {t.name}
@@ -323,13 +331,13 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("entity") ? (
-          <Field label="Record type">
+          <Field label={tr("stepInspector.recordType")}>
             <select
               className={inputClass}
               value={shownEntity}
               onChange={(e) => setEntity(e.target.value)}
             >
-              <option value="">Choose a record type…</option>
+              <option value="">{tr("stepInspector.chooseARecordType")}</option>
               {entities.map((e) => (
                 <option key={e} value={e}>
                   {e}
@@ -341,11 +349,13 @@ export function StepInspector({
 
         {fields.includes("values") ? (
           <Field
-            label="Columns to set"
+            label={tr("stepInspector.columnsToSet")}
             hint={
               <>
-                One <code className="font-mono text-[11px]">column: value</code> per line. A value
-                can be a reference to an earlier step, like <Ref>{"{{tier.discount_pct}}"}</Ref>.
+                {trRich("stepInspector.onePerLineAValueCan", {
+                  code: <code className="font-mono text-[11px]">column: value</code>,
+                })}{" "}
+                <Ref>{"{{tier.discount_pct}}"}</Ref>.
               </>
             }
           >
@@ -360,19 +370,18 @@ export function StepInspector({
 
         {fields.includes("target") ? (
           <Field
-            label="Which record"
+            label={tr("stepInspector.whichRecord")}
             hint={
               step.type === "UpdateEntity" ? (
                 <>
-                  Only for another record type: a reference from an earlier step like{" "}
-                  <Ref>{"{{invoiceId}}"}</Ref>, or the column on that record pointing back to this
-                  one, like <code className="font-mono text-[11px]">order_id</code>. Leave it empty
-                  to write this record.
+                  {tr("stepInspector.onlyForAnotherRecordTypeA")} <Ref>{"{{invoiceId}}"}</Ref>
+                  {trRich("stepInspector.orTheColumnOnThatRecord", {
+                    code: <code className="font-mono text-[11px]">order_id</code>,
+                  })}
                 </>
               ) : (
                 <>
-                  The record to delete, usually a reference from an earlier step —{" "}
-                  <Ref>{"{{invoiceId}}"}</Ref>.
+                  {tr("stepInspector.theRecordToDeleteUsuallyA")} <Ref>{"{{invoiceId}}"}</Ref>.
                 </>
               )
             }
@@ -387,13 +396,13 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("field") ? (
-          <Field label="Field to write">
+          <Field label={tr("stepInspector.fieldToWrite")}>
             <select
               className={inputClass}
               value={step.props.field ?? ""}
               onChange={(e) => setProp("field", e.target.value)}
             >
-              <option value="">Choose a field…</option>
+              <option value="">{tr("stepInspector.chooseAField")}</option>
               {fieldsFor(shownEntity).map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -405,11 +414,10 @@ export function StepInspector({
 
         {fields.includes("value") ? (
           <Field
-            label="New value"
+            label={tr("stepInspector.newValue")}
             hint={
               <>
-                A fixed value, or a reference to an earlier step like{" "}
-                <Ref>{"{{tier.discount_pct}}"}</Ref>.
+                {tr("stepInspector.aFixedValueOrAReference")} <Ref>{"{{tier.discount_pct}}"}</Ref>.
               </>
             }
           >
@@ -424,7 +432,7 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("operation") ? (
-          <Field label="Operation">
+          <Field label={tr("stepInspector.operation")}>
             <select
               className={inputClass}
               value={step.props.operation ?? "set"}
@@ -440,7 +448,7 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("left") ? (
-          <Field label="Value to work from">
+          <Field label={tr("stepInspector.valueToWorkFrom")}>
             <input
               className={inputClass}
               value={step.props.left ?? ""}
@@ -451,7 +459,10 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("right") ? (
-          <Field label="And this value" hint="Leave empty when the operation only needs one value.">
+          <Field
+            label={tr("stepInspector.andThisValue")}
+            hint={tr("stepInspector.leaveEmptyWhenTheOperationOnly")}
+          >
             <input
               className={inputClass}
               value={step.props.right ?? ""}
@@ -462,7 +473,7 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("method") ? (
-          <Field label="Method">
+          <Field label={tr("stepInspector.method")}>
             <select
               className={inputClass}
               value={step.props.method ?? "POST"}
@@ -478,7 +489,7 @@ export function StepInspector({
         ) : null}
 
         {fields.includes("url") ? (
-          <Field label="URL">
+          <Field label={tr("stepInspector.url")}>
             <input
               className={inputClass}
               value={step.props.url ?? ""}
@@ -490,10 +501,11 @@ export function StepInspector({
 
         {fields.includes("body") ? (
           <Field
-            label="Body"
+            label={tr("stepInspector.body")}
             hint={
               <>
-                JSON. References like <Ref>{"{{order.id}}"}</Ref> are filled in before sending.
+                {tr("stepInspector.jsonReferencesLike")} <Ref>{"{{order.id}}"}</Ref>{" "}
+                {tr("stepInspector.areFilledInBeforeSending")}
               </>
             }
           >
@@ -506,14 +518,14 @@ export function StepInspector({
         ) : null}
 
         <Field
-          label="Save the answer as"
+          label={tr("stepInspector.saveTheAnswerAs")}
           hint={
             step.resultName ? (
               <>
-                Later steps can use <Ref>{`{{${step.resultName}}}`}</Ref>.
+                {tr("stepInspector.laterStepsCanUse")} <Ref>{`{{${step.resultName}}}`}</Ref>.
               </>
             ) : (
-              "Leave empty if no later step needs this step's result."
+              tr("stepInspector.leaveEmptyIfNoLaterStep")
             )
           }
         >
@@ -557,25 +569,24 @@ export function ConditionInspector({
         </span>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-blue-600 dark:text-blue-400">
-            Only continue if
+            {tr("stepInspector.onlyContinueIf")}
           </span>
-          <h3 className="text-[15px] font-bold">A check</h3>
+          <h3 className="text-[15px] font-bold">{tr("stepInspector.aCheck")}</h3>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4">
         <p className="mb-4 text-xs leading-snug text-muted-foreground">
-          Every check must pass. To run on either of two cases, build two automations — each one
-          then reports its own run history.
+          {tr("stepInspector.everyCheckMustPassToRun")}
         </p>
 
-        <Field label="Field to look at">
+        <Field label={tr("stepInspector.fieldToLookAt")}>
           <select
             className={inputClass}
             value={condition.field}
             onChange={(e) => onChange({ ...condition, field: e.target.value })}
           >
-            <option value="">Choose a field…</option>
+            <option value="">{tr("stepInspector.chooseAField")}</option>
             {available.map((v) => (
               <option key={v.path} value={v.path}>
                 {v.path}
@@ -584,7 +595,7 @@ export function ConditionInspector({
           </select>
         </Field>
 
-        <Field label="Test">
+        <Field label={tr("stepInspector.test")}>
           <select
             className={inputClass}
             value={condition.operator}
@@ -599,7 +610,10 @@ export function ConditionInspector({
         </Field>
 
         {needsValue ? (
-          <Field label="Value" hint="A fixed value, or another field to compare against.">
+          <Field
+            label={tr("stepInspector.value")}
+            hint={tr("stepInspector.aFixedValueOrAnotherField")}
+          >
             <input
               className={inputClass}
               value={condition.value}
@@ -651,26 +665,24 @@ export function LoopInspector({
         </span>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-teal-700 dark:text-teal-300">
-            Keep repeating
+            {tr("stepInspector.keepRepeating")}
           </span>
-          <h3 className="text-[15px] font-bold">A repeat</h3>
+          <h3 className="text-[15px] font-bold">{tr("stepInspector.aRepeat")}</h3>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4">
         <p className="mb-4 text-xs leading-snug text-muted-foreground">
-          The {stepCount === 1 ? "step" : `${stepCount} steps`} inside run over and over while this
-          check passes. It is re-checked before every pass, so something inside the repeat has to
-          change what it looks at — otherwise it never stops.
+          {tr("stepInspector.repeatRuns", { count: stepCount })}
         </p>
 
-        <Field label="Field to look at">
+        <Field label={tr("stepInspector.fieldToLookAt")}>
           <select
             className={inputClass}
             value={loop.condition.field}
             onChange={(e) => set({ field: e.target.value })}
           >
-            <option value="">Choose a field…</option>
+            <option value="">{tr("stepInspector.chooseAField")}</option>
             {available.map((v) => (
               <option key={v.path} value={v.path}>
                 {v.path}
@@ -679,7 +691,7 @@ export function LoopInspector({
           </select>
         </Field>
 
-        <Field label="Keep going while">
+        <Field label={tr("stepInspector.keepGoingWhile")}>
           <select
             className={inputClass}
             value={loop.condition.operator}
@@ -694,7 +706,10 @@ export function LoopInspector({
         </Field>
 
         {needsValue ? (
-          <Field label="Value" hint="A fixed value, or another field to compare against.">
+          <Field
+            label={tr("stepInspector.value")}
+            hint={tr("stepInspector.aFixedValueOrAnotherField")}
+          >
             <input
               className={inputClass}
               value={loop.condition.value}
@@ -705,8 +720,8 @@ export function LoopInspector({
         ) : null}
 
         <Field
-          label="Give up after (required)"
-          hint="How many passes is obviously too many for this loop? There is no default — only you know what this work should cost."
+          label={tr("stepInspector.giveUpAfterRequired")}
+          hint={tr("stepInspector.howManyPassesIsObviouslyToo")}
         >
           <input
             className={inputClass}
@@ -720,23 +735,25 @@ export function LoopInspector({
 
         <div className="mb-4 rounded-lg border border-teal-200 bg-teal-50/60 p-3 dark:border-teal-800 dark:bg-teal-950/40">
           <p className="text-[11.5px] font-semibold text-teal-800 dark:text-teal-300">
-            Inside the repeat you can use {`{{${loop.id}.iteration}}`}
+            {trRich("stepInspector.insideTheRepeatYouCanUse", {
+              iteration: `{{${loop.id}.iteration}}`,
+            })}
           </p>
           <p className="mt-1 text-[11.5px] leading-snug text-teal-800/80 dark:text-teal-300">
-            The pass number, counting from 1. Handy for writing an attempt count, or for building a
-            value that changes each time round.
+            {tr("stepInspector.thePassNumberCountingFrom1")}
           </p>
         </div>
 
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/40">
           <p className="text-[11.5px] font-semibold text-amber-900 dark:text-amber-200">
-            If the check never fails, the run is stopped at{" "}
-            {loop.maxPasses.trim() ? `${loop.maxPasses} passes` : "the limit you set"}
+            {trRich("stepInspector.ifTheCheckNeverFailsThe", {
+              set: loop.maxPasses.trim()
+                ? `${loop.maxPasses} passes`
+                : tr("stepInspector.theLimitYouSet"),
+            })}
           </p>
           <p className="mt-1 text-[11.5px] leading-snug text-amber-900/80 dark:text-amber-200">
-            An automation runs inside the save that triggered it, so a repeat that cannot end holds
-            the record open. Hitting the limit marks the whole run failed rather than letting it
-            look like it finished.
+            {tr("stepInspector.anAutomationRunsInsideTheSave")}
           </p>
         </div>
       </div>

@@ -11,6 +11,7 @@
 
 import { type AutomationHook, type HookEvent, newHook } from "../automation/model";
 import type { StateFlow } from "./workflow-flow";
+import { tr } from "../../i18n/translate";
 
 /**
  * The hooks a rule can be judged at. The generated application reads a rule's
@@ -43,75 +44,130 @@ export interface HookChoice {
 export const HOOK_CHOICES: readonly HookChoice[] = [
   {
     event: "beforeCreate",
-    label: "Before a record is created",
-    hint: "Check or prepare it.",
+    get label() {
+      return tr("workflowHooks.beforeARecordIsCreated");
+    },
+    get hint() {
+      return tr("workflowHooks.checkOrPrepareIt");
+    },
     group: "Writes",
   },
   {
     event: "afterCreate",
-    label: "After a record is created",
-    hint: "React to the new record.",
+    get label() {
+      return tr("workflowHooks.afterARecordIsCreated");
+    },
+    get hint() {
+      return tr("workflowHooks.reactToTheNewRecord");
+    },
     group: "Writes",
   },
   {
     event: "beforeUpdate",
-    label: "Before a record is changed",
-    hint: "Check the change.",
+    get label() {
+      return tr("workflowHooks.beforeARecordIsChanged");
+    },
+    get hint() {
+      return tr("workflowHooks.checkTheChange");
+    },
     group: "Writes",
   },
   {
     event: "afterUpdate",
-    label: "After a record is changed",
-    hint: "Audit or notify.",
+    get label() {
+      return tr("workflowHooks.afterARecordIsChanged");
+    },
+    get hint() {
+      return tr("workflowHooks.auditOrNotify");
+    },
     group: "Writes",
   },
   {
     event: "beforeDelete",
-    label: "Before a record is deleted",
+    get label() {
+      return tr("workflowHooks.beforeARecordIsDeleted");
+    },
     hint: "Block or confirm it.",
     group: "Writes",
   },
   {
     event: "afterDelete",
-    label: "After a record is deleted",
-    hint: "Clean up after it.",
+    get label() {
+      return tr("workflowHooks.afterARecordIsDeleted");
+    },
+    get hint() {
+      return tr("workflowHooks.cleanUpAfterIt");
+    },
     group: "Writes",
   },
   {
     event: "customValidate",
-    label: "On any write",
-    hint: "Cross-field business checks.",
+    get label() {
+      return tr("workflowHooks.onAnyWrite");
+    },
+    get hint() {
+      return tr("workflowHooks.crossFieldBusinessChecks");
+    },
     group: "Writes",
   },
   {
     event: "beforeRead",
-    label: "Before one record is read",
-    hint: "Guard a single read.",
+    get label() {
+      return tr("workflowHooks.beforeOneRecordIsRead");
+    },
+    get hint() {
+      return tr("workflowHooks.guardASingleRead");
+    },
     group: "Reads",
   },
   {
     event: "afterRead",
-    label: "After one record is read",
-    hint: "Redact or enrich it.",
+    get label() {
+      return tr("workflowHooks.afterOneRecordIsRead");
+    },
+    get hint() {
+      return tr("workflowHooks.redactOrEnrichIt");
+    },
     group: "Reads",
   },
-  { event: "beforeQuery", label: "Before a query runs", hint: "Scope the query.", group: "Reads" },
+  {
+    event: "beforeQuery",
+    get label() {
+      return tr("workflowHooks.beforeAQueryRuns");
+    },
+    get hint() {
+      return tr("workflowHooks.scopeTheQuery");
+    },
+    group: "Reads",
+  },
   {
     event: "afterQuery",
-    label: "After a query runs",
-    hint: "Post-process the rows.",
+    get label() {
+      return tr("workflowHooks.afterAQueryRuns");
+    },
+    get hint() {
+      return tr("workflowHooks.postProcessTheRows");
+    },
     group: "Reads",
   },
   {
     event: "beforeList",
-    label: "Before a list is built",
-    hint: "Filtering, sorting, paging.",
+    get label() {
+      return tr("workflowHooks.beforeAListIsBuilt");
+    },
+    get hint() {
+      return tr("workflowHooks.filteringSortingPaging");
+    },
     group: "Reads",
   },
   {
     event: "afterList",
-    label: "After a list is built",
-    hint: "Post-process a page.",
+    get label() {
+      return tr("workflowHooks.afterAListIsBuilt");
+    },
+    get hint() {
+      return tr("workflowHooks.postProcessAPage");
+    },
     group: "Reads",
   },
 ];
@@ -214,7 +270,10 @@ export function canBindStatus(event: string): boolean {
 
 /** `To Be Reviewed`, `to-be-reviewed` and `to_be_reviewed` name one state. */
 export function stateToken(name: string): string {
-  return name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 /**
@@ -251,8 +310,7 @@ export function statusFromOperation(operation: string | undefined): string | und
  * nothing to choose.
  */
 export type StatusChoices =
-  | { kind: "machine"; states: Array<{ value: string; label: string }> }
-  | { kind: "default" };
+  { kind: "machine"; states: Array<{ value: string; label: string }> } | { kind: "default" };
 
 export function statusChoicesFor(
   entity: string,

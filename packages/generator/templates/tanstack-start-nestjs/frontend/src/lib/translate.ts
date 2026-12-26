@@ -41,6 +41,19 @@ export function chooseLanguage(code: string): void {
   window.location.reload();
 }
 
+const RIGHT_TO_LEFT = new Set(["ar", "dv", "fa", "he", "ps", "sd", "ug", "ur", "yi"]);
+
+/** Which way a language is written. */
+export function directionOf(code: string): "ltr" | "rtl" {
+  return RIGHT_TO_LEFT.has((code.split("-")[0] ?? "").toLowerCase()) ? "rtl" : "ltr";
+}
+
+/** Say on the page which language it is in and which way it reads. */
+export function markDocumentLanguage(code: string): void {
+  document.documentElement.lang = code;
+  document.documentElement.dir = directionOf(code);
+}
+
 /** A language as its own speakers write it: `fr` → "français". */
 export function languageName(code: string, inLanguage = code): string {
   try {
@@ -52,6 +65,14 @@ export function languageName(code: string, inLanguage = code): string {
 
 let messages: UiMessages = english;
 let language = DEFAULT_LANGUAGE;
+
+/**
+ * The locale to write dates and numbers in: the chosen language's. In the
+ * default language it is left to the browser, which knows the reader's region.
+ */
+export function formatLocale(): string | undefined {
+  return language === DEFAULT_LANGUAGE ? undefined : language;
+}
 
 /**
  * A language's name to put inside the sentence of `key`, in the words that

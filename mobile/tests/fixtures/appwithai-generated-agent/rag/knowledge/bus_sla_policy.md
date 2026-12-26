@@ -1,6 +1,6 @@
 # Sla Policy
 
-How quickly cases must be answered and resolved for a given tier of customer.
+How quickly cases must be answered and resolved for a given tier of customer. It is maintained by the service manager, one for each customer tier, and an account that names it has its cases measured against these response and resolution times. Changing a policy changes what is promised to every account that names it, so agree it first.
 
 ## Finding one
 A Sla Policy is known by **Name**. Ask to find Sla Policy and give that value, then open the match.
@@ -10,13 +10,13 @@ Opened in the **Sla Policy** window, on the **Sla Policy** tab.
 
 ### Policy — The support promise, the account tier it is sold to, and whether it is still offered.
 - **Name**, Text, required — What this policy is called when an account or a case is assigned to it.
-- **Tier**, Choice, required, one of Standard, Premium, Enterprise, Platinum — The customer tier this policy is written for.
+- **Tier**, Choice, required, one of Standard, Premium, Enterprise, Platinum — The customer tier this policy is written for. Accounts of that tier are the ones that should name this policy.
 - **Is Active**, Yes / No, required — Clear this to retire a policy without disturbing the cases already measured against it.
 
 ### Targets — How fast a case must be answered and resolved, and whether the clock stops outside office hours.
 - **First Response Minutes**, Whole number, required — How long a customer may wait to hear from a person, in minutes.
 - **Resolution Hours**, Whole number, required — How long they may wait for the problem to be fixed, in hours.
-- **Business Hours Only**, Yes / No, required — Set when the clock stops overnight and at weekends.
+- **Business Hours Only**, Yes / No, required — Set when the clock stops overnight and at weekends. It changes what a due time means, so tell the customer which applies.
 
 ## Related records
 - Has many Account records.

@@ -226,7 +226,11 @@ export function useEntityMetadata(entity: string, enabled = true) {
   const select = useCallback(
     (meta: { table: any; columns: any[]; window: any }) => ({
       ...meta,
-      table: { ...meta.table, name: labels.name(meta.table?.i18n_key, meta.table?.table_name) },
+      table: {
+        ...meta.table,
+        name: labels.name(meta.table?.i18n_key, meta.table?.table_name),
+        description: labels.text(meta.table?.i18n_key, "about", meta.table?.description),
+      },
       columns: meta.columns.map((column) => localizeField(labels, column)),
     }),
     [labels]
@@ -249,7 +253,11 @@ export function useTableMetadata(entity: string) {
   const labels = useLabels();
   const select = useCallback(
     (table: TableMetadata) =>
-      table && { ...table, name: labels.name(table.i18n_key, table.table_name) },
+      table && {
+        ...table,
+        name: labels.name(table.i18n_key, table.table_name),
+        description: labels.text(table.i18n_key, "about", table.description),
+      },
     [labels]
   );
   return useQuery<TableMetadata>({
@@ -363,11 +371,19 @@ export function useWindowHelp(tableName: string) {
         window: help.window && {
           ...help.window,
           name: labels.name(help.window.i18n_key, tableName),
+          help: labels.text(help.window.i18n_key, "help", help.window.help),
+          description: labels.text(help.window.i18n_key, "description", help.window.description),
         },
-        tabs: help.tabs.map((tab) => ({ ...tab, name: labels.name(tab.i18n_key, tableName) })),
+        tabs: help.tabs.map((tab) => ({
+          ...tab,
+          name: labels.name(tab.i18n_key, tableName),
+          help: labels.text(tab.i18n_key, "help", tab.help),
+          description: labels.text(tab.i18n_key, "description", tab.description),
+        })),
         fields: help.fields.map((field) => ({
           ...field,
           name: labels.name(field.i18n_key, field.column_name),
+          help: labels.text(field.i18n_key, "help", field.help),
         })),
       },
     [labels, tableName]

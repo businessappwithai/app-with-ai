@@ -216,6 +216,13 @@ reports on each (the floor is 3). A report may appear on more than one dashboard
 - Every charted report names both axes, and both must be columns in its
   `SELECT` list (alias them): `chart: bar x: stage y: total`. Use `line` or
   `area` for time, `pie` only up to six slices, `bar` otherwise.
+- **A report names its own columns.** No column of the outermost `SELECT` may
+  carry the name of a column of an entity the report reads, `id` and the audit
+  columns included, and never `SELECT *` (`EML308`). Write the report's own name,
+  by habit the record type and the column: `status AS claim_status`,
+  `id AS claim_id`, `SUM(amount) AS claim_total`. `x:`, `y:` and `ORDER BY` use
+  those names. Columns read inside the query (`WHERE`, joins, `GROUP BY`,
+  subqueries) keep their own.
 - Every report keeps the rules of §7.1 and the `%%report` entry in the syntax
   chunk: it only reads, it filters `deleted_at IS NULL`, it joins on the keys
   directly, and it is one line with `sql:` last.
