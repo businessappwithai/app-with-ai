@@ -107,7 +107,7 @@ function HelpToaster() {
       // whose whole point is that the application stays usable behind it was
       // the thing making three of its controls unclickable. Found by driving
       // it in a browser; nothing in the markup says so.
-      className="fixed right-4 top-20 z-[70] flex max-h-[calc(100vh-6rem)] w-[min(26rem,calc(100vw-2rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+      className="fixed end-4 top-20 z-[70] flex max-h-[calc(100vh-6rem)] w-[min(26rem,calc(100vw-2rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -119,7 +119,7 @@ function HelpToaster() {
           onClick={closeHelp}
           aria-label={t("helpToaster.closeHelp")}
           title={t("helpToaster.closeHelp")}
-          className="-mr-1 -mt-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="-me-1 -mt-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-4 w-4" />
         </button>

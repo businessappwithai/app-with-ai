@@ -7,6 +7,7 @@
  * screens stay in English.
  */
 
+import { DirectionProvider } from "@radix-ui/react-direction";
 import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { getClientLogger } from "@/lib/logger";
 import {
@@ -15,6 +16,8 @@ import {
   setMessages,
   type UiMessages,
   wantedLanguage,
+  directionOf,
+  markDocumentLanguage,
 } from "@/lib/translate";
 
 interface Language {
@@ -49,7 +52,7 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
         if (gone) return;
         const same = sameMessages(messages);
         setMessages(locale, messages);
-        document.documentElement.lang = locale;
+        markDocumentLanguage(locale);
         setLanguage({ locale, locales });
         if (!same) setVersion((before) => before + 1);
       })
@@ -64,7 +67,10 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
   return (
     <LanguageContext.Provider value={language}>
       {/* A new key draws everything below again: `t` is a function, not state. */}
-      <Fragment key={version}>{children}</Fragment>
+      {/* Menus, selects and tooltips open towards the reading direction. */}
+      <DirectionProvider dir={directionOf(language.locale)}>
+        <Fragment key={version}>{children}</Fragment>
+      </DirectionProvider>
     </LanguageContext.Provider>
   );
 }

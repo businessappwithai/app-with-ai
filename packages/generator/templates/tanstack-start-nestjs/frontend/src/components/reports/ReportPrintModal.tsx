@@ -363,7 +363,7 @@ export function ReportPrintModal({
           </DialogTitle>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportPdf}>
-              <Printer className="h-4 w-4 mr-2" />
+              <Printer className="h-4 w-4 me-2" />
               {t("reportPrintModal.exportPdf")}
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportXlsx}>

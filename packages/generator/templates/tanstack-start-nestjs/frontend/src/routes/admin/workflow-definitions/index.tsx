@@ -134,12 +134,12 @@ function WorkflowDefinitionsList() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("workflowDefinitions.runsWhen")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.created2")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("workflowDefinitions.runsWhen")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-start px-4 py-3 font-medium text-muted-foreground">{t("common.created2")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -157,7 +157,7 @@ function WorkflowDefinitionsList() {
                       {d.source === "model" && (
                         <Badge
                           variant="outline"
-                          className="ml-2 text-[10px] border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
+                          className="ms-2 text-[10px] border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
                           title={t("workflowDefinitions.declaredWorkflowSectionModelEdit")}
                         >
                           {t("workflowDefinitions.fromTheModel")}
@@ -192,7 +192,7 @@ function WorkflowDefinitionsList() {
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       {new Date(d.created_at).toLocaleDateString()}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex gap-2 justify-end">
                         {/* Opens this row. It used to send every workflow to
                             the builder's own rail at /admin/automations, which

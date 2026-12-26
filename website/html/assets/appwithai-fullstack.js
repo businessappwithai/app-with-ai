@@ -29972,6 +29972,37 @@ function modelCatalogue(model) {
   return buildCatalogue(rows, flowsOf(model, context));
 }
 
+// packages/generator/src/i18n/shipped.ts
+function translateLabels(english, memory) {
+  const out = {};
+  for (const [key, entry] of Object.entries(english)) {
+    const known = memory[entry.name];
+    if (!known)
+      continue;
+    const [name, plural] = typeof known === "string" ? [known, known] : known;
+    out[key] = entry.plural === undefined ? { name } : { name, plural };
+  }
+  return out;
+}
+function translationSources(english, translated) {
+  const out = {};
+  for (const key of Object.keys(translated.dictionary)) {
+    const source = english.dictionary[key];
+    if (!source)
+      continue;
+    out[`dictionary:${key}`] = source.plural ? `${source.name}
+${source.plural}` : source.name;
+  }
+  for (const file of ["ui", "api"]) {
+    for (const key of Object.keys(translated[file])) {
+      const text = english[file][key] ?? english[file][key.replace(/_[a-z]+$/, "_other")];
+      if (text)
+        out[`${file}:${key}`] = text;
+    }
+  }
+  return out;
+}
+
 // packages/generator/src/reporting/pack.ts
 init_state_field();
 var APP_PASSWORD = "admin123";
@@ -33926,6 +33957,7 @@ async function generateApplication(options) {
       log.event("pipeline.mobile.written", { files });
     }
     await writeI18n(options.outputDir, model, log);
+    await writeLanguages(options.outputDir, await generator.findTemplatesDir(), options.languages, log);
     await writeRuleModel(options.outputDir, model, log);
     await writeModelLogic(options.outputDir, options.sources, log);
     if (options.writeManifestFile !== false) {
@@ -34029,6 +34061,54 @@ async function writeI18n(outputDir, model, log) {
     const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);
     await writeFile(target, serializeMessages(now), "utf-8");
     await writeFile(generated, serializeMessages(words), "utf-8");
+  }
+}
+async function writeLanguages(outputDir, templatesDir, asked, log) {
+  const shipped = join(templatesDir, "tanstack-start-nestjs", "i18n");
+  const locales = asked ?? (await readdir(shipped).catch(() => [])).sort();
+  const json = async (file) => {
+    const text = await readFile(file, "utf-8").catch(() => null);
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch (err) {
+      log.event("pipeline.artifact.write_failed", { artifact: file, err });
+      await writeFile(`${file}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  const written = (folder, locale, name) => join(outputDir, folder, locale, `${name}.json`);
+  const labels = async (file) => parseCatalogue(JSON.stringify(await json(file)));
+  const messages = async (file) => parseMessages(JSON.stringify(await json(file)));
+  const english = {
+    dictionary: await labels(written("i18n", DEFAULT_LOCALE, "dictionary")),
+    ui: await messages(written("i18n", DEFAULT_LOCALE, "ui")),
+    api: await messages(written("i18n", DEFAULT_LOCALE, "api"))
+  };
+  for (const locale of locales) {
+    const from = join(shipped, locale);
+    if (!await readdir(from).catch(() => null)) {
+      throw new Error(`No translations are shipped for the language "${locale}".`);
+    }
+    const next = {
+      dictionary: translateLabels(english.dictionary, await json(join(from, "labels.json"))),
+      ui: await messages(join(from, "ui.json")),
+      api: await messages(join(from, "api.json"))
+    };
+    await mkdir(join(outputDir, "i18n", locale), { recursive: true });
+    await mkdir(join(outputDir, "model", "i18n", locale), { recursive: true });
+    const now = { ...next };
+    const dictionary = written(join("model", "i18n"), locale, "dictionary");
+    now.dictionary = mergeRegenerated(await labels(dictionary), await labels(written("i18n", locale, "dictionary")), next.dictionary);
+    await writeFile(written("i18n", locale, "dictionary"), serializeCatalogue(now.dictionary), "utf-8");
+    await writeFile(dictionary, serializeCatalogue(next.dictionary), "utf-8");
+    for (const name of ["ui", "api"]) {
+      const target = written("i18n", locale, name);
+      const generated = written(join("model", "i18n"), locale, name);
+      now[name] = mergeMessages(await messages(generated), await messages(target), next[name]);
+      await writeFile(target, serializeMessages(now[name]), "utf-8");
+      await writeFile(generated, serializeMessages(next[name]), "utf-8");
+    }
+    await writeFile(written("i18n", locale, "source"), serializeMessages(translationSources(english, now)), "utf-8");
   }
 }
 async function writeSkills(outputDir, model, options, log = NO_LOG) {

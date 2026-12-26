@@ -344,7 +344,7 @@ function StateGraphView({ mermaid, onEdit }: { mermaid: string; onEdit?: () => v
       <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
         <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> {t('common.initial')}</span>
         <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t('common.terminal')}</span>
-        <span className="ml-auto text-muted-foreground/60">{t('common.statesTransitions', { states: parsed.states.length, transitions: parsed.edges.length })}</span>
+        <span className="ms-auto text-muted-foreground/60">{t('common.statesTransitions', { states: parsed.states.length, transitions: parsed.edges.length })}</span>
       </div>
     </div>
   );
@@ -443,7 +443,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
       <div className="flex items-center justify-between shrink-0 pb-3">
         <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">{t('workflowEdit.editStateDiagram')}</h2>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={onCancel}><X className="h-3.5 w-3.5 mr-1" /> {t('common.cancel')}</Button>
+          <Button variant="outline" size="sm" onClick={onCancel}><X className="h-3.5 w-3.5 me-1" /> {t('common.cancel')}</Button>
           <Button size="sm" onClick={() => onSave(mermaid)} disabled={saving || !hasStates} className="gap-1.5">
             <Save className="h-3.5 w-3.5" /> {t('common.save')}
           </Button>
@@ -536,7 +536,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                 {e.label && <span className="text-muted-foreground/60 truncate max-w-20">: {e.label}</span>}
                 <button
                   onClick={() => removeEdge(i)}
-                  className="ml-auto p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="ms-auto p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -576,7 +576,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 />
                 <Button size="sm" variant="outline" onClick={addEdge} disabled={!newFrom || !newTo || newFrom === newTo} className="h-7 px-2">
-                  <Plus className="h-3 w-3 mr-1" /> {t('common.add')}
+                  <Plus className="h-3 w-3 me-1" /> {t('common.add')}
                 </Button>
               </div>
             </div>
@@ -643,11 +643,11 @@ function StateFlowTransitionsTable({
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.from')}</th>
+              <th className="text-start px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.from')}</th>
               <th className="px-2 py-2" />
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.to')}</th>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.event')}</th>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.allowedRoles')}</th>
+              <th className="text-start px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.to')}</th>
+              <th className="text-start px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.event')}</th>
+              <th className="text-start px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.allowedRoles')}</th>
               {!readOnly && <th className="px-3 py-2" />}
             </tr>
           </thead>
@@ -682,7 +682,7 @@ function StateFlowTransitionsTable({
                         </div>
                         <div className="flex gap-1.5">
                           <Button size="sm" variant="default" onClick={() => saveRoles(edge.from, edge.to)} disabled={saving} className="h-6 text-xs px-2">
-                            <Save className="h-3 w-3 mr-1" /> {t('common.save')}
+                            <Save className="h-3 w-3 me-1" /> {t('common.save')}
                           </Button>
                           <Button size="sm" variant="ghost" onClick={cancelEditing} className="h-6 text-xs px-2">
                             {t('common.cancel')}
@@ -696,7 +696,7 @@ function StateFlowTransitionsTable({
                         ) : (
                           edgeRoles.map((role) => (
                             <span key={role} className="inline-flex items-center text-xs px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
-                              <Shield className="h-2.5 w-2.5 mr-0.5" />{role}
+                              <Shield className="h-2.5 w-2.5 me-0.5" />{role}
                             </span>
                           ))
                         )}
@@ -704,7 +704,7 @@ function StateFlowTransitionsTable({
                     )}
                   </td>
                   {!readOnly && (
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="px-3 py-1.5 text-end">
                       {!isEditing && (
                         <Button
                           size="sm"
@@ -743,7 +743,7 @@ function StepConnector({ onAddRule }: { onAddRule?: () => void }) {
       {onAddRule && (
         <button
           onClick={onAddRule}
-          className="absolute top-1/2 -translate-y-1/2 left-1/2 ml-6 opacity-0 group-hover:opacity-100 transition-opacity
+          className="absolute top-1/2 -translate-y-1/2 left-1/2 ms-6 opacity-0 group-hover:opacity-100 transition-opacity
                      flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40
                      border border-amber-200/60 dark:border-amber-800 rounded-full px-2 py-0.5 font-medium"
           title={t('workflowEdit.insertRuleCheckHere')}
@@ -1082,7 +1082,7 @@ function WorkflowDefinitionDetail() {
                 )}
               </div>
               {wf.description && (
-                <p className="text-muted-foreground text-sm ml-8">{wf.description}</p>
+                <p className="text-muted-foreground text-sm ms-8">{wf.description}</p>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -1143,7 +1143,7 @@ function WorkflowDefinitionDetail() {
                 <div key={stateInfo.state} className="flex items-center gap-3">
                   <div className="flex-1">
                     <span className="text-sm font-medium">{stateInfo.state}</span>
-                    <span className="text-xs text-muted-foreground ml-2">
+                    <span className="text-xs text-muted-foreground ms-2">
                       ({t("common.recordCount", { count: Number(stateInfo.records) })})
                     </span>
                   </div>
@@ -1186,9 +1186,9 @@ function WorkflowDefinitionDetail() {
                 className="bg-amber-600 hover:bg-amber-700 text-white rounded-none"
               >
                 {saveMermaidMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
                 ) : (
-                  <Save className="h-4 w-4 mr-2" />
+                  <Save className="h-4 w-4 me-2" />
                 )}
                 {t('workflowEdit.migrateSave')}
               </Button>
@@ -1261,7 +1261,7 @@ function WorkflowDefinitionDetail() {
                 {t('workflowEdit.ruleGatesFor', { entity: fmt(wf.entity_name), operation: wf.operation })}
                 <Link
                   to="/admin/rules"
-                  className="ml-auto text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 hover:underline normal-case tracking-normal font-normal"
+                  className="ms-auto text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 hover:underline normal-case tracking-normal font-normal"
                 >
                   {t('workflowEdit.viewAllRules')}
                 </Link>
@@ -1410,7 +1410,7 @@ function WorkflowDefinitionDetail() {
                     <span className="text-foreground/80 group-hover:text-amber-800 font-medium truncate max-w-[130px]">
                       {rule.ruleName}
                     </span>
-                    <ExternalLink className="h-3 w-3 text-muted-foreground/70 group-hover:text-amber-500 ml-1 shrink-0" />
+                    <ExternalLink className="h-3 w-3 text-muted-foreground/70 group-hover:text-amber-500 ms-1 shrink-0" />
                   </Link>
                 ))}
               </div>

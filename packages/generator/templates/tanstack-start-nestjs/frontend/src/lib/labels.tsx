@@ -17,6 +17,7 @@ import type { FieldMetadata } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
 import { getClientLogger } from "@/lib/logger";
 import { pluralLabel } from "@/lib/plural-label";
+import { markDocumentLanguage } from "@/lib/translate";
 import { wantedLanguage } from "@/lib/translate";
 
 interface LabelEntry {
@@ -100,7 +101,7 @@ export function LabelProvider({ children }: { children: ReactNode }) {
 
   const locale = data?.locale;
   useEffect(() => {
-    if (locale) document.documentElement.lang = locale;
+    if (locale) markDocumentLanguage(locale);
   }, [locale]);
 
   const entries = data?.entries;

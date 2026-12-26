@@ -183,12 +183,12 @@ function FieldLayoutDetailPage() {
           <div className="flex items-center gap-2">
             {!editing ? (
               <Button variant="default" size="sm" onClick={() => setEditing(true)}>
-                <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                <Pencil className="h-3.5 w-3.5 me-1.5" />
                 {t("fieldLayout.editLayout")}
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
-                <X className="h-3.5 w-3.5 mr-1.5" />
+                <X className="h-3.5 w-3.5 me-1.5" />
                 {t("common.cancel")}
               </Button>
             )}
@@ -208,7 +208,7 @@ function FieldLayoutDetailPage() {
           <span className="text-sm font-medium text-muted-foreground">{t("fieldLayout.tab2")}</span>
           <Badge variant="secondary">{tabName}</Badge>
         </div>
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex items-center gap-2 ms-auto">
           <span className="text-xs text-muted-foreground">{t("fieldLayout.entity")}</span>
           <Badge variant="outline" className="text-xs">{tableName}</Badge>
         </div>
@@ -301,7 +301,7 @@ function FieldLayoutViewMode({
                 )}
               </>
             )}
-            <span className="text-xs text-muted-foreground ml-auto">
+            <span className="text-xs text-muted-foreground ms-auto">
               {t("common.fieldCount", { count: gFields.length })}
             </span>
           </div>
@@ -316,13 +316,13 @@ function FieldLayoutViewMode({
                   <GripVertical className="h-3.5 w-3.5 text-muted-foreground/30" />
                   <div className="flex-1 min-w-0">
                     <span className="font-medium">{field.name}</span>
-                    {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
-                    <span className="text-xs text-muted-foreground ml-2">{field.column_name}</span>
+                    {field.is_mandatory && <span className="text-red-500 ms-0.5">*</span>}
+                    <span className="text-xs text-muted-foreground ms-2">{field.column_name}</span>
                   </div>
                   <Badge variant="outline" className="text-xs">
                     {field.reference_name ?? "—"}
                   </Badge>
-                  <span className="text-xs text-muted-foreground w-10 text-right">#{field.seq_no}</span>
+                  <span className="text-xs text-muted-foreground w-10 text-end">#{field.seq_no}</span>
                   {field.is_displayed ? (
                     <Eye className="h-3.5 w-3.5 text-emerald-500" />
                   ) : (

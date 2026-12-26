@@ -41,6 +41,19 @@ export function chooseLanguage(code: string): void {
   window.location.reload();
 }
 
+const RIGHT_TO_LEFT = new Set(["ar", "dv", "fa", "he", "ps", "sd", "ug", "ur", "yi"]);
+
+/** Which way a language is written. */
+export function directionOf(code: string): "ltr" | "rtl" {
+  return RIGHT_TO_LEFT.has((code.split("-")[0] ?? "").toLowerCase()) ? "rtl" : "ltr";
+}
+
+/** Say on the page which language it is in and which way it reads. */
+export function markDocumentLanguage(code: string): void {
+  document.documentElement.lang = code;
+  document.documentElement.dir = directionOf(code);
+}
+
 /** A language as its own speakers write it: `fr` → "français". */
 export function languageName(code: string, inLanguage = code): string {
   try {

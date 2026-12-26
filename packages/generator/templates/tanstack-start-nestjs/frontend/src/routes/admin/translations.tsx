@@ -136,7 +136,7 @@ function TranslationsPage() {
               </label>
             )}
             <Button variant="outline" onClick={() => setAdding((open) => !open)} aria-expanded={adding}>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="me-2 h-4 w-4" />
               {t("translations.addLanguage")}
             </Button>
           </div>
@@ -295,7 +295,7 @@ function Texts({ locale, onRemove }: { locale: string; onRemove: () => void }) {
             })}
             onClick={onRemove}
           >
-            <Trash2 className="mr-2 h-4 w-4" />
+            <Trash2 className="me-2 h-4 w-4" />
             {t("translations.removeLanguage", {
               language: languageNameIn("translations.removeLanguage", locale),
             })}
@@ -303,7 +303,7 @@ function Texts({ locale, onRemove }: { locale: string; onRemove: () => void }) {
         )}
         {counts.all > counts.missing && (
           <Button variant="outline" onClick={() => setClearing(true)} aria-expanded={clearing}>
-            <Trash2 className="mr-2 h-4 w-4" />
+            <Trash2 className="me-2 h-4 w-4" />
             {t("translations.clearAll")}
           </Button>
         )}
@@ -339,7 +339,7 @@ function Texts({ locale, onRemove }: { locale: string; onRemove: () => void }) {
 
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50 text-left text-muted-foreground">
+          <thead className="border-b border-border bg-muted/50 text-start text-muted-foreground">
             <tr>
               <th className="w-5/12 px-4 py-2 font-medium">{t("translations.defaultText")}</th>
               <th className="px-4 py-2 font-medium">{t("translations.translation")}</th>
@@ -483,15 +483,15 @@ function Sheet({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={excel} disabled={listed.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="me-2 h-4 w-4" />
             {t("translations.downloadExcel")}
           </Button>
           <Button variant="outline" onClick={csv} disabled={listed.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="me-2 h-4 w-4" />
             {t("translations.downloadCsv")}
           </Button>
           <Button onClick={() => input.current?.click()} disabled={save.isPending}>
-            <Upload className="mr-2 h-4 w-4" />
+            <Upload className="me-2 h-4 w-4" />
             {t("translations.upload")}
           </Button>
           <input
@@ -516,7 +516,7 @@ function Sheet({
           <div className="flex gap-2">
             {read.plan.writes.length > 0 && (
               <Button onClick={() => save.mutate(read.plan)} disabled={save.isPending}>
-                {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {save.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                 {t("common.save")}
               </Button>
             )}
@@ -532,7 +532,7 @@ function Sheet({
           <p className="font-medium text-destructive">
             {t("translations.sheetRefused", { count: refused.length })}
           </p>
-          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5">
+          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto ps-5">
             {refused.map((each) => (
               <li key={`${each.file}:${each.key}`}>
                 <span className="font-mono text-xs">{each.key}</span> {each.message}

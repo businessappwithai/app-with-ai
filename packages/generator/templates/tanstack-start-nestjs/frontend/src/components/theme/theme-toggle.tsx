@@ -53,7 +53,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       </summary>
       <div
         role="menu"
-        className="absolute right-0 z-[80] mt-1 w-36 overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+        className="absolute end-0 z-[80] mt-1 w-36 overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
       >
         {THEMES.map((option) => (
           <button
@@ -63,7 +63,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             aria-checked={theme === option.value}
             onClick={() => choose(option.value)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               theme === option.value
                 ? "bg-primary/10 font-medium text-primary"
                 : "hover:bg-muted hover:text-foreground"

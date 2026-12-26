@@ -345,7 +345,7 @@ function MetadataPanel({
   );
 
   return (
-    <div className="w-72 flex-shrink-0 border-l border-border bg-muted/20 overflow-auto">
+    <div className="w-72 flex-shrink-0 border-s border-border bg-muted/20 overflow-auto">
       <div className="p-4 border-b border-border bg-gradient-to-r from-primary/10 to-primary/5">
         <div className="flex items-center gap-2 mb-1">
           <Info className="w-4 h-4 text-primary" />

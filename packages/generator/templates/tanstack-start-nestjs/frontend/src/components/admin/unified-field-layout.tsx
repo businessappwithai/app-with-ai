@@ -379,12 +379,12 @@ function GroupPanel({
                   >
                     {isSummary ? (
                       <>
-                        <Star className="h-2.5 w-2.5 mr-0.5" />
+                        <Star className="h-2.5 w-2.5 me-0.5" />
                         {t("fieldLayout.summary")}
                       </>
                     ) : (
                       <>
-                        <Columns className="h-2.5 w-2.5 mr-0.5" />
+                        <Columns className="h-2.5 w-2.5 me-0.5" />
                         {colsLabel}
                       </>
                     )}
@@ -858,7 +858,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
             <button
               onClick={() => setMode("grid")}
               className={cn(
-                "px-4 py-1.5 text-sm font-medium transition-colors border-l border-border",
+                "px-4 py-1.5 text-sm font-medium transition-colors border-s border-border",
                 mode === "grid"
                   ? "bg-primary text-primary-foreground"
                   : "bg-background text-muted-foreground hover:bg-muted"

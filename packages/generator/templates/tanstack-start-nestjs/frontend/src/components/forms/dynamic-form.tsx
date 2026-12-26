@@ -443,7 +443,7 @@ function FieldRenderer({
               className={cn("text-sm font-medium", error && "text-destructive")}
             >
               {fieldLabel}
-              {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
+              {field.is_mandatory && <span className="text-red-500 ms-0.5">*</span>}
             </Label>
             <FieldTypeBadge field={field} />
             {isDisabled && (
@@ -716,7 +716,7 @@ function FieldRenderer({
                       className={cn("text-sm", error && "text-destructive")}
                     >
                       {fieldLabel}
-                      {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
+                      {field.is_mandatory && <span className="text-red-500 ms-0.5">*</span>}
                     </Label>
                     <FieldTypeBadge field={field} />
                   </div>

@@ -209,15 +209,15 @@ function generateColumns(
         <Button
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          className="-ml-4 h-8"
+          className="-ms-4 h-8"
         >
           <span title={field.description ?? undefined}>{field.name}</span>
           {column.getIsSorted() === "asc" ? (
-            <ArrowUp className="ml-2 h-4 w-4" />
+            <ArrowUp className="ms-2 h-4 w-4" />
           ) : column.getIsSorted() === "desc" ? (
-            <ArrowDown className="ml-2 h-4 w-4" />
+            <ArrowDown className="ms-2 h-4 w-4" />
           ) : (
-            <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />
+            <ArrowUpDown className="ms-2 h-4 w-4 opacity-50" />
           )}
         </Button>
       );
@@ -722,13 +722,13 @@ export function DynamicTable({
       {/* Search */}
       <div className="flex items-center justify-between gap-2">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={t("table.search")}
             aria-label={t("table.searchRows")}
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
-            className="pl-8"
+            className="ps-8"
           />
         </div>
         <Button
@@ -739,7 +739,7 @@ export function DynamicTable({
           data-testid="export-csv"
           aria-label={t("table.downloadListCsv")}
         >
-          <Download className="mr-2 h-4 w-4" />
+          <Download className="me-2 h-4 w-4" />
           {isExporting ? t("table.exporting") : "CSV"}
         </Button>
         {/* Record Count - Moved above table */}

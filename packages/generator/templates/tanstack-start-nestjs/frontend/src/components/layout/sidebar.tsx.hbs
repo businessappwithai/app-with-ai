@@ -362,7 +362,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
            sidebar in a drawer over the screen (`inDrawer`). */
         inDrawer
           ? 'flex w-full flex-1 flex-col bg-background'
-          : 'relative hidden flex-col border-r bg-background md:flex',
+          : 'relative hidden flex-col border-e bg-background md:flex',
         !inDrawer && (isCollapsed ? 'w-16' : 'w-64'),
         'transition-all duration-300',
         className
@@ -370,7 +370,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
     >
       {/* Header */}
       {/* In the drawer, room on the right for its Close button. */}
-      <div className={cn('flex h-16 items-center justify-between border-b px-4', inDrawer && 'pr-12')}>
+      <div className={cn('flex h-16 items-center justify-between border-b px-4', inDrawer && 'pe-12')}>
         {!isCollapsed && (
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
@@ -407,7 +407,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
       {!isCollapsed && (
         <div className="border-b px-3 py-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               ref={inputRef}
               type="text"
@@ -415,7 +415,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
               placeholder={t('sidebar.searchScreens')}
-              className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-8 text-sm outline-none focus:border-primary"
+              className="h-9 w-full rounded-md border border-input bg-background ps-8 pe-8 text-sm outline-none focus:border-primary"
               /* Combobox semantics, so a screen reader is told there is a list
                  below and which row is current — without them this is an input
                  that mysteriously changes the page when you press Enter. */
@@ -438,7 +438,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
                   inputRef.current?.focus();
                 }}
                 aria-label={t('sidebar.clearTheSearch')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -523,8 +523,8 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={page.title}
                   >
-                    <page.icon className={cn('h-4 w-4 shrink-0', !isCollapsed && 'mr-2')} />
-                    {!isCollapsed && <span className="flex-1 truncate text-left">{page.title}</span>}
+                    <page.icon className={cn('h-4 w-4 shrink-0', !isCollapsed && 'me-2')} />
+                    {!isCollapsed && <span className="flex-1 truncate text-start">{page.title}</span>}
                   </Button>
                 );
                 if (!isCollapsed) return btn;
@@ -583,7 +583,7 @@ function SearchResultRow({
       onMouseEnter={onHover}
       onClick={onChoose}
       className={cn(
-        'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors',
+        'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors',
         isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
       )}
     >
@@ -627,11 +627,11 @@ function NavItemRow({ item, isActive, isCollapsed, fallback }: NavItemRowProps) 
       {/* `Icon` resolves a lucide id or renders an uploaded `data:` image; the
           fallback is for a dictionary row that names neither. */}
       {item.icon ? (
-        <Icon name={item.icon} size={16} className={cn(!isCollapsed && 'mr-2')} />
+        <Icon name={item.icon} size={16} className={cn(!isCollapsed && 'me-2')} />
       ) : (
-        <Fallback className={cn('h-4 w-4', !isCollapsed && 'mr-2')} />
+        <Fallback className={cn('h-4 w-4', !isCollapsed && 'me-2')} />
       )}
-      {!isCollapsed && <span className="flex-1 truncate text-left">{item.title}</span>}
+      {!isCollapsed && <span className="flex-1 truncate text-start">{item.title}</span>}
     </Button>
   );
 

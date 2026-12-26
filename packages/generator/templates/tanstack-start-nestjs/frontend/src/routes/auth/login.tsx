@@ -140,7 +140,7 @@ function LoginPage() {
           stored per browser rather than on the account, so there is nothing to
           wait for a session for — and the first screen of the application is a
           poor one to have no say over. */}
-      <div className="absolute right-4 top-4 flex items-center gap-1">
+      <div className="absolute end-4 top-4 flex items-center gap-1">
         <LanguagePicker />
         <ThemeToggle />
       </div>
@@ -180,14 +180,14 @@ function LoginPage() {
                 {t('login.emailAddress')}
               </Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 bg-background/80 backdrop-blur-sm border-border/60"
+                  className="ps-10 bg-background/80 backdrop-blur-sm border-border/60"
                   disabled={isPending || !ready}
                   autoComplete="email"
                   required
@@ -201,14 +201,14 @@ function LoginPage() {
                 {t('common.password')}
               </Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="password"
                   type="password"
                   placeholder={BULLET.repeat(8)}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 bg-background/80 backdrop-blur-sm border-border/60"
+                  className="ps-10 bg-background/80 backdrop-blur-sm border-border/60"
                   disabled={isPending || !ready}
                   autoComplete="current-password"
                   required
@@ -218,7 +218,7 @@ function LoginPage() {
 
             {/* Remember Me & Forgot Password */}
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-2 rtl:space-x-reverse">
                 <Checkbox
                   id="remember"
                   checked={rememberMe}
@@ -248,12 +248,12 @@ function LoginPage() {
             >
               {isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" />
                   {t('login.signingIn')}
                 </>
               ) : (
                 <>
-                  <LogIn className="mr-2 h-4 w-4" />
+                  <LogIn className="me-2 h-4 w-4" />
                   {t('login.signIn')}
                 </>
               )}
@@ -303,7 +303,7 @@ function LoginPage() {
                         setEmail(account.email);
                         setPassword(demoPassword);
                       }}
-                      className="w-full text-left rounded-md border border-border/60 bg-muted/40 px-3 py-2 transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="w-full text-start rounded-md border border-border/60 bg-muted/40 px-3 py-2 transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <span className="block text-sm font-semibold text-foreground">{account.role}</span>
                       <span className="block font-mono text-xs text-muted-foreground break-all">{account.email}</span>

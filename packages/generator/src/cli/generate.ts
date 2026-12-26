@@ -535,6 +535,10 @@ program
     "--with-mobile",
     "Accepted for older scripts: the phone app is included unless --no-mobile is given"
   )
+  .option(
+    "--languages <codes>",
+    "Languages to translate the application into, comma separated (default: every one shipped; none: English only)"
+  )
   .option("--with-headless", "Include the MCP 2026-07-28 headless server module (POST /api/mcp)")
   .option(
     "--records-per-entity <count>",
@@ -840,6 +844,13 @@ program
         skipTests: options.tests === false,
         chat: options.withChat === true,
         mobile: options.mobile !== false,
+        languages:
+          typeof options.languages === "string"
+            ? options.languages
+                .split(",")
+                .map((c: string) => c.trim())
+                .filter((c: string) => c && c !== "none" && c !== "en")
+            : undefined,
         headless: options.withHeadless === true,
         vendorReporting: options.vendorReporting !== false,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,

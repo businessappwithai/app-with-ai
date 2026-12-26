@@ -556,7 +556,7 @@ export function ADListShell({
           </span>
         ))}
         {activeFilterCount > 0 && (
-          <span className="text-xs text-muted-foreground ml-1">({t("common.filteredCount", { total: totalCount })})</span>
+          <span className="text-xs text-muted-foreground ms-1">({t("common.filteredCount", { total: totalCount })})</span>
         )}
         <WindowHelpButton
           tableName={helpTableNameFromEndpoint(level.endpoint)}
@@ -566,7 +566,7 @@ export function ADListShell({
           <Button
             size="sm"
             variant={waitingForMe ? "default" : "outline"}
-            className="ml-auto h-7 gap-1 text-xs"
+            className="ms-auto h-7 gap-1 text-xs"
             aria-pressed={waitingForMe}
             data-testid="waiting-for-me"
             onClick={() => {

@@ -146,7 +146,7 @@ function EditRulePage() {
             <div className="flex items-center gap-4">
               <Link to="/admin/rules">
                 <Button variant="ghost" size="sm" className="rounded-none">
-                  <ArrowLeft className="h-4 w-4 mr-1" />
+                  <ArrowLeft className="h-4 w-4 me-1" />
                   {t("common.back")}
                 </Button>
               </Link>
@@ -281,9 +281,9 @@ function EditRulePage() {
               className="bg-foreground text-background hover:bg-foreground/90 rounded-none px-8"
             >
               {updateMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 me-2 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-2" />
+                <Save className="h-4 w-4 me-2" />
               )}
               {updateMutation.isPending ? t("common.saving2") : t("common.saveChanges")}
             </Button>

@@ -162,12 +162,12 @@ function AdminRulesPage() {
                 disabled={isLoading}
                 className="border-2 border-foreground hover:bg-foreground hover:text-background transition-colors rounded-none"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`h-4 w-4 me-2 ${isLoading ? "animate-spin" : ""}`} />
                 {t("common.refresh")}
               </Button>
               <Link to="/admin/rules/new">
                 <Button className="bg-foreground text-background hover:bg-foreground/90 rounded-none">
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 me-2" />
                   {t("rules.newRule")}
                 </Button>
               </Link>
@@ -179,18 +179,18 @@ function AdminRulesPage() {
       <div className="max-w-7xl mx-auto px-8 py-12">
         {/* Stats Cards */}
         <section className="mb-12">
-          <div className="grid grid-cols-4 gap-0 border-l border-r border-foreground">
-            <div className="border-t border-b border-foreground border-r p-6 bg-muted/40">
+          <div className="grid grid-cols-4 gap-0 border-s border-e border-foreground">
+            <div className="border-t border-b border-foreground border-e p-6 bg-muted/40">
               <p className="text-sm uppercase tracking-widest text-muted-foreground mb-2">{t("rules.totalRules")}</p>
               <p className="text-4xl font-bold text-foreground">{rules?.length || 0}</p>
             </div>
-            <div className="border-t border-b border-foreground border-r p-6 bg-muted/40">
+            <div className="border-t border-b border-foreground border-e p-6 bg-muted/40">
               <p className="text-sm uppercase tracking-widest text-muted-foreground mb-2">{t("common.active")}</p>
               <p className="text-4xl font-bold text-emerald-700 dark:text-emerald-300">
                 {rules?.filter((r) => r.isActive).length || 0}
               </p>
             </div>
-            <div className="border-t border-b border-foreground border-r p-6 bg-muted/40">
+            <div className="border-t border-b border-foreground border-e p-6 bg-muted/40">
               <p className="text-sm uppercase tracking-widest text-muted-foreground mb-2">{t("common.inactive")}</p>
               <p className="text-4xl font-bold text-muted-foreground/70">
                 {rules?.filter((r) => !r.isActive).length || 0}
@@ -207,13 +207,13 @@ function AdminRulesPage() {
         <section className="mb-8">
           <div className="mb-6 flex gap-4">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
               <Input
                 type="text"
                 placeholder={t("rules.searchRulesNameEntity")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
+                className="ps-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
               />
             </div>
 
@@ -275,7 +275,7 @@ function AdminRulesPage() {
               <div className="col-span-1">{t("common.version")}</div>
               <div className="col-span-1">{t("common.status")}</div>
               <div className="col-span-2">{t("common.updated")}</div>
-              <div className="col-span-1 text-right">{t("common.actions")}</div>
+              <div className="col-span-1 text-end">{t("common.actions")}</div>
             </div>
 
             {filteredRules.map((rule) => (

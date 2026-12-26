@@ -74,7 +74,7 @@ function SystemAuditCard({ record }: { record: AnyRecord }) {
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
           {t("record.systemInformation")}
         </span>
-        <span className="text-xs text-muted-foreground/60 ml-auto">{t("common.readOnly")}</span>
+        <span className="text-xs text-muted-foreground/60 ms-auto">{t("common.readOnly")}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-3">
         {fields.map(({ label, value }) => (
@@ -286,7 +286,7 @@ function ChildTabTrigger({
     >
       {childTab.label}
       {data?.meta?.total !== undefined && (
-        <Badge variant="secondary" className="ml-2 h-5 min-w-[20px] px-1.5 text-xs">
+        <Badge variant="secondary" className="ms-2 h-5 min-w-[20px] px-1.5 text-xs">
           {data.meta.total}
         </Badge>
       )}
@@ -368,7 +368,7 @@ function SummaryPanel({ fields, record }: { fields: FieldMetadata[]; record: Any
             <span className="text-[10px] text-amber-600/70 dark:text-amber-400 font-medium shrink-0 uppercase tracking-wide">
               {f.name}
             </span>
-            <span className="text-sm font-semibold text-foreground truncate flex-1 text-right">
+            <span className="text-sm font-semibold text-foreground truncate flex-1 text-end">
               <SummaryFieldValue field={f} record={record} />
             </span>
           </div>
@@ -475,7 +475,7 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
                 <span className="text-xs font-medium">
                   {note.userName ?? note.userEmail ?? "unknown"}
                 </span>
-                <time className="text-[11px] text-muted-foreground ml-auto">
+                <time className="text-[11px] text-muted-foreground ms-auto">
                   {new Date(note.at).toLocaleString()}
                 </time>
               </div>
@@ -570,7 +570,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
       <button
         type="button"
         onClick={() => setIsOpen((o) => !o)}
-        className="flex items-center justify-between w-full text-left"
+        className="flex items-center justify-between w-full text-start"
       >
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-muted-foreground" />
@@ -584,7 +584,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
         />
       </button>
 
-      {isOpen && <ol className="relative border-l border-border ml-1.5 space-y-0 mt-3">
+      {isOpen && <ol className="relative border-s border-border ms-1.5 space-y-0 mt-3">
         {events.map((event) => {
           const isEventOpen = expanded === event.id;
           const changedFields = event.changed_fields ?? [];
@@ -592,9 +592,9 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
             changedFields.length > 0 || event.before_value || event.after_value;
 
           return (
-            <li key={event.id} className="ml-4 pb-4">
+            <li key={event.id} className="ms-4 pb-4">
               {/* dot on the timeline */}
-              <span className="absolute -left-[7px] flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background ring-1 ring-border">
+              <span className="absolute -start-[7px] flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background ring-1 ring-border">
                 {auditActionIcon(event.action)}
               </span>
 
@@ -607,7 +607,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
                         {t("record.by", { userName: event.user_name ?? event.user_email })}
                       </span>
                     ) : null}
-                    <time className="text-xs text-muted-foreground ml-auto">
+                    <time className="text-xs text-muted-foreground ms-auto">
                       {new Date(event.timestamp).toLocaleString(undefined, {
                         dateStyle: "short",
                         timeStyle: "short",

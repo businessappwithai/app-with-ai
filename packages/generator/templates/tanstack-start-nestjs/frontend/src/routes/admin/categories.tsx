@@ -245,7 +245,7 @@ function CategoriesPage() {
             </div>
           </div>
           <Button onClick={openCreate} data-testid="new-category">
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="w-4 h-4 me-2" />
             {t('categories.newCategory')}
           </Button>
         </div>
@@ -384,9 +384,9 @@ function CategoriesPage() {
                 <div className="md:col-span-2 flex gap-2">
                   <Button type="submit" disabled={saveMutation.isPending}>
                     {saveMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <Loader2 className="w-4 h-4 me-2 animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4 mr-2" />
+                      <Check className="w-4 h-4 me-2" />
                     )}
                     {editing ? t('categories.saveChanges') : t('categories.createCategory')}
                   </Button>
@@ -413,7 +413,7 @@ function CategoriesPage() {
             <CardContent className="p-0">
               <table className="w-full text-sm" data-testid="categories-table">
                 <thead className="border-b border-border">
-                  <tr className="text-left text-muted-foreground">
+                  <tr className="text-start text-muted-foreground">
                     <th className="px-4 py-2 font-medium">{t('common.name')}</th>
                     <th className="px-4 py-2 font-medium">{t('categories.code')}</th>
                     <th className="px-4 py-2 font-medium">{t('common.description')}</th>
@@ -498,7 +498,7 @@ function CategoriesPage() {
             <CardContent className="p-0">
               <table className="w-full text-sm" data-testid="assignment-table">
                 <thead className="border-b border-border">
-                  <tr className="text-left text-muted-foreground">
+                  <tr className="text-start text-muted-foreground">
                     <th className="px-4 py-2 font-medium">{t('common.entity')}</th>
                     <th className="px-4 py-2 font-medium">{t('common.table')}</th>
                     <th className="px-4 py-2 font-medium w-72">{t('categories.category')}</th>

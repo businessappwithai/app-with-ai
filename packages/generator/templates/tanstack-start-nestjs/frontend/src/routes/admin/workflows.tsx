@@ -169,7 +169,7 @@ function AdminWorkflowsPage() {
               disabled={isLoading}
               className="border-2 border-foreground hover:bg-foreground hover:text-background transition-colors rounded-none"
             >
-              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 me-2 ${isLoading ? 'animate-spin' : ''}`} />
               {t('common.refresh')}
             </Button>
           </div>
@@ -187,7 +187,7 @@ function AdminWorkflowsPage() {
               { label: t('common.failed'), value: (workflows ?? []).filter((w) => w.status === 'error').length, color: 'text-red-700 dark:text-red-300' },
               { label: t('workflowRuns.avgDuration'), value: formatDuration(avgDuration), color: 'text-foreground' },
             ].map((stat, i) => (
-              <div key={stat.label} className={`p-6 bg-muted/40 ${i < 4 ? 'border-r border-foreground' : ''}`}>
+              <div key={stat.label} className={`p-6 bg-muted/40 ${i < 4 ? 'border-e border-foreground' : ''}`}>
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">{stat.label}</p>
                 <p className={`text-4xl font-bold ${stat.color}`}>{stat.value}</p>
               </div>
@@ -198,13 +198,13 @@ function AdminWorkflowsPage() {
         {/* Filters */}
         <section className="mb-6 flex gap-3">
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
               placeholder={t('workflowRuns.searchEntityWorkflowNameRecord')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
+              className="ps-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
             />
           </div>
           <select
@@ -301,7 +301,7 @@ function AdminWorkflowsPage() {
                         <span className="text-xs text-muted-foreground/70 italic">{t('workflowRuns.unnamedRun')}</span>
                       )}
                       {mutations > 0 && (
-                        <div className="text-xs text-muted-foreground mt-0.5 ml-5">
+                        <div className="text-xs text-muted-foreground mt-0.5 ms-5">
                           {t("workflowRuns.mutationsApplied", { count: mutations })}
                         </div>
                       )}

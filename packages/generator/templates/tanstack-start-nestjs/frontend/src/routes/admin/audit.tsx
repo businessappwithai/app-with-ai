@@ -369,7 +369,7 @@ function AuditLogPage() {
           <RefreshCw className="h-3.5 w-3.5" />
           {t("common.refresh")}
         </Button>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {t("common.recordCount", { count: total })}
         </span>
       </div>
@@ -481,7 +481,7 @@ function AuditLogPage() {
                 className="h-8 text-xs text-muted-foreground"
                 onClick={clearFilters}
               >
-                <X className="h-3.5 w-3.5 mr-1" />
+                <X className="h-3.5 w-3.5 me-1" />
                 {t("common.clear")}
               </Button>
             )}
@@ -506,7 +506,7 @@ function AuditLogPage() {
         <span className="font-medium text-foreground">{t("audit.auditLog")}</span>
         <WindowHelpButton windowName="Audit Log" entityLabel={t("audit.auditLog")} />
         {hasFilters && (
-          <span className="text-xs text-muted-foreground ml-1">
+          <span className="text-xs text-muted-foreground ms-1">
             ({t("common.filteredCount", { total: total.toLocaleString() })})
           </span>
         )}
@@ -535,16 +535,16 @@ function AuditLogPage() {
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm border-b border-border">
               <tr>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground whitespace-nowrap">
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground whitespace-nowrap">
                   {t("audit.timestamp")}
                 </th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.user")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.action")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.entity")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.changed2")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.source")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.status")}</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.verify")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("common.user")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("audit.action")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("common.entity")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("audit.changed2")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("audit.source")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("common.status")}</th>
+                <th className="text-start px-4 py-2 font-medium text-muted-foreground">{t("audit.verify")}</th>
                 <th className="w-8" />
               </tr>
             </thead>

@@ -112,6 +112,11 @@ export interface GenerationSettings {
    * `logger-port.ts`. Omitted means silence, never `console`.
    */
   logger?: PipelineLogger;
+  /**
+   * The languages to translate the application into: every one shipped with the
+   * templates unless said otherwise. An empty list leaves it in English.
+   */
+  languages?: string[];
 }
 
 /**
