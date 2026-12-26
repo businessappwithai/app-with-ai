@@ -475,7 +475,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
             levels={[
               { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
               { label: t('adminPages.accessControls'), onClick: onBack },
-              { label: ac?.name ?? 'Loading…' },
+              { label: ac?.name ?? t('common.loading') },
             ]}
           />
         </div>

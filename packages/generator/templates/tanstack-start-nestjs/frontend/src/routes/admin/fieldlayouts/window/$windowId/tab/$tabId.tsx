@@ -148,7 +148,7 @@ function FieldLayoutDetailPage() {
         <ADBreadcrumb levels={[
           { label: t("common.administration"), onClick: nav("/admin") },
           { label: t("adminPages.fieldLayouts"), onClick: nav("/admin/fieldlayouts") },
-          { label: "Loading…" },
+          { label: t("common.loading") },
         ]} />
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (

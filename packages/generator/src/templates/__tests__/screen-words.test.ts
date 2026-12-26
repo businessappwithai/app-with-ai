@@ -70,8 +70,8 @@ describe("the words of the screens", () => {
         const named = [
           ...text.matchAll(/\s(?:title|placeholder|aria-label|label|alt)="([A-Z][a-z]+[^"]*)"/g),
           ...text.matchAll(/\s(?:aria-label|title)="([a-z][^"]*)"/g),
-          // A breadcrumb or a menu entry handed to a component as an object.
-          ...text.matchAll(/\blabel:\s*["']([A-Z][A-Za-z]*(?: [A-Za-z&]+)*)["']/g),
+          // A breadcrumb or a menu entry handed to a component as an object, a fallback included.
+          ...text.matchAll(/\blabel:[^,}\n]*?["']([A-Z][A-Za-z]*(?: [A-Za-z&]+)*(?:…|\.\.\.)?)["']/g),
         ].filter(([, found]) => found !== "FlaskConical"); // the name of an icon, not a word
         return [...drawn, ...named].map(([, found]) => `${file}: ${found}`);
       });
