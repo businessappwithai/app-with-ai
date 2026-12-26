@@ -801,6 +801,9 @@ test.describe("@browser the checker refuses a broken model", () => {
     const model = (entity: string) =>
       [
         "%%meta name: Bad RBAC",
+        "%%meta help: Keeps the register of the customers a trading business sells to, so that the people who raise orders and invoices address each one by its proper trading name.",
+        "%%meta help: A customer is entered once, when a lead becomes a buyer, and is reused on every later order and invoice. Staff search the register before adding a name, because a customer entered twice splits its history and its balance across two records that nobody reconciles.",
+        "%%meta help: Only an administrator may remove a customer, and only once nothing is owed, so that invoices already issued keep pointing at the party that received them.",
         `%%rbac role:administrator on ${entity}.delete`,
         "erDiagram",
         "    Customer {",
@@ -809,6 +812,8 @@ test.describe("@browser the checker refuses a broken model", () => {
         "    }",
         "",
         "%%entity Customer help: A person or organisation that buys from us. Created when a lead converts, and never deleted while an unpaid invoice stands against it.",
+        "%%entity Customer help: Sales staff search this window before entering a new name, and accounts staff read it to confirm who an invoice is addressed to before it is sent out to the buyer.",
+        "%%tab Customer help: Enter the trading name exactly as the customer writes it on their own purchase orders, then save. Search the list first so that the same business is not entered a second time under a slightly different spelling.",
         "%%entity Customer icon: building-2",
         "%%field Customer.name help: The trading name to address on correspondence and to print on an invoice. Not necessarily the registered legal entity.",
         "%%section entity: Customer; name: Details; help: The customer's trading name, as it appears on correspondence and invoices.; rows: name",
