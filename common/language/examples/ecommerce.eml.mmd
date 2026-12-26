@@ -6,6 +6,12 @@
 
 %% ---- Section 1: ERD --------------------------------------------------------
 %%meta name: Store Core
+%%meta help: This application runs an online store: the shoppers who have accounts, the products and categories on the storefront, the orders they place, the payments taken for them and the manual checks on unusually large orders.
+%%meta help: Merchandising keeps the categories and products, with their prices and stock; an order starts as a cart, is placed, paid, packed, shipped and delivered, or ends early as cancelled or refunded.
+%%meta help: Each status is reached only by its button, so an order cannot be shipped before it is paid.
+%%meta help: When an order over five thousand is placed, a review is opened for an order reviewer, who clears or refuses it; the reviewer also works the payments.
+%%meta help: Pricing, discounts and shipping charges follow the store's policy, and the person handling the order enters them, so check the figures before pressing Placed.
+%%meta help: Set up categories and products first, then customers, and treat prices and stock carefully, because order lines copy the price at the moment they are added.
 %%meta kind: erd
 %%meta version: 1.0.0
 %%enum OrderStatus: cart, placed, paid, packed, shipped, delivered, cancelled, refunded
@@ -106,72 +112,120 @@ erDiagram
     %%entity OrderItem parent: Order
     %%entity OrderItem icon: ListOrdered
 
-    %%entity Customer help: A shopper with an account on the store. The account is what carries an order history, a saved address book and a verified contact address, so a customer exists before an order does and outlives every order they place.
+    %%entity Customer help: A shopper with an account on the store.
+    %%entity Customer help: The account is made at sign-up, or by staff on a shopper's behalf, before their first order, and it carries their name, contact details and whether their address has been confirmed.
+    %%entity Customer help: It is worked when a shopper changes a detail or cannot be reached, and it outlives every order they place.
+    %%entity Customer help: Orders hang from the customer, so an account with orders is kept rather than deleted.
+    %%entity Customer help: The record is one person's sign-in, so two accounts for one address would split their history, and the address must be unique.
+    %%entity Customer help: Staff look here first when a shopper phones about an order.
     %%entity Customer icon: CircleUserRound
-    %%field Customer.email help: The address the customer signs in with and where order confirmations, dispatch notices and refunds are sent. Unique across the store — a second account on the same address splits one shopper's history in two.
-    %%field Customer.password_hash help: The stored hash of the customer's password, never the password. Written only by the sign-up and password-reset flows; nothing else reads or displays it.
-    %%field Customer.first_name help: How the customer is greeted in email and on the account page. Kept apart from the surname because most correspondence uses only this half.
-    %%field Customer.last_name help: The family name, used together with the first name on invoices and delivery labels where a full name is required.
-    %%field Customer.phone help: A number the courier can call on the day of delivery. Optional at sign-up, but an order without one is the usual reason a failed delivery cannot be rescued.
-    %%field Customer.is_verified help: Whether the customer has confirmed their email address by following the link sent at sign-up. An unverified account can browse but should not be trusted with order notifications, because the address may belong to somebody else.
+    %%field Customer.email help: The address the shopper signs in with and where order confirmations, dispatch notices and refunds are sent. It must be unique across the store, because a second account on it would split one shopper's history.
+    %%field Customer.password_hash help: The stored hash of the shopper's password, never the password itself. It is written by sign-up and password reset; nobody should type or copy it, and staff never need to read it.
+    %%field Customer.first_name help: How the shopper is greeted in email and on the account page. It is kept apart from the family name because most messages use only this half, so enter the name they go by.
+    %%field Customer.last_name help: The family name, used together with the first name wherever a full name is required, such as on invoices and delivery labels, so enter it exactly as the courier should read it.
+    %%field Customer.phone help: A number the courier can ring on the day of delivery. It may be left empty at sign-up, but an order without one is the usual reason a failed delivery cannot be rescued, so ask for it.
+    %%field Customer.is_verified help: Whether the shopper has confirmed their email address by following the link sent at sign-up. Leave it off until they have; loyalty treatment depends on it, and messages to an unconfirmed address may reach somebody else.
+    %%tab Customer help: Enter the address the shopper signs in with, their first and last name and a phone number if you have one.
+    %%tab Customer help: Before saving, check that the address is not already on another account, and leave the verified switch off until the shopper has followed the confirmation link.
+    %%tab Customer help: Saving completes the record at once, since a customer has no status, and it stays editable.
 
-    %%entity Product help: Something the store sells, priced and counted. A product carries the list price an order line copies at the moment of sale and the stock figure fulfilment works from, which is why it is never deleted once it has been ordered — deactivating it takes it off the storefront and leaves the order history intact.
+    %%entity Product help: Something the store sells, with its price, its stock and whether it is offered.
+    %%entity Product help: A product is added by merchandising before it can be ordered, with a name shoppers recognise and a code the warehouse uses.
+    %%entity Product help: Its price and stock are updated as trading goes on, and it is switched off rather than deleted once it has been ordered, which keeps past orders intact.
+    %%entity Product help: Order lines point at the product and copy its price when they are added.
+    %%entity Product help: A product is one sellable item, not a whole range: each size or colour with its own stock needs its own record.
     %%entity Product icon: Package
-    %%field Product.name help: The product as it appears on the storefront, in search results and on the invoice line. Write it the way a shopper would recognise it, not the way the warehouse labels it.
-    %%field Product.sku help: The stock-keeping unit — the warehouse's own code for this item, and the identifier the store shares with suppliers and couriers. Unique, and it does not change: a reused SKU makes two products indistinguishable in every stock report ever run.
-    %%field Product.description help: What the shopper needs to know before buying — what it is, what is in the box, what it does not include. Optional, though a product without one converts noticeably worse.
-    %%field Product.unit_price help: The current list price, before any discount. An order line copies this figure when the line is created rather than referring to it, so a later price change never rewrites what somebody already agreed to pay.
-    %%field Product.stock_qty help: Units physically available to promise. Fulfilment decrements it when an order is packed, so a figure that drifts from the shelf is what causes an order to be accepted and then cancelled.
-    %%field Product.is_active help: Whether the product is offered for sale. Cleared instead of deleting a discontinued line, which would break every historical order that contains it.
+    %%field Product.name help: The product as shoppers see it on the storefront, in search results and on the invoice line. Write it the way a shopper would recognise it, not the way the warehouse labels it.
+    %%field Product.sku help: The stock-keeping code the warehouse uses for this item and shares with suppliers and couriers. It must be unique, and do not change or reuse it, or stock reports will mix two products up.
+    %%field Product.description help: What a shopper needs to know before buying: what it is, what is in the box and what it does not include. It may be left empty, but a product without one sells noticeably worse.
+    %%field Product.unit_price help: The current list price before any discount. An order line copies it at the moment the line is added, so changing it later never changes what a shopper has already agreed to pay.
+    %%field Product.stock_qty help: Units physically available to promise. Correct it when stock arrives, is damaged or is counted, and reduce it as orders are packed, because a figure that drifts from the shelf leads to accepted orders being cancelled.
+    %%field Product.is_active help: Whether the product is offered for sale. Switch it off for a discontinued line instead of deleting it, which would break every past order that contains it and the reports built on them.
 
-    %%entity Category help: A branch of the storefront's navigation. Categories nest — a category may name another as its parent — so the tree is what a shopper walks down and what the merchandising team reorganises without touching a single product.
+    %%entity Category help: A branch of the storefront's menus that products are filed under.
+    %%entity Category help: Categories are set up by merchandising before products are placed, and may sit under another category, so the storefront forms a tree that a shopper walks down.
+    %%entity Category help: The team reorganises them as the range changes, without touching a single product.
+    %%entity Category help: Products and child categories hang from a category, so move them elsewhere before removing one.
+    %%entity Category help: A category is a place to browse, not a property of an item: brand, size or season belong on the product.
+    %%entity Category help: Every product can be filed under one of them, so a clear tree is what makes the range easy to browse.
     %%entity Category icon: FolderTree
-    %%field Category.name help: The heading shoppers see in navigation and breadcrumbs. Keep it short: it is read in a menu, not in a sentence.
-    %%field Category.parent_id help: The category this one sits under, empty for a top-level branch. This is what makes the navigation a tree rather than a flat list; a category pointing at its own descendant would make it a loop, so it is checked before it is saved.
+    %%field Category.name help: The heading shoppers see in the menus and breadcrumbs. Keep it short, because it is read in a menu rather than in a sentence, and make it distinct from its neighbouring headings.
+    %%field Category.parent_id help: The category this one sits under, left empty for a top-level branch. This is what makes the menu a tree; never choose a category that lies beneath this one, or the tree would loop.
+    %%tab Category help: Enter a short heading, and choose the category it sits under if it is not a top-level branch.
+    %%tab Category help: Before saving, check that the parent is not this category or one beneath it, which would make a loop.
+    %%tab Category help: Saving completes the record at once, and it stays editable, so headings can be renamed without moving products.
+    %%tab Category help: A tidy tree is easier for shoppers to follow than many small branches.
 
-    %%entity Order help: One purchase, from the basket a shopper is still filling to a delivered or refunded transaction. The order carries the money — subtotal, discount, shipping and total — and its status is the single answer to "where is this". It is audited, because the question after any billing dispute is who changed what and when.
-    %%field Order.customer_id help: The shopper this order belongs to. It decides where confirmations are sent and which account the order appears under, and it is fixed once the order is placed.
-    %%field Order.order_number help: The human-readable reference quoted in email, on the invoice and by anyone phoning about the order. Unique, and deliberately not the record's key: it is a number people read out.
-    %%field Order.status help: cart — still being filled and freely editable; placed — submitted and awaiting payment; paid, packed, shipped, delivered — the fulfilment path; cancelled and refunded — the two ways it ends early. Only the moves the fulfilment diagram draws are allowed, so an order cannot ship before it is paid.
-    %%field Order.subtotal help: The order's lines added up at the prices agreed when each was added, before discount and shipping. Added up from the lines, so it follows every change to them.
+    %%entity Order help: One purchase, from the basket a shopper is still filling to a delivered, cancelled or refunded sale.
+    %%entity Order help: An order is opened as a cart for a customer, lines are added, and pressing Placed submits it; it is then pressed Paid, Packed, Shipped and Delivered as the warehouse works it.
+    %%entity Order help: It can be cancelled after being placed, or refunded after payment.
+    %%entity Order help: Delivered, cancelled and refunded orders are locked.
+    %%entity Order help: The order carries the money — subtotal, discount, shipping and total — and every change is audited, because after a billing dispute the question is who changed what and when.
+    %%entity Order help: Placing an order above five thousand opens a review.
+    %%field Order.customer_id help: The shopper this order belongs to. It decides where confirmations are sent and which account shows the order, so set it when the cart is opened and leave it unchanged once the order is placed.
+    %%field Order.order_number help: The reference quoted in email, on the invoice and by anyone phoning about the order. It must be unique; it is deliberately separate from the record's internal key because people read it out aloud.
+    %%field Order.status help: Where the order stands: cart, placed, paid, packed, shipped or delivered along the fulfilment path, or cancelled and refunded where it ends early. Only the status buttons change it, in the permitted order.
+    %%field Order.subtotal help: The order's lines added up at the prices agreed when each was added, before discount and shipping. The screen adds it from the lines, so it follows every change to them and nobody types it.
     %%field Order.subtotal rollup: sum(OrderItem.line_total)
-    %%field Order.discount_amount help: What has been taken off the subtotal — a promotion, a voucher or an agreed goodwill reduction. Held separately from the line prices so a discount is always visible as a decision rather than hidden in the arithmetic.
-    %%field Order.shipping_amount help: What the shopper is charged to have the order delivered, from the shipping band the basket qualifies for. Added after the discount, so a discount never reduces the carriage charge.
-    %%field Order.total_amount help: What the customer actually owes: subtotal less discount, plus shipping. This is the figure payment is taken against, so a payment that does not match it is the first thing reconciliation looks for.
-    %%field Order.placed_at help: When the shopper submitted the order. Empty while it is still a cart, and it is the clock every delivery promise is measured from.
+    %%field Order.discount_amount help: What has been taken off the subtotal: a promotion, a voucher or an agreed goodwill reduction. It is kept apart from line prices so that a discount is visibly a decision, not hidden in arithmetic.
+    %%field Order.shipping_amount help: What the shopper pays to have the order delivered, according to the shipping band the basket qualifies for. It is added after the discount, so a discount never reduces the carriage charge.
+    %%field Order.total_amount help: What the customer actually owes: subtotal less discount, plus shipping. Payment is taken against this figure, so check it before placing the order, and a total above five thousand is reviewed by a person.
+    %%field Order.placed_at help: When the order was submitted. It is empty while the order is still a cart and is stamped by the application when Placed is pressed; delivery promises are measured from this moment.
 
-    %%entity OrderItem help: One product on one order, at the quantity and price agreed. A line has no meaning away from its order — line 2 of order 4417, not line 2 — which is why it is a line item of the order rather than a screen of its own.
-    %%field OrderItem.order_id help: The order this line belongs to. It is what the order's own screen lists the lines by, and the reason a line is never opened on its own.
-    %%field OrderItem.product_id help: What was bought. It is the reference the warehouse picks against, and the only link back from a sale to the product's stock and description.
-    %%field OrderItem.quantity help: How many units of the product this line covers. Multiplied by the unit price to give the line total, and the figure stock is decremented by when the order is packed.
-    %%field OrderItem.unit_price help: The price per unit **as agreed when the line was added**, copied from the product rather than referenced. This is what makes an old order still show the price the customer actually paid after the product's list price has moved.
-    %%field OrderItem.line_total help: Quantity multiplied by unit price, stored rather than recomputed so the order's arithmetic can be audited line by line without re-deriving prices that have since changed.
+    %%entity OrderItem help: One product on one order, at the quantity and price agreed.
+    %%entity OrderItem help: Lines are added while the order is still a cart, one for each product the shopper takes, and they make up the order's subtotal.
+    %%entity OrderItem help: The price is copied from the product when the line is added, so later price changes never rewrite a sale.
+    %%entity OrderItem help: A line has no meaning away from its order, which is why it is listed and edited inside the order rather than on a screen of its own.
+    %%entity OrderItem help: The warehouse picks and packs against the lines, and they are what stock is taken from.
+    %%entity OrderItem help: Each line covers one product only.
+    %%field OrderItem.order_id help: The order this line belongs to. It is filled when you add a line from the order, and it is how the order lists its lines, so a line is never opened on its own.
+    %%field OrderItem.product_id help: What was bought. The warehouse picks against it, and it is the link back from a sale to the product's stock and description, so choose the exact variant the shopper asked for.
+    %%field OrderItem.quantity help: How many units of the product the line covers. Multiply it by the unit price to get the line total, and use it when reducing stock as the order is packed; it must be a whole number.
+    %%field OrderItem.unit_price help: The price for one unit as agreed when the line was added, copied from the product rather than looked up later. This keeps an old order showing what the customer actually paid after prices move.
+    %%field OrderItem.line_total help: The quantity multiplied by the unit price. It is stored so the order's arithmetic can be checked line by line without re-reading prices that may since have changed, so make it agree.
 
-    %%entity Payment help: One attempt to collect money against an order. An order can carry several — a failed card followed by a successful one, a gift card topped up by a card, a refund — so payments are a list rather than a field, and the order is settled only when the captured amounts cover its total.
+    %%entity Payment help: One attempt to collect money for an order.
+    %%entity Payment help: A payment is recorded when money is submitted, and an order may carry several: a failed card followed by a successful one, a gift card topped up by a card, or a later refund.
+    %%entity Payment help: An administrator or order reviewer presses Authorized, Captured, Failed or Refunded as the provider answers.
+    %%entity Payment help: Only captured money counts towards settling the order.
+    %%entity Payment help: Payments hang from their order and are how finance reconciles takings, so one is recorded for each movement of money rather than the earlier one being edited.
+    %%entity Payment help: A wrong figure here shows up at once when the day is reconciled.
     %%entity Payment icon: Wallet
-    %%field Payment.order_id help: The order this money is for. Everything about reconciliation starts here: a payment whose order is missing or already refunded is the exception a finance team chases.
-    %%field Payment.method help: card, paypal, bank_transfer or gift_card. It decides how a refund has to be returned — money goes back the way it came — and how long settlement takes.
-    %%field Payment.status help: pending — submitted, no answer yet; authorized — funds reserved, not taken; captured — money actually collected; failed — declined, and the order stays unpaid; refunded — returned to the customer. Only a captured payment counts towards the order's total.
-    %%field Payment.amount help: The sum this payment moves. It need not equal the order total: part payments, gift-card balances and partial refunds are all normal, which is why settlement is the sum of captured payments rather than a single figure.
-    %%field Payment.captured_at help: When the money was actually taken, as opposed to reserved. Empty until capture, and it is the date that appears on the customer's statement and in the day's takings.
+    %%field Payment.order_id help: The order this money is for. Reconciliation starts here, and a payment whose order is missing or already refunded is the exception the finance team chases, so choose it carefully.
+    %%field Payment.method help: How the money is paid: card, PayPal, bank transfer or gift card. It decides how a refund is returned, since money goes back the way it came, and how long settlement takes.
+    %%field Payment.status help: Where the payment stands: pending, authorized when funds are reserved, captured when collected, failed when declined or released, refunded when returned. Only the status buttons change it, and only captured money settles the order.
+    %%field Payment.amount help: The sum this payment moves. It need not equal the order total, because part payments and gift-card balances are normal, which is why an order is settled by adding up its captured payments.
+    %%field Payment.captured_at help: When the money was actually taken rather than only reserved. It is empty until capture and is stamped by the application when Captured is pressed; it is the date on the customer's statement.
 
-    %%field Order.review_opened_at help: When this order was sent for a manual check because of its size. Written by the review process, never typed; empty on every ordinary order, and it is what stops a second review being opened for the same one.
+    %%field Order.review_opened_at help: When the order was sent for a manual check because of its size. The review process writes it, never a person; it is empty for ordinary orders and prevents a second review being opened.
     %%section entity: Order; name: Review; help: Whether the order was large enough to be checked by a person.; rows: review_opened_at
 
-    %%field Product.category_id help: The branch of the storefront this product is found under. Empty while nobody has placed it, which leaves it reachable by search only.
+    %%field Product.category_id help: The part of the storefront where this product is found. Leave it empty only while nobody has decided, since an unplaced product can be reached by searching but not by browsing the menus.
+    %%tab Product help: Choose the category, give the name and stock-keeping code, write what a shopper needs to know, and set the price and the units on hand.
+    %%tab Product help: Before saving, check that the code is not used by another product and that the price is before discount.
+    %%tab Product help: Saving completes the record at once; switch off the active flag to stop selling it without losing its history.
     %%section entity: Product; name: Storefront; help: Where a shopper finds the product when browsing.; rows: category_id
 
     %%field OrderReview.status enum: ReviewStatus
     %%index OrderReview(order_id, status)
-    %%entity OrderReview help: A manual check of one unusually large order before the store trusts it. It is opened by the application, worked by an order reviewer, and ends cleared or refused; the order itself is then paid, shipped or cancelled in the usual way.
+    %%entity OrderReview help: A person's check of one unusually large order before the store trusts it.
+    %%entity OrderReview help: The application opens a review when an order over five thousand is placed, with the reason written on it, and it waits for an order reviewer.
+    %%entity OrderReview help: The reviewer looks at the customer, the lines, the total and the address, writes their findings, and presses Cleared or Refused, which locks the review.
+    %%entity OrderReview help: The review only records the decision: the order itself is then paid, shipped or cancelled with its own buttons.
+    %%entity OrderReview help: An ordinary order has no review.
+    %%entity OrderReview help: Its findings are what the store relies on if the sale is later disputed.
     %%entity OrderReview icon: ShieldCheck
     %%entity OrderReview identifier: order_id, reason
-    %%field OrderReview.order_id help: The order being checked. Open it from here to see the customer, the lines and the total before deciding.
-    %%field OrderReview.reason help: Why the order was held for a person to look at, in a few words. The application writes this when it opens the review.
-    %%field OrderReview.findings help: What the reviewer looked at and concluded — the call made, the address compared, the card holder's answer. Written for whoever has to defend the decision later.
-    %%field OrderReview.status help: open — waiting for a reviewer; cleared — the order may go ahead; refused — the order should be cancelled. Moved only by the reviewer's buttons.
-    %%field OrderReview.cleared_at help: When a reviewer let the order through. Stamped by the application when the button is pressed.
-    %%field OrderReview.refused_at help: When a reviewer turned the order down. Stamped by the application when the button is pressed.
+    %%field OrderReview.order_id help: The order being checked. Open it from here to see the customer, the lines and the total before deciding, and make sure it is the order whose figures you are reading.
+    %%field OrderReview.reason help: Why the order was held for a person to look at, in a few words. The application writes it when it opens the review, and it saves you working out which limit was crossed.
+    %%field OrderReview.findings help: What the reviewer looked at and concluded: the call made, the address compared, the card holder's answer. Write it for whoever must defend the decision later, not only for yourself.
+    %%field OrderReview.status help: Whether the check is open and waiting, cleared so the order may go ahead, or refused so the order should be cancelled. Only the reviewer's Cleared and Refused buttons change it.
+    %%field OrderReview.cleared_at help: When a reviewer let the order through. The application stamps it when the Cleared button is pressed; it stays empty while the review is open or if the order was refused.
+    %%field OrderReview.refused_at help: When a reviewer turned the order down. The application stamps it when the Refused button is pressed; it stays empty while the review is open or if the order was cleared to go ahead.
+    %%tab OrderReview help: Open a review that is waiting, follow its order, and compare the customer, lines, total and delivery details.
+    %%tab OrderReview help: Write what you checked and concluded, and save before deciding, because the review locks once decided.
+    %%tab OrderReview help: Then press Cleared to let the order go ahead, or Refused if it should be cancelled, and act on the order yourself.
+    %%tab OrderReview help: Do not decide until the findings are saved.
     %%section entity: OrderReview; name: Review; help: Which order is being checked, why, and what was found.; rows: order_id, reason | findings
     %%section entity: OrderReview; name: Decision; help: When the review was settled and which way.; rows: cleared_at, refused_at
 
@@ -276,12 +330,15 @@ flowchart TD
 %% ---- When each status was reached: stamped by the application ----
 %% A record moves by an action button, along an edge its state diagram draws,
 %% and the application writes the <state>_at time when it does.
-%%field Order.paid_at help: When this order moved to paid. Stamped by the application when the move is made; nobody types it.
-%%field Order.cancelled_at help: When this order moved to cancelled. Stamped by the application when the move is made; nobody types it.
-%%field Order.packed_at help: When this order moved to packed. Stamped by the application when the move is made; nobody types it.
-%%field Order.shipped_at help: When this order moved to shipped. Stamped by the application when the move is made; nobody types it.
-%%field Order.delivered_at help: When this order moved to delivered. Stamped by the application when the move is made; nobody types it.
-%%field Order.refunded_at help: When this order moved to refunded. Stamped by the application when the move is made; nobody types it.
+%%field Order.paid_at help: When the order was marked paid. The application stamps it when the Paid button is pressed, so nobody types it; it stays empty for orders that are still awaiting money or were cancelled.
+%%field Order.cancelled_at help: When a placed order was cancelled. The application stamps it when the Cancelled button is pressed; it is empty for every order that went ahead, and it helps measure how often customers change their minds.
+%%field Order.packed_at help: When the warehouse finished packing the order. The application stamps it when the Packed button is pressed, so it shows how long paid orders waited before being made up into a parcel.
+%%field Order.shipped_at help: When the parcel left with the courier. The application stamps it when the Shipped button is pressed, and it is the date to quote when a customer asks whether the order is on its way.
+%%field Order.delivered_at help: When the order was confirmed delivered. The application stamps it when the Delivered button is pressed; afterwards the order is finished and locked, so press it only once delivery is confirmed.
+%%field Order.refunded_at help: When a paid order was refunded instead of fulfilled. The application stamps it when the Refunded button is pressed; return the money through the payment it came from, and check that the amount matches.
+%%tab Order help: Choose the customer, give the order number, add the lines, then enter the discount, shipping charge and total according to store policy.
+%%tab Order help: Before pressing Placed, check that the total equals the subtotal less the discount plus shipping and that stock covers every line.
+%%tab Order help: Saving keeps the order as a cart or in its current status; only the buttons move it, and a finished order cannot be edited.
 %%section entity: Order; name: Progress; help: When this order reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: paid_at, cancelled_at | packed_at, shipped_at | delivered_at, refunded_at
 
 %% ---- Section 6: Workflow — large-order review (state machine) --------------
@@ -329,7 +386,15 @@ flowchart TD
 %% OrderReview is not a line item of the order: a reviewer works open reviews from
 %% their own list, so it keeps a window of its own.
 %%entity OrderItem identifier: order_id, product_id
+%%tab OrderItem help: Choose the product, enter the quantity and the unit price agreed, and enter the line total.
+%%tab OrderItem help: Before saving, check that the line total is the quantity times the price and that there is stock enough for it.
+%%tab OrderItem help: Saving adds the line to the order, and the order's subtotal follows; change lines before the order is placed, not afterwards.
+%%tab OrderItem help: One line is enough for several units of the same product.
 %%entity Payment identifier: order_id, method
+%%tab Payment help: Choose the order, the method and the amount this movement is for.
+%%tab Payment help: Before saving, check the amount against what the order still owes.
+%%tab Payment help: Saving leaves the payment pending; then press the status button that matches the provider's answer, and record a separate payment for any further attempt rather than changing a failed one.
+%%tab Payment help: Never enter card numbers anywhere on the record.
 
 %% ---- Reports ----
 %% Derived from the structure of the model: lifecycles, dates, categories, amounts,
