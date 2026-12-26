@@ -328,6 +328,11 @@ Each table becomes the model with nothing lost: a state is a state of the
 `kind: state` machine, an arrival is an arrow with its event and its `%%rbac` move,
 and the work of a state is a workflow bound to that state (§5.2.1).
 
+**The walk decides the shape, not the enum.** A list of values is not a flow: drawing its
+values one after another makes outcomes into stages and lets finished work be cancelled.
+Draw the arrows the walk found, then hold every machine and saga chart to eml-syntax.txt
+§5.2.2 and read each arrow aloud before the file goes on.
+
 **Step 2 — turn it into a plan.** From the findings, write the working plan: the
 roles, the roster (minimal and complete, §1.1.5), the state walks, the rules and
 cross-record effects, the rules from outside, and the reports. In *enhance* mode

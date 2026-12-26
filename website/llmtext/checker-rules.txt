@@ -392,6 +392,7 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | A `%%jdm-graph` cell that checks its column (`status == null`) is written bare, never wrapped in quotes | `EML288` |
 | A `status:` on a hook or saga workflow names a state the entity's machine draws, is started by an update, and has an arrow leading into it | `EML243` `EML244` `EML245` |
 | Every entity with a status has its state flow drawn; every workflow on such an entity names a state; a workflow on an entity with no flow names none | `EML246` `EML247` `EML248` `EML249` |
+| Every state machine and saga chart is what the business does, held to all of §5.2.2, not only to the codes | `EML429` `EML431` `EML432` `EML440` `EML441` `EML442` `EML443` |
 | Every `%%rule` is bound with `on <Entity> event: <hookType>` | `EML506` |
 | Every Update or Delete step on another entity says which row — `targetSource` or `targetField` | `EML265` |
 
@@ -579,7 +580,14 @@ in the report itself, under the line it names.
 | `EML423` | warning | a state nothing leads to |
 | `EML424` | warning | a state with no way to an end |
 | `EML425` | warning | a transition event that is not an identifier |
+| `EML429` | warning | a move named `advance`, `next` or the like (§5.2.2) |
 | `EML430` | warning | a saga with no `%%step` |
+| `EML431` | warning | a box in a saga's chart with no `%%step` (§5.2.2) |
+| `EML432` | warning | a saga step on no path from the start of its chart (§5.2.2) |
+| `EML440` | warning | a move from one failed outcome to another (§5.2.2) |
+| `EML441` | warning | a move that cancels work already finished (§5.2.2) |
+| `EML442` | warning | a success state reachable only through a failed outcome (§5.2.2) |
+| `EML443` | warning | an `available`, `vacant`, `free` or `idle` state that nothing returns to (§5.2.2) |
 | `EML504` | warning | two rules with one name |
 | `EML505` | warning | two workflows with one name |
 
