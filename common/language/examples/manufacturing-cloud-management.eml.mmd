@@ -1862,80 +1862,85 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryReservation.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryReservation.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryReservation.update
-%%entity ProductItem help: A serialised or lot-controlled physical inventory unit held at a known location and condition.
+%%entity ProductItem help: A serialised or lot-controlled physical inventory unit held at a known location and condition. Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. Serial and lot numbers give the traceability a recall or a claim depends on.
+%%tab ProductItem help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. Check the condition before issuing it.
 %%entity ProductItem icon: ScanBarcode
 %%entity ProductItem identifier: product_id, inventory_location_id
-%%field ProductItem.id help: System identifier for this product item; use the business name or number in searches.
-%%field ProductItem.product_id help: Catalogue product represented by the physical unit.
-%%field ProductItem.inventory_location_id help: Location currently responsible for the unit.
-%%field ProductItem.serial_number help: Manufacturer serial when the unit is individually tracked.
-%%field ProductItem.lot_number help: Production or supplier lot used for traceability.
-%%field ProductItem.quantity_on_hand help: Physical quantity represented by this item record.
-%%field ProductItem.condition help: New, serviceable, repairable, quarantined, or scrapped condition.
-%%section entity: ProductItem; name: Product Item; help: Record the business facts employees need to create, review, and act on this product item.; rows: product_id, inventory_location_id | serial_number, lot_number | quantity_on_hand, condition
+%%field ProductItem.id help: The application assigns this value to identify the Product Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductItem.product_id help: Catalogue product represented by the physical unit. It is the catalogue entry this unit is an instance of.
+%%field ProductItem.inventory_location_id help: Location currently responsible for the unit. Movements change it, not free editing.
+%%field ProductItem.serial_number help: Manufacturer serial when the unit is individually tracked. No two items may share it.
+%%field ProductItem.lot_number help: Production or supplier lot used for traceability. A recall is traced through it.
+%%field ProductItem.quantity_on_hand help: Physical quantity represented by this item record. For a serialised unit it is one.
+%%field ProductItem.condition help: New, serviceable, repairable, quarantined, or scrapped condition. It decides whether the item may be issued.
+%%section entity: ProductItem; name: Product Item; help: The product, where it is, its serial or lot, quantity and condition.; rows: product_id, inventory_location_id | serial_number, lot_number | quantity_on_hand, condition
 %%index ProductItem(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItem.update
-%%entity ProductItemTransaction help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item.
+%%entity ProductItemTransaction help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. Entries are never overwritten. Together they explain the current balance.
+%%tab ProductItemTransaction help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. One movement is one entry.
 %%entity ProductItemTransaction icon: ArrowLeftRight
 %%entity ProductItemTransaction identifier: product_item_id, transaction_type
 %%entity ProductItemTransaction parent: ProductItem
-%%field ProductItemTransaction.id help: System identifier for this product item transaction; use the business name or number in searches.
-%%field ProductItemTransaction.product_item_id help: Physical inventory unit affected by the movement.
-%%field ProductItemTransaction.transaction_type help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event.
-%%field ProductItemTransaction.quantity_delta help: Signed quantity added to or removed from the item.
-%%field ProductItemTransaction.occurred_at help: Time the inventory effect became operationally true.
-%%field ProductItemTransaction.reference help: Order, shipment, work order, count, or receiving record causing the movement.
-%%section entity: ProductItemTransaction; name: Product Item Transaction; help: Record the business facts employees need to create, review, and act on this product item transaction.; rows: product_item_id, transaction_type | quantity_delta, occurred_at | reference
+%%field ProductItemTransaction.id help: The application assigns this value to identify the Product Item Transaction record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductItemTransaction.product_item_id help: Physical inventory unit affected by the movement. The movement is listed on that item.
+%%field ProductItemTransaction.transaction_type help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. Choose the event that physically happened.
+%%field ProductItemTransaction.quantity_delta help: Signed quantity added to or removed from the item. Positive adds stock and negative removes it.
+%%field ProductItemTransaction.occurred_at help: Time the inventory effect became operationally true. Use the physical time, not the entry time.
+%%field ProductItemTransaction.reference help: Order, shipment, work order, count, or receiving record causing the movement. Without it the movement cannot be explained.
+%%section entity: ProductItemTransaction; name: Product Item Transaction; help: The movement, its quantity, when it happened and what caused it.; rows: product_item_id, transaction_type | quantity_delta, occurred_at | reference
 %%index ProductItemTransaction(product_item_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItemTransaction.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItemTransaction.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductItemTransaction.update
-%%entity Shipment help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer.
+%%entity Shipment help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. Returns travel as shipments too.
+%%tab Shipment help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. Chase the carrier when the planned date passes.
 %%entity Shipment icon: Truck
 %%entity Shipment identifier: account_id, shipment_number
-%%field Shipment.id help: System identifier for this shipment; use the business name or number in searches.
-%%field Shipment.account_id help: Customer, partner, or supplier associated with the movement.
-%%field Shipment.shipment_number help: Unique logistics reference shared with carrier and recipient.
+%%field Shipment.id help: The application assigns this value to identify the Shipment record and never changes it. Find and quote the record by its business name or number instead.
+%%field Shipment.account_id help: Customer, partner, or supplier associated with the movement. The shipment is listed on that account.
+%%field Shipment.shipment_number help: Unique logistics reference shared with carrier and recipient. Quote it to the carrier and recipient.
 %%field Shipment.status enum: ShipmentStatus
-%%field Shipment.status help: Lifecycle position controlled by shipment action buttons.
-%%field Shipment.planned_ship_date help: Date logistics plans to dispatch the movement.
-%%field Shipment.actual_ship_date help: Date custody transferred to the carrier.
-%%field Shipment.delivered_date help: Date the recipient accepted delivery.
-%%field Shipment.carrier_reference help: Carrier tracking or consignment reference.
-%%section entity: Shipment; name: Shipment; help: Record the business facts employees need to create, review, and act on this shipment.; rows: account_id, shipment_number | planned_ship_date, actual_ship_date | delivered_date, carrier_reference
+%%field Shipment.status help: Lifecycle position controlled by shipment action buttons. The buttons move it from planned to delivered.
+%%field Shipment.planned_ship_date help: Date logistics plans to dispatch the movement. Late dispatch is measured against it.
+%%field Shipment.actual_ship_date help: Date custody transferred to the carrier. Leave it empty until the carrier has it.
+%%field Shipment.delivered_date help: Date the recipient accepted delivery. It starts warranty and invoicing where agreed.
+%%field Shipment.carrier_reference help: Carrier tracking or consignment reference. The recipient can track the goods with it.
+%%section entity: Shipment; name: Shipment; help: Who it goes to, its number, the dates and the carrier reference.; rows: account_id, shipment_number | planned_ship_date, actual_ship_date | delivered_date, carrier_reference
 %%index Shipment(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Shipment.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Shipment.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Shipment.update
-%%entity InventoryCount help: A controlled physical-count exercise for a location, from planning through reconciliation and closure.
+%%entity InventoryCount help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. Counts keep book and physical stock aligned. Finance relies on them at period end.
+%%tab InventoryCount help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. Never close it with unexplained variances.
 %%entity InventoryCount icon: ClipboardList
 %%entity InventoryCount identifier: inventory_location_id, count_number
-%%field InventoryCount.id help: System identifier for this inventory count; use the business name or number in searches.
-%%field InventoryCount.inventory_location_id help: Location whose physical stock is being verified.
-%%field InventoryCount.count_number help: Unique count reference used by counters and finance.
+%%field InventoryCount.id help: The application assigns this value to identify the Inventory Count record and never changes it. Find and quote the record by its business name or number instead.
+%%field InventoryCount.inventory_location_id help: Location whose physical stock is being verified. One count covers one place.
+%%field InventoryCount.count_number help: Unique count reference used by counters and finance. Counters and finance quote it.
 %%field InventoryCount.status enum: CountStatus
-%%field InventoryCount.status help: Lifecycle position controlled by count action buttons.
-%%field InventoryCount.planned_on help: Date the count is scheduled to begin.
-%%field InventoryCount.completed_on help: Date all items were reconciled.
-%%field InventoryCount.reconciliation_notes help: Explanation of material variances and approved adjustments.
-%%section entity: InventoryCount; name: Inventory Count; help: Record the business facts employees need to create, review, and act on this inventory count.; rows: inventory_location_id, count_number | planned_on, completed_on | reconciliation_notes
+%%field InventoryCount.status help: Lifecycle position controlled by count action buttons. The buttons move it from planned to reconciled.
+%%field InventoryCount.planned_on help: Date the count is scheduled to begin. Choose a quiet time for the location.
+%%field InventoryCount.completed_on help: Date all items were reconciled. Leave it empty while items remain open.
+%%field InventoryCount.reconciliation_notes help: Explanation of material variances and approved adjustments. Auditors read them to understand each variance.
+%%section entity: InventoryCount; name: Inventory Count; help: Which place is counted, when, the number and what explains the differences.; rows: inventory_location_id, count_number | planned_on, completed_on | reconciliation_notes
 %%index InventoryCount(inventory_location_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCount.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCount.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCount.update
-%%entity InventoryCountItem help: A product balance counted, compared, and reconciled during a physical inventory count.
+%%entity InventoryCountItem help: A product balance counted, compared, and reconciled during a physical inventory count. Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. Large differences should be recounted first. The adjustment then updates the balance.
+%%tab InventoryCountItem help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. Recount before approving a large difference.
 %%entity InventoryCountItem icon: ListChecks
 %%entity InventoryCountItem identifier: inventory_count_id, product_id
 %%entity InventoryCountItem parent: InventoryCount
-%%field InventoryCountItem.id help: System identifier for this inventory count item; use the business name or number in searches.
-%%field InventoryCountItem.inventory_count_id help: Physical count that owns this item.
-%%field InventoryCountItem.product_id help: Product being verified.
-%%field InventoryCountItem.book_quantity help: System quantity frozen for comparison.
-%%field InventoryCountItem.counted_quantity help: Physical quantity observed by the counter.
-%%field InventoryCountItem.approved_adjustment help: Variance approved for inventory posting.
-%%section entity: InventoryCountItem; name: Inventory Count Item; help: Record the business facts employees need to create, review, and act on this inventory count item.; rows: inventory_count_id, product_id | book_quantity, counted_quantity | approved_adjustment
+%%field InventoryCountItem.id help: The application assigns this value to identify the Inventory Count Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field InventoryCountItem.inventory_count_id help: Physical count that owns this item. The line is listed on that count.
+%%field InventoryCountItem.product_id help: Product being verified. Choose the exact variant counted. Scan its label. Count one product per line.
+%%field InventoryCountItem.book_quantity help: System quantity frozen for comparison. It is frozen so that later movements do not disturb the comparison.
+%%field InventoryCountItem.counted_quantity help: Physical quantity observed by the counter. Enter what was actually seen, even zero.
+%%field InventoryCountItem.approved_adjustment help: Variance approved for inventory posting. Only this figure is posted to stock.
+%%section entity: InventoryCountItem; name: Inventory Count Item; help: The product, expected and found quantities and the approved adjustment.; rows: inventory_count_id, product_id | book_quantity, counted_quantity | approved_adjustment
 %%index InventoryCountItem(inventory_count_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCountItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCountItem.create
@@ -10363,15 +10368,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Whether fulfilment has converted the hold into an inventory issue. => يبيّن هل حوّل التنفيذ الحجز إلى صرف مخزني.
 %%translate ar help: Tick it once the goods have left stock. => حدده بعد خروج البضاعة من المخزون.
 %%translate es help: The application assigns this value to identify the Inventory Location record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ubicación de inventario» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Inventory Location record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Emplacement de stock » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Inventory Location record and never changes it. => 应用分配此值用于标识“库位”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Inventory Location record and never changes it. => एप्लिकेशन “इन्वेंटरी स्थान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Inventory Location record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «موقع التخزين» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Inventory Reservation record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reserva de inventario» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Inventory Reservation record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Réservation de stock » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Inventory Reservation record and never changes it. => 应用分配此值用于标识“库存预留”记录，且永不更改。
@@ -10382,3 +10382,498 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Inventory Balance record and never changes it. => 应用分配此值用于标识“库存余额”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Inventory Balance record and never changes it. => एप्लिकेशन “इन्वेंटरी शेष” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Inventory Balance record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «رصيد المخزون» ولا يغيّرها أبداً.
+%%translate es help: A serialised or lot-controlled physical inventory unit held at a known location and condition. => Registro físico de producto serializado o por lote usado para trazabilidad y movimientos de inventario.
+%%translate es help: Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. => Cada unidad o lote físico que se tiene es un registro, con su producto, su ubicación, la cantidad que representa y si es apto para usarse.
+%%translate es help: Serial and lot numbers give the traceability a recall or a claim depends on. => Los números de serie y lote dan la trazabilidad de la que dependen una retirada o una reclamación.
+%%translate fr help: A serialised or lot-controlled physical inventory unit held at a known location and condition. => Fiche physique de produit sérialisé ou par lot, utilisée pour la traçabilité et les mouvements de stock.
+%%translate fr help: Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. => Chaque unité ou lot physique détenu est un enregistrement indiquant le produit, l’emplacement, la quantité représentée et l’aptitude à l’usage.
+%%translate fr help: Serial and lot numbers give the traceability a recall or a claim depends on. => Les numéros de série et de lot assurent la traçabilité dont dépendent un rappel ou une réclamation.
+%%translate zh help: A serialised or lot-controlled physical inventory unit held at a known location and condition. => 用于追溯和库存移动的序列号或批次实物产品记录。
+%%translate zh help: Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. => 企业持有的每个实物单位或批次一条记录，显示产品、位置、数量以及是否可用。
+%%translate zh help: Serial and lot numbers give the traceability a recall or a claim depends on. => 序列号和批号提供召回或索赔所依赖的可追溯性。
+%%translate hi help: A serialised or lot-controlled physical inventory unit held at a known location and condition. => पता लगाने और भंडार आवाजाही हेतु क्रमांकित या लॉट वाला भौतिक उत्पाद रिकॉर्ड।
+%%translate hi help: Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. => रखी हर भौतिक इकाई या लॉट एक रिकॉर्ड है: कौन-सा उत्पाद, कहाँ है, कितना है और उपयोग योग्य है या नहीं।
+%%translate hi help: Serial and lot numbers give the traceability a recall or a claim depends on. => क्रमांक और लॉट संख्या वह पता-क्षमता देते हैं जिस पर वापसी या दावा निर्भर करता है।
+%%translate ar help: A serialised or lot-controlled physical inventory unit held at a known location and condition. => سجل منتج مادي مرقّم أو بدفعة يُستخدم للتتبع وحركات المخزون.
+%%translate ar help: Every physical unit or lot the business holds is one record, showing which product it is, where it sits, how many it represents and whether it is fit to use. => كل وحدة أو دفعة مادية لدى المؤسسة سجل يبيّن المنتج وموقعه والكمية الممثلة وصلاحيته للاستخدام.
+%%translate ar help: Serial and lot numbers give the traceability a recall or a claim depends on. => توفر الأرقام التسلسلية وأرقام الدفعات التتبع الذي يعتمد عليه الاستدعاء أو المطالبة.
+%%translate es help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. => Elija producto y ubicación, introduzca el número de serie o lote cuando se siga, fije cantidad y estado y deje que los movimientos posteriores los actualicen mediante transacciones.
+%%translate es help: Check the condition before issuing it. => Compruebe el estado antes de entregarlo.
+%%translate fr help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. => Choisissez produit et emplacement, saisissez le numéro de série ou de lot s’il est suivi, fixez quantité et état, et laissez les mouvements les mettre à jour par transactions.
+%%translate fr help: Check the condition before issuing it. => Vérifiez l’état avant de le délivrer.
+%%translate zh help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. => 选择产品和位置，需要跟踪时填写序列号或批号，设定数量和状态，后续移动通过事务更新。
+%%translate zh help: Check the condition before issuing it. => 发出前请核对状态。
+%%translate hi help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. => उत्पाद और स्थान चुनें, नज़र रखनी हो तो क्रमांक या लॉट भरें, मात्रा और स्थिति तय करें, और आगे की आवाजाही से लेनदेन द्वारा इन्हें बदलने दें।
+%%translate hi help: Check the condition before issuing it. => जारी करने से पहले स्थिति जाँचें।
+%%translate ar help: Choose the product and location, enter the serial or lot number where tracked, set the quantity and condition, and let later movements update them through transactions. => اختر المنتج والموقع، وأدخل الرقم التسلسلي أو الدفعة عند التتبع، وحدّد الكمية والحالة، ودع الحركات اللاحقة تحدّثهما عبر المعاملات.
+%%translate ar help: Check the condition before issuing it. => تحقق من الحالة قبل صرفه.
+%%translate es help: The product, where it is, its serial or lot, quantity and condition. => El producto, dónde está, su serie o lote, cantidad y estado.
+%%translate fr help: The product, where it is, its serial or lot, quantity and condition. => Le produit, son emplacement, son numéro, sa quantité et son état.
+%%translate zh help: The product, where it is, its serial or lot, quantity and condition. => 产品、位置、序列号或批号、数量和状态。
+%%translate hi help: The product, where it is, its serial or lot, quantity and condition. => उत्पाद, स्थान, क्रमांक या लॉट, मात्रा और स्थिति।
+%%translate ar help: The product, where it is, its serial or lot, quantity and condition. => المنتج ومكانه ورقمه التسلسلي أو دفعته وكميته وحالته.
+%%translate es help: Catalogue product represented by the physical unit. => Producto del catálogo que representa la unidad física.
+%%translate es help: It is the catalogue entry this unit is an instance of. => Es la entrada de catálogo de la que esta unidad es un ejemplar.
+%%translate fr help: Catalogue product represented by the physical unit. => Produit du catalogue représenté par l’unité physique.
+%%translate fr help: It is the catalogue entry this unit is an instance of. => C’est la référence dont cette unité est un exemplaire.
+%%translate zh help: Catalogue product represented by the physical unit. => 实物单位所代表的目录产品。
+%%translate zh help: It is the catalogue entry this unit is an instance of. => 即本件所属的目录条目。
+%%translate hi help: Catalogue product represented by the physical unit. => भौतिक इकाई का कैटलॉग उत्पाद।
+%%translate hi help: It is the catalogue entry this unit is an instance of. => यह वही कैटलॉग प्रविष्टि है जिसकी यह इकाई है।
+%%translate ar help: Catalogue product represented by the physical unit. => منتج الدليل الذي تمثله الوحدة المادية.
+%%translate ar help: It is the catalogue entry this unit is an instance of. => هو قيد الدليل الذي هذه الوحدة نسخة منه.
+%%translate es help: Location currently responsible for the unit. => Lugar actualmente responsable de la unidad.
+%%translate es help: Movements change it, not free editing. => Lo cambian los movimientos, no la edición libre.
+%%translate fr help: Location currently responsible for the unit. => Lieu actuellement responsable de l’unité.
+%%translate fr help: Movements change it, not free editing. => Ce sont les mouvements qui le changent, non une saisie libre.
+%%translate zh help: Location currently responsible for the unit. => 当前负责该单位的地点。
+%%translate zh help: Movements change it, not free editing. => 应由库存移动改变，而非手工编辑。
+%%translate hi help: Location currently responsible for the unit. => इकाई का वर्तमान ज़िम्मेदार स्थान।
+%%translate hi help: Movements change it, not free editing. => इसे आवाजाही बदलती है, मनमाना संपादन नहीं।
+%%translate ar help: Location currently responsible for the unit. => المكان المسؤول حالياً عن الوحدة.
+%%translate ar help: Movements change it, not free editing. => تغيّره الحركات لا التعديل الحر.
+%%translate es help: Manufacturer serial when the unit is individually tracked. => Número de serie del fabricante cuando la unidad se sigue individualmente.
+%%translate es help: No two items may share it. => Dos artículos no pueden compartirlo.
+%%translate fr help: Manufacturer serial when the unit is individually tracked. => Numéro de série fabricant lorsque l’unité est suivie individuellement.
+%%translate fr help: No two items may share it. => Deux articles ne peuvent le partager.
+%%translate zh help: Manufacturer serial when the unit is individually tracked. => 单独跟踪时的制造商序列号。
+%%translate zh help: No two items may share it. => 任何两件不得重复。
+%%translate hi help: Manufacturer serial when the unit is individually tracked. => अलग से नज़र रखी इकाई का निर्माता क्रमांक।
+%%translate hi help: No two items may share it. => दो वस्तुओं का एक क्रमांक नहीं हो सकता।
+%%translate ar help: Manufacturer serial when the unit is individually tracked. => رقم المصنّع التسلسلي عند التتبع الفردي.
+%%translate ar help: No two items may share it. => لا يشترك فيه صنفان.
+%%translate es help: Production or supplier lot used for traceability. => Lote de producción o proveedor usado para la trazabilidad.
+%%translate es help: A recall is traced through it. => Una retirada se rastrea por él.
+%%translate fr help: Production or supplier lot used for traceability. => Lot de production ou fournisseur utilisé pour la traçabilité.
+%%translate fr help: A recall is traced through it. => Un rappel se trace par lui.
+%%translate zh help: Production or supplier lot used for traceability. => 用于追溯的生产或供应商批次。
+%%translate zh help: A recall is traced through it. => 召回按批号追踪。
+%%translate hi help: Production or supplier lot used for traceability. => पता लगाने हेतु उत्पादन या आपूर्तिकर्ता लॉट।
+%%translate hi help: A recall is traced through it. => वापसी इसी से खोजी जाती है।
+%%translate ar help: Production or supplier lot used for traceability. => دفعة الإنتاج أو المورّد المستخدمة للتتبع.
+%%translate ar help: A recall is traced through it. => يُتتبع الاستدعاء عبرها.
+%%translate es help: Physical quantity represented by this item record. => Cantidad física que representa este registro.
+%%translate es help: For a serialised unit it is one. => En una unidad serializada es uno.
+%%translate fr help: Physical quantity represented by this item record. => Quantité physique représentée par cet enregistrement.
+%%translate fr help: For a serialised unit it is one. => Pour une unité sérialisée, elle vaut un.
+%%translate zh help: Physical quantity represented by this item record. => 本记录代表的实物数量。
+%%translate zh help: For a serialised unit it is one. => 序列号单位数量为一。
+%%translate hi help: Physical quantity represented by this item record. => इस रिकॉर्ड की भौतिक मात्रा।
+%%translate hi help: For a serialised unit it is one. => क्रमांकित इकाई में यह एक होती है।
+%%translate ar help: Physical quantity represented by this item record. => الكمية المادية التي يمثلها هذا السجل.
+%%translate ar help: For a serialised unit it is one. => للوحدة المرقّمة تساوي واحداً.
+%%translate es help: New, serviceable, repairable, quarantined, or scrapped condition. => Estado nuevo, útil, reparable, en cuarentena o desechado.
+%%translate es help: It decides whether the item may be issued. => Determina si el artículo puede entregarse.
+%%translate fr help: New, serviceable, repairable, quarantined, or scrapped condition. => État neuf, utilisable, réparable, en quarantaine ou mis au rebut.
+%%translate fr help: It decides whether the item may be issued. => Il détermine si l’article peut être délivré.
+%%translate zh help: New, serviceable, repairable, quarantined, or scrapped condition. => 全新、可用、可修、隔离或报废状态。
+%%translate zh help: It decides whether the item may be issued. => 它决定物品能否发出。
+%%translate hi help: New, serviceable, repairable, quarantined, or scrapped condition. => नया, उपयोगी, मरम्मत योग्य, पृथक या रद्दी स्थिति।
+%%translate hi help: It decides whether the item may be issued. => इससे तय होता है कि वस्तु जारी की जा सकती है या नहीं।
+%%translate ar help: New, serviceable, repairable, quarantined, or scrapped condition. => حالة جديد أو صالح أو قابل للإصلاح أو محتجز أو متلف.
+%%translate ar help: It decides whether the item may be issued. => تقرر هل يمكن صرف الصنف.
+%%translate es help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. => Movimiento o ajuste de inventario inmutable de un artículo físico.
+%%translate es help: Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. => Cada entrada, salida, traslado o ajuste se registra una vez, con su cantidad con signo, la hora y el documento que lo causó, para poder explicar cualquier cifra de stock.
+%%translate es help: Entries are never overwritten. => Los registros nunca se sobrescriben.
+%%translate es help: Together they explain the current balance. => En conjunto explican el saldo actual.
+%%translate fr help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. => Mouvement ou ajustement de stock immuable d’un article physique.
+%%translate fr help: Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. => Chaque réception, sortie, transfert ou ajustement est consigné une fois avec la quantité signée, l’heure et le document d’origine, afin d’expliquer tout chiffre de stock.
+%%translate fr help: Entries are never overwritten. => Les écritures ne sont jamais écrasées.
+%%translate fr help: Together they explain the current balance. => Ensemble, elles expliquent le solde actuel.
+%%translate zh help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. => 实物库存物品不可更改的移动或调整记录。
+%%translate zh help: Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. => 每次收货、发出、调拨或调整记录一次，含带符号数量、时间和来源单据，使任何库存数字都能追溯说明。
+%%translate zh help: Entries are never overwritten. => 记录从不被覆盖。
+%%translate zh help: Together they explain the current balance. => 它们共同说明当前余额。
+%%translate hi help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. => भौतिक भंडार वस्तु की अपरिवर्तनीय आवाजाही या समायोजन।
+%%translate hi help: Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. => हर प्राप्ति, निर्गम, स्थानांतरण या समायोजन चिह्न सहित मात्रा, समय और कारण दस्तावेज़ के साथ एक बार दर्ज होता है, ताकि हर भंडार आँकड़े का इतिहास से स्पष्टीकरण मिले।
+%%translate hi help: Entries are never overwritten. => प्रविष्टियाँ कभी बदली नहीं जातीं।
+%%translate hi help: Together they explain the current balance. => ये मिलकर वर्तमान शेष समझाती हैं।
+%%translate ar help: An auditable receipt, issue, transfer, reservation, adjustment, or consumption affecting a product item. => حركة أو تسوية مخزون غير قابلة للتغيير لصنف مادي.
+%%translate ar help: Each receipt, issue, transfer or adjustment is recorded once with the signed quantity, the time and the document that caused it, so that any stock figure can be explained from its history. => يُسجل كل استلام أو صرف أو نقل أو تسوية مرة واحدة بكمية ذات إشارة ووقت ومستند سببها، لتفسير أي رقم مخزون من تاريخه.
+%%translate ar help: Entries are never overwritten. => لا تُكتب القيود فوق بعضها أبداً.
+%%translate ar help: Together they explain the current balance. => وتفسر مجتمعةً الرصيد الحالي.
+%%translate es help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. => Abra el artículo, elija el tipo de movimiento, introduzca la cantidad con signo, la hora real y la referencia del pedido o recuento; corrija un error con otro movimiento.
+%%translate es help: One movement is one entry. => Cada movimiento es un registro.
+%%translate fr help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. => Ouvrez l’article, choisissez le type de mouvement, saisissez la quantité signée, l’heure réelle et la référence de commande ou d’inventaire ; corrigez une erreur par un nouveau mouvement.
+%%translate fr help: One movement is one entry. => Chaque mouvement constitue une écriture.
+%%translate zh help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. => 打开物品，选择移动类型，填写带符号数量、实际发生时间和订单或盘点编号；错误用新的移动冲正。
+%%translate zh help: One movement is one entry. => 每次移动对应一条记录。
+%%translate hi help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. => वस्तु खोलें, आवाजाही प्रकार चुनें, चिह्न सहित मात्रा, वास्तविक समय और आदेश या गणना संदर्भ भरें; गलती को एक और आवाजाही से सुधारें।
+%%translate hi help: One movement is one entry. => हर आवाजाही एक प्रविष्टि है।
+%%translate ar help: Open the item, choose the movement type, enter the signed quantity, the time it really happened and the order or count reference; correct a mistake with a further movement. => افتح الصنف، واختر نوع الحركة، وأدخل الكمية بإشارتها ووقت حدوثها الفعلي ومرجع الطلب أو الجرد، وصحح الخطأ بحركة إضافية.
+%%translate ar help: One movement is one entry. => كل حركة قيد واحد.
+%%translate es help: The movement, its quantity, when it happened and what caused it. => El movimiento, su cantidad, cuándo ocurrió y qué lo causó.
+%%translate fr help: The movement, its quantity, when it happened and what caused it. => Le mouvement, sa quantité, sa date et sa cause.
+%%translate zh help: The movement, its quantity, when it happened and what caused it. => 移动类型、数量、发生时间和原因单据。
+%%translate hi help: The movement, its quantity, when it happened and what caused it. => आवाजाही, मात्रा, समय और कारण।
+%%translate ar help: The movement, its quantity, when it happened and what caused it. => الحركة وكميتها ووقتها وسببها.
+%%translate es help: Physical inventory unit affected by the movement. => Unidad de inventario afectada por el movimiento.
+%%translate es help: The movement is listed on that item. => El movimiento se lista en ese artículo.
+%%translate fr help: Physical inventory unit affected by the movement. => Unité de stock affectée par le mouvement.
+%%translate fr help: The movement is listed on that item. => Le mouvement est listé sur cet article.
+%%translate zh help: Physical inventory unit affected by the movement. => 受该移动影响的库存单位。
+%%translate zh help: The movement is listed on that item. => 移动记录在该物品下。
+%%translate hi help: Physical inventory unit affected by the movement. => आवाजाही से प्रभावित भंडार इकाई।
+%%translate hi help: The movement is listed on that item. => आवाजाही उसी वस्तु पर सूचीबद्ध होती है।
+%%translate ar help: Physical inventory unit affected by the movement. => وحدة المخزون المتأثرة بالحركة.
+%%translate ar help: The movement is listed on that item. => تُدرج الحركة في ذلك الصنف.
+%%translate es help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. => Entrada, salida, traslado, ajuste, reserva, liberación o consumo.
+%%translate es help: Choose the event that physically happened. => Elija el hecho que ocurrió físicamente.
+%%translate fr help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. => Réception, sortie, transfert, ajustement, réservation, libération ou consommation.
+%%translate fr help: Choose the event that physically happened. => Choisissez l’événement physiquement survenu.
+%%translate zh help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. => 收货、发出、调拨、调整、预留、释放或消耗事件。
+%%translate zh help: Choose the event that physically happened. => 请选择实际发生的事件。
+%%translate hi help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. => प्राप्ति, निर्गम, स्थानांतरण, समायोजन, आरक्षण, मुक्ति या खपत घटना।
+%%translate hi help: Choose the event that physically happened. => जो भौतिक रूप से हुआ वही चुनें।
+%%translate ar help: Receipt, issue, transfer, adjustment, reservation, release, or consumption event. => استلام أو صرف أو نقل أو تسوية أو حجز أو تحرير أو استهلاك.
+%%translate ar help: Choose the event that physically happened. => اختر ما حدث فعلياً.
+%%translate es help: Signed quantity added to or removed from the item. => Cantidad con signo añadida o retirada del artículo.
+%%translate es help: Positive adds stock and negative removes it. => Positivo añade stock y negativo lo retira.
+%%translate fr help: Signed quantity added to or removed from the item. => Quantité signée ajoutée ou retirée de l’article.
+%%translate fr help: Positive adds stock and negative removes it. => Positive elle ajoute du stock, négative elle en retire.
+%%translate zh help: Signed quantity added to or removed from the item. => 对物品增加或减少的带符号数量。
+%%translate zh help: Positive adds stock and negative removes it. => 正数增加库存，负数减少库存。
+%%translate hi help: Signed quantity added to or removed from the item. => वस्तु में जोड़ी या घटाई गई चिह्नित मात्रा।
+%%translate hi help: Positive adds stock and negative removes it. => धनात्मक जोड़ती है और ऋणात्मक घटाती है।
+%%translate ar help: Signed quantity added to or removed from the item. => الكمية بإشارتها المضافة أو المنقوصة من الصنف.
+%%translate ar help: Positive adds stock and negative removes it. => الموجب يضيف والسالب ينقص.
+%%translate es help: Time the inventory effect became operationally true. => Momento en que el efecto sobre el stock fue real.
+%%translate es help: Use the physical time, not the entry time. => Use la hora física y no la de registro.
+%%translate fr help: Time the inventory effect became operationally true. => Moment où l’effet sur le stock est devenu réel.
+%%translate fr help: Use the physical time, not the entry time. => Utilisez l’heure réelle et non celle de la saisie.
+%%translate zh help: Time the inventory effect became operationally true. => 库存影响实际生效的时间。
+%%translate zh help: Use the physical time, not the entry time. => 请用实物发生时间，而非录入时间。
+%%translate hi help: Time the inventory effect became operationally true. => वह समय जब भंडार पर असर वास्तव में हुआ।
+%%translate hi help: Use the physical time, not the entry time. => दर्ज करने का नहीं, वास्तविक समय लें।
+%%translate ar help: Time the inventory effect became operationally true. => الوقت الذي صار فيه أثر المخزون فعلياً.
+%%translate ar help: Use the physical time, not the entry time. => استخدم وقت الحدوث لا وقت الإدخال.
+%%translate es help: Order, shipment, work order, count, or receiving record causing the movement. => Pedido, envío, orden, recuento o recepción que causa el movimiento.
+%%translate es help: Without it the movement cannot be explained. => Sin él el movimiento no puede explicarse.
+%%translate fr help: Order, shipment, work order, count, or receiving record causing the movement. => Commande, expédition, ordre, inventaire ou réception à l’origine du mouvement.
+%%translate fr help: Without it the movement cannot be explained. => Sans lui, le mouvement est inexplicable.
+%%translate zh help: Order, shipment, work order, count, or receiving record causing the movement. => 导致该移动的订单、发运、工单、盘点或收货记录。
+%%translate zh help: Without it the movement cannot be explained. => 缺少它无法解释移动。
+%%translate hi help: Order, shipment, work order, count, or receiving record causing the movement. => आवाजाही का कारण आदेश, प्रेषण, कार्य आदेश, गणना या प्राप्ति रिकॉर्ड।
+%%translate hi help: Without it the movement cannot be explained. => इसके बिना आवाजाही का स्पष्टीकरण नहीं हो सकता।
+%%translate ar help: Order, shipment, work order, count, or receiving record causing the movement. => الطلب أو الشحنة أو الأمر أو الجرد أو الاستلام المسبب للحركة.
+%%translate ar help: Without it the movement cannot be explained. => دونه لا يمكن تفسير الحركة.
+%%translate es help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. => Salida o movimiento de retorno con hitos logísticos, destinatario y trazabilidad del envío.
+%%translate es help: Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. => Cada movimiento de mercancías hacia un cliente, socio o proveedor es un envío, con expedición prevista y real, entrega y referencia del transportista, para ver enseguida retrasos o faltas.
+%%translate es help: Returns travel as shipments too. => Las devoluciones también viajan como envíos.
+%%translate fr help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. => Mouvement sortant ou de retour avec jalons logistiques, destinataire et traçabilité.
+%%translate fr help: Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. => Chaque mouvement de marchandises vers un client, un partenaire ou un fournisseur est une expédition, avec départ prévu et réel, livraison et référence transporteur, pour voir aussitôt retards et manquants.
+%%translate fr help: Returns travel as shipments too. => Les retours circulent aussi comme des expéditions.
+%%translate zh help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. => 带物流节点、收件方和追踪信息的出库或退货运输。
+%%translate zh help: Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. => 发往客户、伙伴或供应商的每批货物为一次发运，记录计划与实际发运、签收和承运商编号，使延误或丢失立即可见。
+%%translate zh help: Returns travel as shipments too. => 退货运输同样以发运记录。
+%%translate hi help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. => रसद पड़ाव, प्राप्तकर्ता और निगरानी संदर्भ सहित बाहर या वापसी की आवाजाही।
+%%translate hi help: Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. => ग्राहक, भागीदार या आपूर्तिकर्ता को माल की हर आवाजाही एक प्रेषण है, जिसमें नियोजित व वास्तविक प्रेषण, वितरण और वाहक संदर्भ रहता है, ताकि देरी या गुम माल तुरंत दिखे।
+%%translate hi help: Returns travel as shipments too. => वापसी भी प्रेषण के रूप में दर्ज होती है।
+%%translate ar help: A governed outbound or inbound movement of products between manufacturer, partner, depot, supplier, or customer. => حركة صادرة أو مرتجعة بمعالم لوجستية ومستلم ومرجع تتبع.
+%%translate ar help: Every movement of goods to a customer, partner or supplier is one shipment, with planned and actual dispatch, delivery and the carrier's reference, so that late or missing deliveries are seen at once. => كل حركة بضاعة إلى عميل أو شريك أو مورّد شحنة بتاريخي إرسال مخطط وفعلي وتسليم ومرجع الناقل، لرصد التأخير أو الفقد فوراً.
+%%translate ar help: Returns travel as shipments too. => وتُسجل المرتجعات أيضاً كشحنات.
+%%translate es help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. => Elija la cuenta, asigne número y fecha prevista, registre la expedición y la referencia del transportista al salir e introduzca la entrega cuando el destinatario la acepte.
+%%translate es help: Chase the carrier when the planned date passes. => Reclame al transportista si pasa la fecha prevista.
+%%translate fr help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. => Choisissez le compte, attribuez numéro et date prévue, consignez le départ et la référence transporteur à la sortie, puis la livraison lorsque le destinataire l’accepte.
+%%translate fr help: Chase the carrier when the planned date passes. => Relancez le transporteur si la date prévue est dépassée.
+%%translate zh help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. => 选择客户，填写发运编号和计划日期，出库时记录发运和承运商编号，收件方签收后录入交付日期。
+%%translate zh help: Chase the carrier when the planned date passes. => 超过计划日期时请催促承运商。
+%%translate hi help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. => खाता चुनें, प्रेषण क्रमांक और नियोजित तिथि दें, निकलने पर प्रेषण व वाहक संदर्भ दर्ज करें और प्राप्तकर्ता के स्वीकारने पर वितरण भरें।
+%%translate hi help: Chase the carrier when the planned date passes. => नियोजित तिथि निकलने पर वाहक से पूछें।
+%%translate ar help: Choose the account, give the shipment its number and planned date, record dispatch and the carrier reference when it leaves, and enter delivery when the recipient accepts it. => اختر الحساب، وأعطِ الشحنة رقماً وتاريخاً مخططاً، وسجّل الإرسال ومرجع الناقل عند خروجها، وأدخل التسليم عند قبول المستلم.
+%%translate ar help: Chase the carrier when the planned date passes. => تابع الناقل عند تجاوز التاريخ المخطط.
+%%translate es help: Who it goes to, its number, the dates and the carrier reference. => A quién va, su número, las fechas y la referencia del transportista.
+%%translate fr help: Who it goes to, its number, the dates and the carrier reference. => Son destinataire, son numéro, les dates et la référence transporteur.
+%%translate zh help: Who it goes to, its number, the dates and the carrier reference. => 收件方、编号、各日期和承运商编号。
+%%translate hi help: Who it goes to, its number, the dates and the carrier reference. => किसे जा रहा है, क्रमांक, तिथियाँ और वाहक संदर्भ।
+%%translate ar help: Who it goes to, its number, the dates and the carrier reference. => المستلم ورقم الشحنة وتواريخها ومرجع الناقل.
+%%translate es help: Customer, partner, or supplier associated with the movement. => Cliente, socio o proveedor asociado al movimiento.
+%%translate es help: The shipment is listed on that account. => El envío se lista en esa cuenta.
+%%translate fr help: Customer, partner, or supplier associated with the movement. => Client, partenaire ou fournisseur associé au mouvement.
+%%translate fr help: The shipment is listed on that account. => L’expédition est listée sur ce compte.
+%%translate zh help: Customer, partner, or supplier associated with the movement. => 与该运输相关的客户、伙伴或供应商。
+%%translate zh help: The shipment is listed on that account. => 发运列在该账户下。
+%%translate hi help: Customer, partner, or supplier associated with the movement. => आवाजाही से जुड़ा ग्राहक, भागीदार या आपूर्तिकर्ता।
+%%translate hi help: The shipment is listed on that account. => प्रेषण उसी खाते पर सूचीबद्ध होता है।
+%%translate ar help: Customer, partner, or supplier associated with the movement. => العميل أو الشريك أو المورّد المرتبط بالحركة.
+%%translate ar help: The shipment is listed on that account. => تُدرج الشحنة في ذلك الحساب.
+%%translate es help: Unique logistics reference shared with carrier and recipient. => Referencia logística única compartida con transportista y destinatario.
+%%translate es help: Quote it to the carrier and recipient. => Cítela ante ambos.
+%%translate fr help: Unique logistics reference shared with carrier and recipient. => Référence logistique unique partagée avec le transporteur et le destinataire.
+%%translate fr help: Quote it to the carrier and recipient. => Citez-la auprès des deux.
+%%translate zh help: Unique logistics reference shared with carrier and recipient. => 与承运商和收件人共享的唯一物流编号。
+%%translate zh help: Quote it to the carrier and recipient. => 与双方沟通时引用它。
+%%translate hi help: Unique logistics reference shared with carrier and recipient. => वाहक और प्राप्तकर्ता से साझा अद्वितीय रसद संदर्भ।
+%%translate hi help: Quote it to the carrier and recipient. => दोनों से बात में इसका हवाला दें।
+%%translate ar help: Unique logistics reference shared with carrier and recipient. => المرجع اللوجستي الفريد المشترك مع الناقل والمستلم.
+%%translate ar help: Quote it to the carrier and recipient. => اذكره لكليهما.
+%%translate es help: Lifecycle position controlled by shipment action buttons. => Posición del ciclo de vida que controlan los botones del envío.
+%%translate es help: The buttons move it from planned to delivered. => Los botones lo llevan de previsto a entregado.
+%%translate fr help: Lifecycle position controlled by shipment action buttons. => Étape du cycle de vie commandée par les boutons de l’expédition.
+%%translate fr help: The buttons move it from planned to delivered. => Les boutons la font passer de prévue à livrée.
+%%translate zh help: Lifecycle position controlled by shipment action buttons. => 由发运操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from planned to delivered. => 按钮将其从计划推进到签收。
+%%translate hi help: Lifecycle position controlled by shipment action buttons. => प्रेषण के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from planned to delivered. => बटन इसे नियोजित से वितरित तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by shipment action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الشحنة.
+%%translate ar help: The buttons move it from planned to delivered. => تنقلها الأزرار من مخططة إلى مسلّمة.
+%%translate es help: Date logistics plans to dispatch the movement. => Fecha en que logística prevé expedir.
+%%translate es help: Late dispatch is measured against it. => El retraso se mide contra ella.
+%%translate fr help: Date logistics plans to dispatch the movement. => Date à laquelle la logistique prévoit d’expédier.
+%%translate fr help: Late dispatch is measured against it. => Le retard se mesure par rapport à elle.
+%%translate zh help: Date logistics plans to dispatch the movement. => 物流计划发运的日期。
+%%translate zh help: Late dispatch is measured against it. => 发运延误以此衡量。
+%%translate hi help: Date logistics plans to dispatch the movement. => रसद द्वारा प्रेषण की नियोजित तिथि।
+%%translate hi help: Late dispatch is measured against it. => देरी इसी से मापी जाती है।
+%%translate ar help: Date logistics plans to dispatch the movement. => التاريخ المخطط للإرسال.
+%%translate ar help: Late dispatch is measured against it. => يُقاس التأخر قياساً عليه.
+%%translate es help: Date custody transferred to the carrier. => Fecha en que la custodia pasó al transportista.
+%%translate es help: Leave it empty until the carrier has it. => Déjela vacía hasta que la tenga el transportista.
+%%translate fr help: Date custody transferred to the carrier. => Date de transfert de la garde au transporteur.
+%%translate fr help: Leave it empty until the carrier has it. => Laissez-la vide tant que le transporteur ne l’a pas.
+%%translate zh help: Date custody transferred to the carrier. => 货物交付承运商的日期。
+%%translate zh help: Leave it empty until the carrier has it. => 承运商接手前请留空。
+%%translate hi help: Date custody transferred to the carrier. => वह तिथि जब सामान वाहक को सौंपा गया।
+%%translate hi help: Leave it empty until the carrier has it. => वाहक के पास पहुँचने तक खाली छोड़ें।
+%%translate ar help: Date custody transferred to the carrier. => تاريخ انتقال العهدة إلى الناقل.
+%%translate ar help: Leave it empty until the carrier has it. => اتركه فارغاً حتى يتسلمها الناقل.
+%%translate es help: Date the recipient accepted delivery. => Fecha en que el destinatario aceptó la entrega.
+%%translate es help: It starts warranty and invoicing where agreed. => Inicia garantía y facturación cuando así se pacte.
+%%translate fr help: Date the recipient accepted delivery. => Date à laquelle le destinataire a accepté la livraison.
+%%translate fr help: It starts warranty and invoicing where agreed. => Elle déclenche garantie et facturation selon l’accord.
+%%translate zh help: Date the recipient accepted delivery. => 收件人签收的日期。
+%%translate zh help: It starts warranty and invoicing where agreed. => 按约定自此开始质保和开票。
+%%translate hi help: Date the recipient accepted delivery. => वह तिथि जब प्राप्तकर्ता ने वितरण स्वीकारा।
+%%translate hi help: It starts warranty and invoicing where agreed. => तय अनुसार इसी से वारंटी और बिलिंग शुरू होती है।
+%%translate ar help: Date the recipient accepted delivery. => تاريخ قبول المستلم للتسليم.
+%%translate ar help: It starts warranty and invoicing where agreed. => يبدأ منه الضمان والفوترة حسب الاتفاق.
+%%translate es help: Carrier tracking or consignment reference. => Referencia de seguimiento o expedición del transportista.
+%%translate es help: The recipient can track the goods with it. => El destinatario puede seguir la mercancía con ella.
+%%translate fr help: Carrier tracking or consignment reference. => Référence de suivi ou de consignation du transporteur.
+%%translate fr help: The recipient can track the goods with it. => Le destinataire peut suivre la marchandise avec elle.
+%%translate zh help: Carrier tracking or consignment reference. => 承运商的运单或货运编号。
+%%translate zh help: The recipient can track the goods with it. => 收件人可凭此追踪货物。
+%%translate hi help: Carrier tracking or consignment reference. => वाहक का निगरानी या खेप संदर्भ।
+%%translate hi help: The recipient can track the goods with it. => इससे प्राप्तकर्ता माल पर नज़र रख सकता है।
+%%translate ar help: Carrier tracking or consignment reference. => مرجع تتبع الناقل أو بوليصة الشحن.
+%%translate ar help: The recipient can track the goods with it. => يستطيع المستلم تتبع البضاعة به.
+%%translate es help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. => Recuento físico planificado o ad hoc que concilia el stock observado con el del sistema.
+%%translate es help: Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. => Programe un recuento de un lugar, deje que se anote lo encontrado, concilie las diferencias con notas y contabilice solo los ajustes aprobados.
+%%translate es help: Counts keep book and physical stock aligned. => Los recuentos mantienen alineados el stock contable y el físico.
+%%translate es help: Finance relies on them at period end. => Finanzas se apoya en ellos al cierre del periodo.
+%%translate fr help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. => Inventaire physique planifié ou ponctuel rapprochant le stock constaté du stock système.
+%%translate fr help: Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. => Planifiez un comptage d’un lieu, laissez saisir ce qui est trouvé, rapprochez les écarts avec des notes et n’enregistrez que les ajustements approuvés.
+%%translate fr help: Counts keep book and physical stock aligned. => Les inventaires maintiennent alignés stock comptable et physique.
+%%translate fr help: Finance relies on them at period end. => La finance s’y fie à la clôture de période.
+%%translate zh help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. => 将实地清点结果与系统库存核对的计划或临时盘点。
+%%translate zh help: Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. => 为某地点安排盘点，由盘点员记录实物数量，用备注说明并核对差异，仅过账已批准的调整。
+%%translate zh help: Counts keep book and physical stock aligned. => 盘点使账面库存与实物保持一致。
+%%translate zh help: Finance relies on them at period end. => 财务在期末结账时以此为依据。
+%%translate hi help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. => निर्धारित या तदर्थ भौतिक गणना जो देखे गए भंडार का प्रणाली भंडार से मिलान करती है।
+%%translate hi help: Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. => किसी स्थान की गणना निर्धारित करें, गणनाकर्ता को मिली मात्रा लिखने दें, टिप्पणियों से अंतर मिलाएँ और केवल स्वीकृत समायोजन ही पोस्ट करें।
+%%translate hi help: Counts keep book and physical stock aligned. => गणना से खाता और भौतिक भंडार मेल में रहते हैं।
+%%translate hi help: Finance relies on them at period end. => वित्त अवधि समाप्ति पर इन पर निर्भर रहता है।
+%%translate ar help: A controlled physical-count exercise for a location, from planning through reconciliation and closure. => جرد فعلي مخطط أو طارئ يطابق المخزون المرصود مع مخزون النظام.
+%%translate ar help: Schedule a count for a location, let the counters record what they find, reconcile the differences with notes, and post only the adjustments that have been approved. => جدول جرداً لموقع، ودع العادّين يسجلون ما يجدون، وطابق الفروق بملاحظات، ولا تُرحِّل إلا التسويات المعتمدة.
+%%translate ar help: Counts keep book and physical stock aligned. => يُبقي الجرد المخزون الدفتري والفعلي متطابقين.
+%%translate ar help: Finance relies on them at period end. => تعتمد عليها المالية عند إقفال الفترة.
+%%translate es help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. => Elija el lugar, asigne número y fecha, añada los productos a contar, registre lo encontrado, explique las diferencias y ciérrelo con los botones.
+%%translate es help: Never close it with unexplained variances. => No lo cierre con diferencias sin explicar.
+%%translate fr help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. => Choisissez le lieu, attribuez numéro et date, ajoutez les produits à compter, saisissez ce qui est trouvé, expliquez les écarts et clôturez avec les boutons.
+%%translate fr help: Never close it with unexplained variances. => Ne le clôturez pas avec des écarts inexpliqués.
+%%translate zh help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. => 选择地点，填写盘点编号和日期，添加待盘点产品，记录清点结果，说明差异后用按钮关闭。
+%%translate zh help: Never close it with unexplained variances. => 差异未说明前不得关闭。
+%%translate hi help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. => स्थान चुनें, गणना क्रमांक और तिथि दें, गिने जाने वाले उत्पाद जोड़ें, मिली मात्रा दर्ज करें, अंतर समझाएँ और बटनों से बंद करें।
+%%translate hi help: Never close it with unexplained variances. => बिना स्पष्टीकरण वाले अंतर रहते इसे बंद न करें।
+%%translate ar help: Choose the location, give the count its number and date, add the products to be counted, record what is found, explain the variances and close it with the buttons. => اختر الموقع، وأعطِ الجرد رقماً وتاريخاً، وأضف المنتجات المراد عدها، وسجّل ما يوجد، وفسّر الفروق وأغلقه بالأزرار.
+%%translate ar help: Never close it with unexplained variances. => لا تغلقه وفيه فروق غير مفسرة.
+%%translate es help: Which place is counted, when, the number and what explains the differences. => Qué lugar se cuenta, cuándo, el número y qué explica las diferencias.
+%%translate fr help: Which place is counted, when, the number and what explains the differences. => Quel lieu est compté, quand, le numéro et l’explication des écarts.
+%%translate zh help: Which place is counted, when, the number and what explains the differences. => 盘点地点、时间、编号及差异说明。
+%%translate hi help: Which place is counted, when, the number and what explains the differences. => किस स्थान की गणना, कब, क्रमांक और अंतर का कारण।
+%%translate ar help: Which place is counted, when, the number and what explains the differences. => أي موقع يُجرد ومتى ورقمه وتفسير الفروق.
+%%translate es help: Location whose physical stock is being verified. => Lugar cuyo stock físico se verifica.
+%%translate es help: One count covers one place. => Un recuento abarca un solo lugar.
+%%translate fr help: Location whose physical stock is being verified. => Lieu dont le stock physique est vérifié.
+%%translate fr help: One count covers one place. => Un comptage porte sur un seul lieu.
+%%translate zh help: Location whose physical stock is being verified. => 被核实实物库存的地点。
+%%translate zh help: One count covers one place. => 每次盘点覆盖一个地点。
+%%translate hi help: Location whose physical stock is being verified. => जिस स्थान का भौतिक भंडार जाँचा जा रहा है।
+%%translate hi help: One count covers one place. => एक गणना एक स्थान की होती है।
+%%translate ar help: Location whose physical stock is being verified. => الموقع المتحقق من مخزونه الفعلي.
+%%translate ar help: One count covers one place. => يغطي الجرد موقعاً واحداً.
+%%translate es help: Unique count reference used by counters and finance. => Referencia única usada por contadores y finanzas.
+%%translate es help: Counters and finance quote it. => Ambos la citan.
+%%translate fr help: Unique count reference used by counters and finance. => Référence unique de comptage utilisée par les compteurs et la finance.
+%%translate fr help: Counters and finance quote it. => Les deux la citent.
+%%translate zh help: Unique count reference used by counters and finance. => 盘点员和财务使用的唯一编号。
+%%translate zh help: Counters and finance quote it. => 双方均引用它。
+%%translate hi help: Unique count reference used by counters and finance. => गणनाकर्ता और वित्त का अद्वितीय संदर्भ।
+%%translate hi help: Counters and finance quote it. => दोनों इसी का हवाला देते हैं।
+%%translate ar help: Unique count reference used by counters and finance. => المرجع الفريد الذي يستخدمه العادّون والمالية.
+%%translate ar help: Counters and finance quote it. => يذكره الطرفان.
+%%translate es help: Lifecycle position controlled by count action buttons. => Posición del ciclo de vida que controlan los botones del recuento.
+%%translate es help: The buttons move it from planned to reconciled. => Los botones lo llevan de previsto a conciliado.
+%%translate fr help: Lifecycle position controlled by count action buttons. => Étape du cycle de vie commandée par les boutons de l’inventaire.
+%%translate fr help: The buttons move it from planned to reconciled. => Les boutons le font passer de prévu à rapproché.
+%%translate zh help: Lifecycle position controlled by count action buttons. => 由盘点操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from planned to reconciled. => 按钮将其从计划推进到核对完成。
+%%translate hi help: Lifecycle position controlled by count action buttons. => गणना के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from planned to reconciled. => बटन इसे नियोजित से मिलान तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by count action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الجرد.
+%%translate ar help: The buttons move it from planned to reconciled. => تنقله الأزرار من مخطط إلى مطابَق.
+%%translate es help: Date the count is scheduled to begin. => Fecha prevista para iniciar el recuento.
+%%translate es help: Choose a quiet time for the location. => Elija un momento de poca actividad.
+%%translate fr help: Date the count is scheduled to begin. => Date prévue de début du comptage.
+%%translate fr help: Choose a quiet time for the location. => Choisissez un moment calme pour le lieu.
+%%translate zh help: Date the count is scheduled to begin. => 计划开始盘点的日期。
+%%translate zh help: Choose a quiet time for the location. => 请选择该地点业务较少的时段。
+%%translate hi help: Date the count is scheduled to begin. => गणना शुरू करने की नियोजित तिथि।
+%%translate hi help: Choose a quiet time for the location. => स्थान का कम व्यस्त समय चुनें।
+%%translate ar help: Date the count is scheduled to begin. => التاريخ المقرر لبدء الجرد.
+%%translate ar help: Choose a quiet time for the location. => اختر وقتاً هادئاً للموقع.
+%%translate es help: Date all items were reconciled. => Fecha en que se conciliaron todos los artículos.
+%%translate es help: Leave it empty while items remain open. => Déjela vacía mientras queden artículos abiertos.
+%%translate fr help: Date all items were reconciled. => Date à laquelle tous les articles ont été rapprochés.
+%%translate fr help: Leave it empty while items remain open. => Laissez-la vide tant que des articles restent ouverts.
+%%translate zh help: Date all items were reconciled. => 全部物品核对完成的日期。
+%%translate zh help: Leave it empty while items remain open. => 仍有未核项时请留空。
+%%translate hi help: Date all items were reconciled. => सभी वस्तुओं के मिलान की तिथि।
+%%translate hi help: Leave it empty while items remain open. => वस्तुएँ लंबित हों तो खाली छोड़ें।
+%%translate ar help: Date all items were reconciled. => تاريخ مطابقة جميع الأصناف.
+%%translate ar help: Leave it empty while items remain open. => اتركه فارغاً ما بقيت أصناف مفتوحة.
+%%translate es help: Explanation of material variances and approved adjustments. => Explicación de las diferencias relevantes y ajustes aprobados.
+%%translate es help: Auditors read them to understand each variance. => Los auditores las leen para entender cada diferencia.
+%%translate fr help: Explanation of material variances and approved adjustments. => Explication des écarts significatifs et des ajustements approuvés.
+%%translate fr help: Auditors read them to understand each variance. => Les auditeurs les lisent pour comprendre chaque écart.
+%%translate zh help: Explanation of material variances and approved adjustments. => 重大差异和已批准调整的说明。
+%%translate zh help: Auditors read them to understand each variance. => 审计人员据此理解每项差异。
+%%translate hi help: Explanation of material variances and approved adjustments. => महत्त्वपूर्ण अंतर और स्वीकृत समायोजनों का स्पष्टीकरण।
+%%translate hi help: Auditors read them to understand each variance. => लेखा-परीक्षक हर अंतर इन्हीं से समझते हैं।
+%%translate ar help: Explanation of material variances and approved adjustments. => تفسير الفروق الجوهرية والتسويات المعتمدة.
+%%translate ar help: Auditors read them to understand each variance. => يقرؤها المدققون لفهم كل فرق.
+%%translate es help: A product balance counted, compared, and reconciled during a physical inventory count. => Cantidad contable, contada y ajustada de un producto dentro de un recuento de inventario.
+%%translate es help: Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. => Cada línea compara lo que esperaba el sistema con lo hallado físicamente de un producto y guarda el ajuste aprobado, que puede diferir de la diferencia bruta.
+%%translate es help: Large differences should be recounted first. => Las diferencias grandes conviene recontarlas antes.
+%%translate es help: The adjustment then updates the balance. => El ajuste actualiza después el saldo.
+%%translate fr help: A product balance counted, compared, and reconciled during a physical inventory count. => Quantité comptable, comptée et ajustée d’un produit au sein d’un inventaire.
+%%translate fr help: Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. => Chaque ligne compare ce que le système attendait à ce qui est trouvé pour un produit et conserve l’ajustement approuvé, qui peut différer de l’écart brut.
+%%translate fr help: Large differences should be recounted first. => Les écarts importants doivent d’abord être recomptés.
+%%translate fr help: The adjustment then updates the balance. => L’ajustement met ensuite le solde à jour.
+%%translate zh help: A product balance counted, compared, and reconciled during a physical inventory count. => 盘点中单个产品的账面、实盘和调整数量。
+%%translate zh help: Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. => 每行将系统预期与某产品实物清点结果对比，并记录批准的调整量，它可能不同于原始差异。
+%%translate zh help: Large differences should be recounted first. => 差异较大时应先复盘。
+%%translate zh help: The adjustment then updates the balance. => 随后调整量会更新库存余额。
+%%translate hi help: A product balance counted, compared, and reconciled during a physical inventory count. => भंडार गणना में एक उत्पाद की खाता, गिनी और समायोजन मात्रा।
+%%translate hi help: Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. => हर पंक्ति एक उत्पाद की प्रणाली अपेक्षा को भौतिक रूप से मिली मात्रा से तुलती है और स्वीकृत समायोजन रखती है, जो कच्चे अंतर से भिन्न हो सकता है।
+%%translate hi help: Large differences should be recounted first. => बड़े अंतर को पहले दोबारा गिनें।
+%%translate hi help: The adjustment then updates the balance. => इसके बाद समायोजन शेष को अद्यतन करता है।
+%%translate ar help: A product balance counted, compared, and reconciled during a physical inventory count. => الكمية الدفترية والمعدودة والمسوّاة لمنتج ضمن جرد المخزون.
+%%translate ar help: Each line compares what the system expected with what was physically found for one product, and holds the adjustment that was approved, which may differ from the raw difference. => يقارن كل سطر ما توقعه النظام بما وُجد فعلياً لمنتج، ويحفظ التسوية المعتمدة التي قد تختلف عن الفرق الخام.
+%%translate ar help: Large differences should be recounted first. => ينبغي إعادة عد الفروق الكبيرة أولاً.
+%%translate ar help: The adjustment then updates the balance. => ثم تحدّث التسوية الرصيد.
+%%translate es help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. => Abra el recuento, añada el producto con su cantidad contable congelada, introduzca lo contado y registre el ajuste aprobado tras comprobar la diferencia.
+%%translate es help: Recount before approving a large difference. => Vuelva a contar antes de aprobar una diferencia grande.
+%%translate fr help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. => Ouvrez l’inventaire, ajoutez le produit avec sa quantité comptable figée, saisissez le comptage et consignez l’ajustement approuvé après vérification de l’écart.
+%%translate fr help: Recount before approving a large difference. => Recomptez avant d’approuver un écart important.
+%%translate zh help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. => 打开盘点，添加产品及冻结的账面数量，填写实盘数量，核实差异后记录批准过账的调整量。
+%%translate zh help: Recount before approving a large difference. => 批准大额差异前请复盘。
+%%translate hi help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. => गणना खोलें, जमी हुई खाता मात्रा के साथ उत्पाद जोड़ें, गिनी मात्रा भरें और अंतर जाँचकर पोस्ट करने के लिए स्वीकृत समायोजन दर्ज करें।
+%%translate hi help: Recount before approving a large difference. => बड़े अंतर को स्वीकृत करने से पहले दोबारा गिनें।
+%%translate ar help: Open the count, add the product with its frozen book quantity, enter what was counted, and record the adjustment approved for posting once the difference has been checked. => افتح الجرد، وأضف المنتج بكميته الدفترية المجمدة، وأدخل المعدود، وسجّل التسوية المعتمدة للترحيل بعد التحقق من الفرق.
+%%translate ar help: Recount before approving a large difference. => أعد العد قبل اعتماد فرق كبير.
+%%translate es help: The product, expected and found quantities and the approved adjustment. => El producto, las cantidades esperada y hallada y el ajuste aprobado.
+%%translate fr help: The product, expected and found quantities and the approved adjustment. => Le produit, les quantités attendue et trouvée et l’ajustement approuvé.
+%%translate zh help: The product, expected and found quantities and the approved adjustment. => 产品、预期与实盘数量及批准调整。
+%%translate hi help: The product, expected and found quantities and the approved adjustment. => उत्पाद, अपेक्षित व मिली मात्रा और स्वीकृत समायोजन।
+%%translate ar help: The product, expected and found quantities and the approved adjustment. => المنتج والكميتان المتوقعة والموجودة والتسوية المعتمدة.
+%%translate es help: Physical count that owns this item. => Recuento físico al que pertenece el artículo.
+%%translate es help: The line is listed on that count. => La línea se lista en ese recuento.
+%%translate fr help: Physical count that owns this item. => Inventaire physique auquel appartient l’article.
+%%translate fr help: The line is listed on that count. => La ligne est listée sur cet inventaire.
+%%translate zh help: Physical count that owns this item. => 该项所属的实物盘点。
+%%translate zh help: The line is listed on that count. => 该行列在此盘点下。
+%%translate hi help: Physical count that owns this item. => वह भौतिक गणना जिसकी यह वस्तु है।
+%%translate hi help: The line is listed on that count. => पंक्ति उसी गणना पर सूचीबद्ध होती है।
+%%translate ar help: Physical count that owns this item. => الجرد الفعلي المالك للصنف.
+%%translate ar help: The line is listed on that count. => يُدرج السطر في ذلك الجرد.
+%%translate es help: Product being verified. => Producto que se verifica.
+%%translate es help: Choose the exact variant counted. => Elija la variante exacta contada.
+%%translate es help: Scan its label. => Escanee su etiqueta.
+%%translate es help: Count one product per line. => Cuente un producto por línea.
+%%translate fr help: Product being verified. => Produit en cours de vérification.
+%%translate fr help: Choose the exact variant counted. => Choisissez la variante exacte comptée.
+%%translate fr help: Scan its label. => Scannez son étiquette.
+%%translate fr help: Count one product per line. => Comptez un produit par ligne.
+%%translate zh help: Product being verified. => 被核实的产品。
+%%translate zh help: Choose the exact variant counted. => 请选择实际清点的型号。
+%%translate zh help: Scan its label. => 请扫描标签。
+%%translate zh help: Count one product per line. => 每行只盘点一个产品。
+%%translate hi help: Product being verified. => सत्यापित किया जा रहा उत्पाद।
+%%translate hi help: Choose the exact variant counted. => गिना गया सटीक संस्करण चुनें।
+%%translate hi help: Scan its label. => उसका लेबल स्कैन करें।
+%%translate hi help: Count one product per line. => हर पंक्ति में एक ही उत्पाद गिनें।
+%%translate ar help: Product being verified. => المنتج الجاري التحقق منه.
+%%translate ar help: Choose the exact variant counted. => اختر الطراز المعدود بدقة.
+%%translate ar help: Scan its label. => امسح ملصقه.
+%%translate ar help: Count one product per line. => احصِ منتجاً واحداً في كل سطر.
+%%translate es help: System quantity frozen for comparison. => Cantidad del sistema congelada para comparar.
+%%translate es help: It is frozen so that later movements do not disturb the comparison. => Se congela para que los movimientos posteriores no alteren la comparación.
+%%translate fr help: System quantity frozen for comparison. => Quantité système figée pour la comparaison.
+%%translate fr help: It is frozen so that later movements do not disturb the comparison. => Elle est gelée pour que les mouvements ultérieurs ne faussent pas la comparaison.
+%%translate zh help: System quantity frozen for comparison. => 为对比而冻结的系统数量。
+%%translate zh help: It is frozen so that later movements do not disturb the comparison. => 冻结以免后续移动干扰比较。
+%%translate hi help: System quantity frozen for comparison. => तुलना के लिए जमाई गई प्रणाली मात्रा।
+%%translate hi help: It is frozen so that later movements do not disturb the comparison. => इसे इसलिए जमाया जाता है कि बाद की आवाजाही तुलना न बिगाड़े।
+%%translate ar help: System quantity frozen for comparison. => كمية النظام المجمدة للمقارنة.
+%%translate ar help: It is frozen so that later movements do not disturb the comparison. => تُجمَّد كي لا تشوش الحركات اللاحقة المقارنة.
+%%translate es help: Physical quantity observed by the counter. => Cantidad física observada por el contador.
+%%translate es help: Enter what was actually seen, even zero. => Anote lo visto realmente, aunque sea cero.
+%%translate fr help: Physical quantity observed by the counter. => Quantité physique constatée par le compteur.
+%%translate fr help: Enter what was actually seen, even zero. => Saisissez ce qui est réellement vu, même zéro.
+%%translate zh help: Physical quantity observed by the counter. => 盘点员实地清点的数量。
+%%translate zh help: Enter what was actually seen, even zero. => 按实际所见填写，零也要记录。
+%%translate hi help: Physical quantity observed by the counter. => गणनाकर्ता द्वारा देखी गई भौतिक मात्रा।
+%%translate hi help: Enter what was actually seen, even zero. => जो वास्तव में दिखा वही लिखें, शून्य भी।
+%%translate ar help: Physical quantity observed by the counter. => الكمية الفعلية التي رصدها العادّ.
+%%translate ar help: Enter what was actually seen, even zero. => أدخل ما شوهد فعلاً ولو صفراً.
+%%translate es help: Variance approved for inventory posting. => Diferencia aprobada para contabilizar en inventario.
+%%translate es help: Only this figure is posted to stock. => Solo esta cifra se contabiliza.
+%%translate fr help: Variance approved for inventory posting. => Écart approuvé à comptabiliser en stock.
+%%translate fr help: Only this figure is posted to stock. => Seul ce chiffre est enregistré au stock.
+%%translate zh help: Variance approved for inventory posting. => 批准过账库存的差异量。
+%%translate zh help: Only this figure is posted to stock. => 仅该数值记入库存。
+%%translate hi help: Variance approved for inventory posting. => भंडार में पोस्ट हेतु स्वीकृत अंतर।
+%%translate hi help: Only this figure is posted to stock. => भंडार में केवल यही आँकड़ा जाता है।
+%%translate ar help: Variance approved for inventory posting. => الفرق المعتمد ترحيله إلى المخزون.
+%%translate ar help: Only this figure is posted to stock. => لا يُرحّل للمخزون سوى هذا الرقم.
+%%translate es help: The application assigns this value to identify the Inventory Count Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Partida de recuento» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Inventory Count Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne d’inventaire » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Inventory Count Item record and never changes it. => 应用分配此值用于标识“盘点明细项”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Inventory Count Item record and never changes it. => एप्लिकेशन “इन्वेंटरी गणना मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Inventory Count Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند الجرد» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Shipment record and never changes it. => La aplicación asigna este valor para identificar el registro de «Envío» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Shipment record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Expédition » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Shipment record and never changes it. => 应用分配此值用于标识“货运”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Shipment record and never changes it. => एप्लिकेशन “शिपमेंट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Shipment record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «شحنة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Unidad de producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Article de produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Item record and never changes it. => 应用分配此值用于标识“产品单件”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Item record and never changes it. => एप्लिकेशन “उत्पाद इकाई मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «وحدة المنتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Inventory Count record and never changes it. => La aplicación asigna este valor para identificar el registro de «Recuento de inventario» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Inventory Count record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Inventaire » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Inventory Count record and never changes it. => 应用分配此值用于标识“库存盘点”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Inventory Count record and never changes it. => एप्लिकेशन “इन्वेंटरी गणना” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Inventory Count record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «جرد المخزون» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Item Transaction record and never changes it. => La aplicación asigna este valor para identificar el registro de «Movimiento de unidad de producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Item Transaction record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Mouvement d’article de produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Item Transaction record and never changes it. => 应用分配此值用于标识“单件事务”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Item Transaction record and never changes it. => एप्लिकेशन “उत्पाद मद लेनदेन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Item Transaction record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حركة وحدة المنتج» ولا يغيّرها أبداً.
