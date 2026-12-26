@@ -1372,93 +1372,99 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelInventory.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelInventory.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelInventory.update
-%%entity SampleRequest help: A controlled request to provide evaluation products to a prospect, customer, or partner.
+%%entity SampleRequest help: A controlled request to provide evaluation products to a prospect, customer, or partner. Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won.
+%%tab SampleRequest help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval.
 %%entity SampleRequest icon: FlaskConical
 %%entity SampleRequest identifier: account_id, contact_id
-%%field SampleRequest.id help: System identifier for this sample request; use the business name or number in searches.
-%%field SampleRequest.account_id help: Organisation receiving and evaluating the samples.
-%%field SampleRequest.contact_id help: Person responsible for receiving or evaluating the samples.
+%%field SampleRequest.id help: The application assigns this value to identify the Sample Request record and never changes it. Find and quote the record by its business name or number instead.
+%%field SampleRequest.account_id help: Organisation receiving and evaluating the samples. Samples are charged to that relationship.
+%%field SampleRequest.contact_id help: Person responsible for receiving or evaluating the samples. Choose a contact of the same account.
 %%field SampleRequest.status enum: RequestStatus
-%%field SampleRequest.status help: Lifecycle position controlled by request action buttons.
-%%field SampleRequest.needed_on help: Date the recipient requires the sample.
-%%field SampleRequest.business_reason help: Opportunity, qualification, or test that justifies the sample cost.
-%%field SampleRequest.estimated_value help: Internal value of products requested for approval decisions.
-%%section entity: SampleRequest; name: Sample Request; help: Record the business facts employees need to create, review, and act on this sample request.; rows: account_id, contact_id | needed_on, business_reason | estimated_value
+%%field SampleRequest.status help: Lifecycle position controlled by request action buttons. Press the buttons to move it on.
+%%field SampleRequest.needed_on help: Date the recipient requires the sample. Allow for picking and transport time.
+%%field SampleRequest.business_reason help: Opportunity, qualification, or test that justifies the sample cost. Approvers decide on the strength of it.
+%%field SampleRequest.estimated_value help: Internal value of products requested for approval decisions. It decides how closely the request is reviewed.
+%%section entity: SampleRequest; name: Sample Request; help: Who wants samples, by when, for what business reason and at what value.; rows: account_id, contact_id | needed_on, business_reason | estimated_value
 %%index SampleRequest(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleRequest.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleRequest.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleRequest.update
-%%entity SampleItem help: A product and quantity requested, reserved, shipped, and evaluated within a sample request.
+%%entity SampleItem help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. Record the evaluation result, because it shows whether the sample moved the sale forward. Add every product separately, so that each can be judged on its own.
+%%tab SampleItem help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. Do not list the same product twice.
 %%entity SampleItem icon: TestTube
 %%entity SampleItem identifier: sample_request_id, product_id
 %%entity SampleItem parent: SampleRequest
-%%field SampleItem.id help: System identifier for this sample item; use the business name or number in searches.
-%%field SampleItem.sample_request_id help: Sample request that owns this item.
-%%field SampleItem.product_id help: Product provided for evaluation.
-%%field SampleItem.requested_quantity help: Units requested by the commercial team.
-%%field SampleItem.fulfilled_quantity help: Units actually issued from inventory.
-%%field SampleItem.evaluation_result help: Customer feedback and commercial outcome after evaluation.
-%%section entity: SampleItem; name: Sample Item; help: Record the business facts employees need to create, review, and act on this sample item.; rows: sample_request_id, product_id | requested_quantity, fulfilled_quantity | evaluation_result
+%%field SampleItem.id help: The application assigns this value to identify the Sample Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field SampleItem.sample_request_id help: Sample request that owns this item. The line is listed on that request.
+%%field SampleItem.product_id help: Product provided for evaluation. Choose the exact variant to be tested. It determines the sample's cost.
+%%field SampleItem.requested_quantity help: Units requested by the commercial team. Keep it no larger than the test needs.
+%%field SampleItem.fulfilled_quantity help: Units actually issued from inventory. It may be less than requested. Record it at dispatch.
+%%field SampleItem.evaluation_result help: Customer feedback and commercial outcome after evaluation. Leave it empty until the customer has responded.
+%%section entity: SampleItem; name: Sample Item; help: The product sampled, what was asked and issued, and the verdict.; rows: sample_request_id, product_id | requested_quantity, fulfilled_quantity | evaluation_result
 %%index SampleItem(sample_request_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SampleItem.update
-%%entity ProductRequirementSpec help: A versioned customer or market requirement specification used to select, configure, or develop a product.
+%%entity ProductRequirementSpec help: A versioned customer or market requirement specification used to select, configure, or develop a product. Capture here what a customer or market demands of a product before quoting or developing it. Each published revision has its own version number, so later work can be traced to the exact wording it was built against.
+%%tab ProductRequirementSpec help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. Do not edit a published revision; open a new version.
 %%entity ProductRequirementSpec icon: FileSliders
 %%entity ProductRequirementSpec identifier: account_id, product_id
-%%field ProductRequirementSpec.id help: System identifier for this product requirement specification; use the business name or number in searches.
-%%field ProductRequirementSpec.account_id help: Customer or market account that owns the requirement context.
-%%field ProductRequirementSpec.product_id help: Existing product being evaluated or configured when known.
-%%field ProductRequirementSpec.name help: Requirement-set name used by commercial and product teams.
+%%field ProductRequirementSpec.id help: The application assigns this value to identify the Product Requirement Spec record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductRequirementSpec.account_id help: Customer or market account that owns the requirement context. The requirement is filed under that account.
+%%field ProductRequirementSpec.product_id help: Existing product being evaluated or configured when known. Leave it empty while no product has been chosen.
+%%field ProductRequirementSpec.name help: Requirement-set name used by commercial and product teams. Name it so that commercial and product teams recognise it.
 %%field ProductRequirementSpec.status enum: SpecStatus
-%%field ProductRequirementSpec.status help: Lifecycle position controlled by specification action buttons.
-%%field ProductRequirementSpec.version_number help: Published revision retained for traceability.
-%%field ProductRequirementSpec.requirements help: Functional, technical, regulatory, and quality expectations.
-%%field ProductRequirementSpec.needed_on help: Date by which a compliant solution is required.
-%%section entity: ProductRequirementSpec; name: Product Requirement Spec; help: Record the business facts employees need to create, review, and act on this product requirement spec.; rows: account_id, product_id | name, version_number | requirements, needed_on
+%%field ProductRequirementSpec.status help: Lifecycle position controlled by specification action buttons. The buttons on the specification move it.
+%%field ProductRequirementSpec.version_number help: Published revision retained for traceability. Raise it for each published change. Start at one.
+%%field ProductRequirementSpec.requirements help: Functional, technical, regulatory, and quality expectations. Write measurable statements wherever possible. They are what compliance is judged against.
+%%field ProductRequirementSpec.needed_on help: Date by which a compliant solution is required. It drives the priority of the work.
+%%section entity: ProductRequirementSpec; name: Product Requirement Spec; help: Who requires what, in which revision and by when.; rows: account_id, product_id | name, version_number | requirements, needed_on
 %%index ProductRequirementSpec(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRequirementSpec.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRequirementSpec.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRequirementSpec.update
-%%entity ProductClassification help: A governed classification used to determine which attributes, rules, and qualifications apply to products.
+%%entity ProductClassification help: A governed classification used to determine which attributes, rules, and qualifications apply to products. Build the classification tree so that products sharing characteristics share their definitions. Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. Review the tree when new product families appear.
+%%tab ProductClassification help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions.
 %%entity ProductClassification icon: Network
 %%entity ProductClassification identifier: name, parent_classification_id
-%%field ProductClassification.id help: System identifier for this product classification; use the business name or number in searches.
-%%field ProductClassification.name help: Classification label product managers and sellers recognise.
-%%field ProductClassification.parent_classification_id help: Broader classification above this node.
-%%field ProductClassification.active help: Whether products may still be assigned to this classification.
-%%section entity: ProductClassification; name: Product Classification; help: Record the business facts employees need to create, review, and act on this product classification.; rows: name, parent_classification_id | active
+%%field ProductClassification.id help: The application assigns this value to identify the Product Classification record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductClassification.name help: Classification label product managers and sellers recognise. Use the term the business already uses.
+%%field ProductClassification.parent_classification_id help: Broader classification above this node. Leave it empty for a top level classification.
+%%field ProductClassification.active help: Whether products may still be assigned to this classification. Products already classified keep their classification.
+%%section entity: ProductClassification; name: Product Classification; help: The name of the classification and its place in the tree.; rows: name, parent_classification_id | active
 %%index ProductClassification(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.update
-%%entity AttributeDefinition help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules.
+%%entity AttributeDefinition help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. Changing a definition affects every product in the classification.
+%%tab AttributeDefinition help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it.
 %%entity AttributeDefinition icon: Settings2
 %%entity AttributeDefinition identifier: product_classification_id, name
-%%field AttributeDefinition.id help: System identifier for this attribute definition; use the business name or number in searches.
-%%field AttributeDefinition.product_classification_id help: Classification whose products use this characteristic.
-%%field AttributeDefinition.name help: Characteristic name shown in catalogue and configuration experiences.
-%%field AttributeDefinition.data_type help: Text, number, boolean, date, or controlled-list storage type.
-%%field AttributeDefinition.unit help: Engineering or commercial unit applied to values.
-%%field AttributeDefinition.allowed_values help: Controlled values or validation expression when constrained.
-%%field AttributeDefinition.required help: Whether every product in the classification must supply a value.
-%%section entity: AttributeDefinition; name: Attribute Definition; help: Record the business facts employees need to create, review, and act on this attribute definition.; rows: product_classification_id, name | data_type, unit | allowed_values, required
+%%field AttributeDefinition.id help: The application assigns this value to identify the Attribute Definition record and never changes it. Find and quote the record by its business name or number instead.
+%%field AttributeDefinition.product_classification_id help: Classification whose products use this characteristic. The definition is listed on that classification.
+%%field AttributeDefinition.name help: Characteristic name shown in catalogue and configuration experiences. Use the same name wherever the meaning is the same.
+%%field AttributeDefinition.data_type help: Text, number, boolean, date, or controlled-list storage type. Choose text, number, yes or no, date or a fixed list.
+%%field AttributeDefinition.unit help: Engineering or commercial unit applied to values. Leave it empty for values without a unit.
+%%field AttributeDefinition.allowed_values help: Controlled values or validation expression when constrained. Leave it empty when any value of the type is acceptable.
+%%field AttributeDefinition.required help: Whether every product in the classification must supply a value. Turn it on only for facts every product truly has.
+%%section entity: AttributeDefinition; name: Attribute Definition; help: The characteristic, its data type and limits, and the classification it applies to.; rows: product_classification_id, name | data_type, unit | allowed_values, required
 %%index AttributeDefinition(product_classification_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AttributeDefinition.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AttributeDefinition.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AttributeDefinition.update
-%%entity ProductQualification help: A market, customer, regulatory, or channel approval permitting a product in a defined context.
+%%entity ProductQualification help: A market, customer, regulatory, or channel approval permitting a product in a defined context. Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. Check them before quoting to a regulated market.
+%%tab ProductQualification help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. Never reuse an expired certificate reference.
 %%entity ProductQualification icon: BadgeCheck
 %%entity ProductQualification identifier: product_id, account_id
 %%entity ProductQualification parent: Product
-%%field ProductQualification.id help: System identifier for this product qualification; use the business name or number in searches.
-%%field ProductQualification.product_id help: Product receiving the approval.
-%%field ProductQualification.account_id help: Customer or partner for account-specific qualification.
-%%field ProductQualification.qualification_type help: Regulatory, customer, market, quality, or channel approval category.
-%%field ProductQualification.certificate_reference help: Certificate, test report, or approval reference proving qualification.
-%%field ProductQualification.valid_from help: First date on which the approval applies.
-%%field ProductQualification.valid_to help: Last date before renewal is required.
-%%section entity: ProductQualification; name: Product Qualification; help: Record the business facts employees need to create, review, and act on this product qualification.; rows: product_id, account_id | qualification_type, certificate_reference | valid_from, valid_to
+%%field ProductQualification.id help: The application assigns this value to identify the Product Qualification record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductQualification.product_id help: Product receiving the approval. The approval is listed on that product. Choose the exact variant certified.
+%%field ProductQualification.account_id help: Customer or partner for account-specific qualification. Leave it empty when the approval applies to everyone.
+%%field ProductQualification.qualification_type help: Regulatory, customer, market, quality, or channel approval category. Choose regulatory, customer, market, quality or channel.
+%%field ProductQualification.certificate_reference help: Certificate, test report, or approval reference proving qualification. Without it the approval cannot be proven.
+%%field ProductQualification.valid_from help: First date on which the approval applies. Do not offer the product in that context before it.
+%%field ProductQualification.valid_to help: Last date before renewal is required. Leave it empty for an approval that does not expire.
+%%section entity: ProductQualification; name: Product Qualification; help: What was approved, for whom, on what evidence and for how long.; rows: product_id, account_id | qualification_type, certificate_reference | valid_from, valid_to
 %%index ProductQualification(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductQualification.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductQualification.create
@@ -7529,15 +7535,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Partner file, API batch, or transaction reference supporting the figure. => ملف الشريك أو دفعة الواجهة البرمجية أو مرجع المعاملة الداعم للرقم.
 %%translate ar help: It lets a disputed figure be traced. => يتيح تتبع رقم متنازع عليه.
 %%translate es help: The application assigns this value to identify the Rebate Program record and never changes it. => La aplicación asigna este valor para identificar el registro de «Programa de rápeles» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Rebate Program record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Programme de ristournes » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Rebate Program record and never changes it. => 应用分配此值用于标识“返利计划”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Rebate Program record and never changes it. => एप्लिकेशन “रिबेट कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Rebate Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج الحسومات» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Rebate Payout record and never changes it. => La aplicación asigna este valor para identificar el registro de «Liquidación de rápel» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Rebate Payout record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Versement de ristourne » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Rebate Payout record and never changes it. => 应用分配此值用于标识“返利支付”记录，且永不更改。
@@ -7563,3 +7564,568 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Rebate Program Member record and never changes it. => 应用分配此值用于标识“返利计划成员”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Rebate Program Member record and never changes it. => एप्लिकेशन “रिबेट कार्यक्रम सदस्य” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Rebate Program Member record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «عضو برنامج الحسومات» ولا يغيّرها أبداً.
+%%translate es help: A controlled request to provide evaluation products to a prospect, customer, or partner. => Solicitud controlada de productos de evaluación para un cliente potencial, cliente o socio.
+%%translate es help: Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. => Créela cuando un cliente potencial o socio necesite producto para evaluar, indique el motivo de negocio y el valor entregado, y relacione los artículos.
+%%translate es help: Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won. => La aprobación, el envío y el seguimiento se registran con los botones de la solicitud, para juzgar el coste de las muestras frente al negocio logrado.
+%%translate fr help: A controlled request to provide evaluation products to a prospect, customer, or partner. => Demande maîtrisée de produits d’évaluation destinée à un prospect, client ou partenaire.
+%%translate fr help: Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. => Créez-en une lorsqu’un prospect ou un partenaire a besoin d’un produit à évaluer, indiquez la justification et la valeur offerte, et listez les articles.
+%%translate fr help: Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won. => Approbation, expédition et suivi sont consignés par les boutons de la demande, pour juger le coût des échantillons au regard des affaires gagnées.
+%%translate zh help: A controlled request to provide evaluation products to a prospect, customer, or partner. => 向潜在客户、客户或伙伴提供评估产品的受控申请。
+%%translate zh help: Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. => 当潜在客户或伙伴需要试用产品时发起，说明业务理由和赠出价值，并列出物料。
+%%translate zh help: Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won. => 审批、发货和跟进通过申请上的按钮记录，以便将样品成本与赢得的业务对比评估。
+%%translate hi help: A controlled request to provide evaluation products to a prospect, customer, or partner. => संभावित ग्राहक, ग्राहक या भागीदार को मूल्यांकन उत्पाद देने का नियंत्रित अनुरोध।
+%%translate hi help: Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. => जब किसी संभावित ग्राहक या भागीदार को परखने के लिए उत्पाद चाहिए तब इसे बनाएँ, व्यावसायिक कारण और दिया जा रहा मूल्य लिखें और वस्तुएँ सूचीबद्ध करें।
+%%translate hi help: Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won. => स्वीकृति, प्रेषण और अनुवर्ती कार्य अनुरोध के बटनों से दर्ज होते हैं, ताकि नमूना लागत को मिले कारोबार से आँका जा सके।
+%%translate ar help: A controlled request to provide evaluation products to a prospect, customer, or partner. => طلب مضبوط لتقديم منتجات للتقييم إلى عميل محتمل أو عميل أو شريك.
+%%translate ar help: Raise one when a prospect or partner needs product to evaluate, state the business reason and the value being given away, and list the items. => أنشئه عندما يحتاج عميل محتمل أو شريك إلى منتج للتقييم، واذكر المبرر التجاري والقيمة الممنوحة، وأدرج الأصناف.
+%%translate ar help: Approval, dispatch and follow-up are recorded by the buttons on the request, so that sample cost can be judged against the business it won. => يُسجل الاعتماد والإرسال والمتابعة بأزرار الطلب، ليُقيَّم ثمن العينات مقابل الأعمال المكتسبة.
+%%translate es help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval. => Elija la cuenta y el contacto, indique cuándo se necesitan las muestras y por qué, añada los artículos con sus cantidades para conocer el valor y pulse después el botón que la envía a aprobación.
+%%translate fr help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval. => Choisissez le compte et le contact, indiquez quand et pourquoi les échantillons sont nécessaires, ajoutez les articles avec leurs quantités pour en connaître la valeur, puis actionnez le bouton d’envoi en approbation.
+%%translate zh help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval. => 选择客户和联系人，说明样品需要时间及原因，添加物料和数量以确定价值，然后按提交审批按钮。
+%%translate hi help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval. => खाता और संपर्क चुनें, नमूने कब और क्यों चाहिए लिखें, मूल्य पता चले इसलिए वस्तुएँ मात्रा सहित जोड़ें, फिर स्वीकृति के लिए भेजने वाला बटन दबाएँ।
+%%translate ar help: Choose the account and contact, state when the samples are needed and why, add the items with their quantities so the value is known, and then press the button that sends it for approval. => اختر الحساب وجهة الاتصال، واذكر موعد الحاجة للعينات وسببها، وأضف الأصناف بكمياتها لمعرفة القيمة، ثم اضغط زر الإرسال للاعتماد.
+%%translate es help: Who wants samples, by when, for what business reason and at what value. => Quién quiere muestras, para cuándo, por qué motivo de negocio y con qué valor.
+%%translate fr help: Who wants samples, by when, for what business reason and at what value. => Qui demande des échantillons, pour quand, pour quelle raison et de quelle valeur.
+%%translate zh help: Who wants samples, by when, for what business reason and at what value. => 谁需要样品、何时需要、业务理由及价值。
+%%translate hi help: Who wants samples, by when, for what business reason and at what value. => किसे नमूने चाहिए, कब तक, किस व्यावसायिक कारण से और कितने मूल्य के।
+%%translate ar help: Who wants samples, by when, for what business reason and at what value. => من يطلب العينات، ومتى، ولأي مبرر تجاري، وبأي قيمة.
+%%translate es help: Organisation receiving and evaluating the samples. => Organización que recibe y evalúa las muestras.
+%%translate es help: Samples are charged to that relationship. => Las muestras se imputan a esa relación.
+%%translate fr help: Organisation receiving and evaluating the samples. => Organisation qui reçoit et évalue les échantillons.
+%%translate fr help: Samples are charged to that relationship. => Les échantillons sont imputés à cette relation.
+%%translate zh help: Organisation receiving and evaluating the samples. => 接收并评估样品的组织。
+%%translate zh help: Samples are charged to that relationship. => 样品成本归属该业务关系。
+%%translate hi help: Organisation receiving and evaluating the samples. => नमूने पाने और परखने वाला संगठन।
+%%translate hi help: Samples are charged to that relationship. => नमूने उसी संबंध के खाते में गिने जाते हैं।
+%%translate ar help: Organisation receiving and evaluating the samples. => المؤسسة المستلمة للعينات والمقيّمة لها.
+%%translate ar help: Samples are charged to that relationship. => تُحمّل العينات على تلك العلاقة.
+%%translate es help: Person responsible for receiving or evaluating the samples. => Persona responsable de recibir o evaluar las muestras.
+%%translate es help: Choose a contact of the same account. => Elija un contacto de la misma cuenta.
+%%translate fr help: Person responsible for receiving or evaluating the samples. => Personne chargée de recevoir ou d’évaluer les échantillons.
+%%translate fr help: Choose a contact of the same account. => Choisissez un contact du même compte.
+%%translate zh help: Person responsible for receiving or evaluating the samples. => 负责接收或评估样品的人员。
+%%translate zh help: Choose a contact of the same account. => 请选择同一客户下的联系人。
+%%translate hi help: Person responsible for receiving or evaluating the samples. => नमूने पाने या परखने के लिए ज़िम्मेदार व्यक्ति।
+%%translate hi help: Choose a contact of the same account. => उसी खाते का संपर्क चुनें।
+%%translate ar help: Person responsible for receiving or evaluating the samples. => الشخص المسؤول عن استلام العينات أو تقييمها.
+%%translate ar help: Choose a contact of the same account. => اختر جهة اتصال من الحساب نفسه.
+%%translate es help: Lifecycle position controlled by request action buttons. => Posición del ciclo de vida que controlan los botones de la solicitud.
+%%translate es help: Press the buttons to move it on. => Pulse los botones para avanzarla.
+%%translate fr help: Lifecycle position controlled by request action buttons. => Étape du cycle de vie commandée par les boutons de la demande.
+%%translate fr help: Press the buttons to move it on. => Utilisez les boutons pour la faire avancer.
+%%translate zh help: Lifecycle position controlled by request action buttons. => 由申请操作按钮控制的生命周期阶段。
+%%translate zh help: Press the buttons to move it on. => 通过按钮推进。
+%%translate hi help: Lifecycle position controlled by request action buttons. => अनुरोध के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: Press the buttons to move it on. => आगे बढ़ाने के लिए बटन दबाएँ।
+%%translate ar help: Lifecycle position controlled by request action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الطلب.
+%%translate ar help: Press the buttons to move it on. => استخدم الأزرار لتقديمه.
+%%translate es help: Date the recipient requires the sample. => Fecha en la que el destinatario necesita la muestra.
+%%translate es help: Allow for picking and transport time. => Prevea el tiempo de preparación y transporte.
+%%translate fr help: Date the recipient requires the sample. => Date à laquelle le destinataire a besoin de l’échantillon.
+%%translate fr help: Allow for picking and transport time. => Prévoyez le temps de préparation et de transport.
+%%translate zh help: Date the recipient requires the sample. => 接收方需要样品的日期。
+%%translate zh help: Allow for picking and transport time. => 请预留拣货和运输时间。
+%%translate hi help: Date the recipient requires the sample. => वह तिथि जब प्राप्तकर्ता को नमूना चाहिए।
+%%translate hi help: Allow for picking and transport time. => निकासी और परिवहन का समय जोड़कर रखें।
+%%translate ar help: Date the recipient requires the sample. => التاريخ الذي يحتاج فيه المستلم العينة.
+%%translate ar help: Allow for picking and transport time. => احسب وقت التجهيز والنقل.
+%%translate es help: Opportunity, qualification, or test that justifies the sample cost. => Oportunidad, homologación o prueba que justifica el coste de la muestra.
+%%translate es help: Approvers decide on the strength of it. => Los aprobadores deciden según su solidez.
+%%translate fr help: Opportunity, qualification, or test that justifies the sample cost. => Opportunité, homologation ou essai qui justifie le coût de l’échantillon.
+%%translate fr help: Approvers decide on the strength of it. => Les approbateurs décident sur sa solidité.
+%%translate zh help: Opportunity, qualification, or test that justifies the sample cost. => 证明样品成本合理的商机、认证或测试。
+%%translate zh help: Approvers decide on the strength of it. => 审批人据其充分性决定。
+%%translate hi help: Opportunity, qualification, or test that justifies the sample cost. => अवसर, योग्यता या परीक्षण जो नमूना लागत को उचित ठहराता है।
+%%translate hi help: Approvers decide on the strength of it. => स्वीकर्ता इसी की मज़बूती से निर्णय लेते हैं।
+%%translate ar help: Opportunity, qualification, or test that justifies the sample cost. => الفرصة أو التأهيل أو الاختبار المبرر لتكلفة العينة.
+%%translate ar help: Approvers decide on the strength of it. => يقرر المعتمدون بناءً على قوته.
+%%translate es help: Internal value of products requested for approval decisions. => Valor interno de los productos solicitados para decidir su aprobación.
+%%translate es help: It decides how closely the request is reviewed. => Determina con qué detalle se revisa la solicitud.
+%%translate fr help: Internal value of products requested for approval decisions. => Valeur interne des produits demandés, pour la décision d’approbation.
+%%translate fr help: It decides how closely the request is reviewed. => Elle détermine le degré d’examen de la demande.
+%%translate zh help: Internal value of products requested for approval decisions. => 供审批决策的所申请产品内部价值。
+%%translate zh help: It decides how closely the request is reviewed. => 它决定申请审核的严格程度。
+%%translate hi help: Internal value of products requested for approval decisions. => स्वीकृति निर्णय के लिए माँगे उत्पादों का आंतरिक मूल्य।
+%%translate hi help: It decides how closely the request is reviewed. => इसी से तय होता है कि अनुरोध की जाँच कितनी गहरी हो।
+%%translate ar help: Internal value of products requested for approval decisions. => القيمة الداخلية للمنتجات المطلوبة لقرارات الاعتماد.
+%%translate ar help: It decides how closely the request is reviewed. => تحدد مدى التدقيق في الطلب.
+%%translate es help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. => Producto y cantidad solicitados, reservados, enviados y evaluados dentro de una solicitud de muestras.
+%%translate es help: Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. => Cada línea es un producto pedido, con lo que realmente se entregó y lo que concluyó el destinatario tras probarlo.
+%%translate es help: Record the evaluation result, because it shows whether the sample moved the sale forward. => Registre el resultado de la evaluación, porque muestra si la muestra hizo avanzar la venta.
+%%translate es help: Add every product separately, so that each can be judged on its own. => Añada cada producto por separado para juzgar cada uno por sí mismo.
+%%translate fr help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. => Produit et quantité demandés, réservés, expédiés et évalués dans une demande d’échantillons.
+%%translate fr help: Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. => Chaque ligne correspond à un produit demandé, avec ce qui a réellement été livré et la conclusion du destinataire après essai.
+%%translate fr help: Record the evaluation result, because it shows whether the sample moved the sale forward. => Consignez le résultat de l’évaluation, car il montre si l’échantillon a fait avancer la vente.
+%%translate fr help: Add every product separately, so that each can be judged on its own. => Ajoutez chaque produit séparément afin de juger chacun individuellement.
+%%translate zh help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. => 样品申请中被申请、预留、发运和评估的产品及数量。
+%%translate zh help: Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. => 每行是一个申请产品，记录实际发出量和接收方试用后的结论。
+%%translate zh help: Record the evaluation result, because it shows whether the sample moved the sale forward. => 请记录评估结果，它说明样品是否推动了销售。
+%%translate zh help: Add every product separately, so that each can be judged on its own. => 每个产品单独添加，便于逐一评价。
+%%translate hi help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. => नमूना अनुरोध में माँगी, आरक्षित, भेजी और परखी गई उत्पाद मात्रा।
+%%translate hi help: Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. => हर पंक्ति माँगा गया एक उत्पाद है, जिसमें वास्तव में जारी मात्रा और आज़माने के बाद प्राप्तकर्ता का निष्कर्ष होता है।
+%%translate hi help: Record the evaluation result, because it shows whether the sample moved the sale forward. => मूल्यांकन परिणाम दर्ज करें, क्योंकि इससे पता चलता है कि नमूने से बिक्री आगे बढ़ी या नहीं।
+%%translate hi help: Add every product separately, so that each can be judged on its own. => हर उत्पाद अलग जोड़ें ताकि हर एक का अलग आकलन हो।
+%%translate ar help: A product and quantity requested, reserved, shipped, and evaluated within a sample request. => منتج وكمية مطلوبة ومحجوزة ومشحونة ومقيَّمة ضمن طلب عينات.
+%%translate ar help: Each line is one product asked for, with what was actually issued and what the recipient concluded after trying it. => كل سطر منتج مطلوب مع ما صُرف فعلياً وما خلص إليه المستلم بعد تجربته.
+%%translate ar help: Record the evaluation result, because it shows whether the sample moved the sale forward. => سجّل نتيجة التقييم لأنها تبيّن هل دفعت العينة البيع إلى الأمام.
+%%translate ar help: Add every product separately, so that each can be judged on its own. => أضف كل منتج على حدة ليُقيَّم بمفرده.
+%%translate es help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. => Abra la solicitud, añada el producto y la cantidad pedida, registre la cantidad entregada cuando salga del almacén y anote la evaluación del cliente en cuanto la dé.
+%%translate es help: Do not list the same product twice. => No liste dos veces el mismo producto.
+%%translate fr help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. => Ouvrez la demande, ajoutez le produit et la quantité demandée, notez la quantité réellement sortie du stock et rédigez l’évaluation du client dès qu’il la communique.
+%%translate fr help: Do not list the same product twice. => Ne listez pas deux fois le même produit.
+%%translate zh help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. => 打开申请，添加产品和申请数量，出库时记录实际发放数量，客户一给出评价就记录下来。
+%%translate zh help: Do not list the same product twice. => 请勿重复列出同一产品。
+%%translate hi help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. => अनुरोध खोलें, उत्पाद और माँगी मात्रा जोड़ें, भंडार से निकलने पर वास्तव में जारी मात्रा दर्ज करें और ग्राहक का मूल्यांकन मिलते ही लिखें।
+%%translate hi help: Do not list the same product twice. => एक ही उत्पाद दो बार न लिखें।
+%%translate ar help: Open the request, add the product and requested quantity, record the quantity actually issued when it leaves stock and write the customer's evaluation as soon as they give it. => افتح الطلب، وأضف المنتج والكمية المطلوبة، وسجّل الكمية المصروفة فعلياً عند خروجها من المخزون، ودوّن تقييم العميل فور إبدائه.
+%%translate ar help: Do not list the same product twice. => لا تُدرج المنتج نفسه مرتين.
+%%translate es help: The product sampled, what was asked and issued, and the verdict. => El producto de muestra, lo pedido y entregado, y el veredicto.
+%%translate fr help: The product sampled, what was asked and issued, and the verdict. => Le produit échantillonné, le demandé et le livré, et le verdict.
+%%translate zh help: The product sampled, what was asked and issued, and the verdict. => 样品产品、申请与发放数量以及评价结论。
+%%translate hi help: The product sampled, what was asked and issued, and the verdict. => नमूना उत्पाद, माँगी और जारी मात्रा, और निर्णय।
+%%translate ar help: The product sampled, what was asked and issued, and the verdict. => المنتج محل العينة والمطلوب والمصروف والحكم.
+%%translate es help: Sample request that owns this item. => Solicitud de muestras a la que pertenece el artículo.
+%%translate es help: The line is listed on that request. => La línea se lista en esa solicitud.
+%%translate fr help: Sample request that owns this item. => Demande d’échantillons à laquelle appartient l’article.
+%%translate fr help: The line is listed on that request. => La ligne est listée sur cette demande.
+%%translate zh help: Sample request that owns this item. => 该物料所属的样品申请。
+%%translate zh help: The line is listed on that request. => 该行列在此申请下。
+%%translate hi help: Sample request that owns this item. => वह नमूना अनुरोध जिसकी यह वस्तु है।
+%%translate hi help: The line is listed on that request. => पंक्ति उसी अनुरोध पर सूचीबद्ध होती है।
+%%translate ar help: Sample request that owns this item. => طلب العينات الذي ينتمي إليه الصنف.
+%%translate ar help: The line is listed on that request. => يُدرج السطر في ذلك الطلب.
+%%translate es help: Product provided for evaluation. => Producto entregado para su evaluación.
+%%translate es help: Choose the exact variant to be tested. => Elija la variante exacta que se probará.
+%%translate es help: It determines the sample's cost. => Determina el coste de la muestra.
+%%translate fr help: Product provided for evaluation. => Produit fourni pour évaluation.
+%%translate fr help: Choose the exact variant to be tested. => Choisissez la variante exacte à tester.
+%%translate fr help: It determines the sample's cost. => Il détermine le coût de l’échantillon.
+%%translate zh help: Product provided for evaluation. => 提供评估的产品。
+%%translate zh help: Choose the exact variant to be tested. => 请选择要测试的确切型号。
+%%translate zh help: It determines the sample's cost. => 它决定样品成本。
+%%translate hi help: Product provided for evaluation. => मूल्यांकन के लिए दिया गया उत्पाद।
+%%translate hi help: Choose the exact variant to be tested. => परखा जाने वाला सटीक संस्करण चुनें।
+%%translate hi help: It determines the sample's cost. => इससे नमूने की लागत तय होती है।
+%%translate ar help: Product provided for evaluation. => المنتج المقدم للتقييم.
+%%translate ar help: Choose the exact variant to be tested. => اختر الطراز المطلوب اختباره بدقة.
+%%translate ar help: It determines the sample's cost. => يحدد تكلفة العينة.
+%%translate es help: Units requested by the commercial team. => Unidades pedidas por el equipo comercial.
+%%translate es help: Keep it no larger than the test needs. => No pida más de lo que requiere la prueba.
+%%translate fr help: Units requested by the commercial team. => Unités demandées par l’équipe commerciale.
+%%translate fr help: Keep it no larger than the test needs. => Ne demandez pas plus que ce que l’essai exige.
+%%translate zh help: Units requested by the commercial team. => 商务团队申请的数量。
+%%translate zh help: Keep it no larger than the test needs. => 以测试所需为限，不要多申请。
+%%translate hi help: Units requested by the commercial team. => वाणिज्यिक दल द्वारा माँगी गई इकाइयाँ।
+%%translate hi help: Keep it no larger than the test needs. => परीक्षण की आवश्यकता से अधिक न माँगें।
+%%translate ar help: Units requested by the commercial team. => الوحدات التي طلبها الفريق التجاري.
+%%translate ar help: Keep it no larger than the test needs. => لا تطلب أكثر مما يحتاجه الاختبار.
+%%translate es help: Units actually issued from inventory. => Unidades realmente entregadas desde el inventario.
+%%translate es help: It may be less than requested. => Puede ser inferior a lo pedido.
+%%translate es help: Record it at dispatch. => Regístrelas al enviar.
+%%translate fr help: Units actually issued from inventory. => Unités réellement sorties du stock.
+%%translate fr help: It may be less than requested. => Elle peut être inférieure à la demande.
+%%translate fr help: Record it at dispatch. => Saisissez-la à l’expédition.
+%%translate zh help: Units actually issued from inventory. => 实际从库存发出的数量。
+%%translate zh help: It may be less than requested. => 可能少于申请数量。
+%%translate zh help: Record it at dispatch. => 发货时记录。
+%%translate hi help: Units actually issued from inventory. => भंडार से वास्तव में जारी इकाइयाँ।
+%%translate hi help: It may be less than requested. => यह माँगी मात्रा से कम हो सकती है।
+%%translate hi help: Record it at dispatch. => प्रेषण के समय दर्ज करें।
+%%translate ar help: Units actually issued from inventory. => الوحدات المصروفة فعلياً من المخزون.
+%%translate ar help: It may be less than requested. => قد تقل عن المطلوب.
+%%translate ar help: Record it at dispatch. => سجّلها عند الإرسال.
+%%translate es help: Customer feedback and commercial outcome after evaluation. => Opinión del cliente y resultado comercial tras la evaluación.
+%%translate es help: Leave it empty until the customer has responded. => Déjelo vacío hasta que el cliente responda.
+%%translate fr help: Customer feedback and commercial outcome after evaluation. => Retour du client et résultat commercial après l’évaluation.
+%%translate fr help: Leave it empty until the customer has responded. => Laissez-le vide tant que le client n’a pas répondu.
+%%translate zh help: Customer feedback and commercial outcome after evaluation. => 评估后的客户反馈和商业结果。
+%%translate zh help: Leave it empty until the customer has responded. => 客户回复前请留空。
+%%translate hi help: Customer feedback and commercial outcome after evaluation. => मूल्यांकन के बाद ग्राहक की प्रतिक्रिया और व्यावसायिक परिणाम।
+%%translate hi help: Leave it empty until the customer has responded. => ग्राहक के उत्तर देने तक इसे खाली छोड़ें।
+%%translate ar help: Customer feedback and commercial outcome after evaluation. => ملاحظات العميل والنتيجة التجارية بعد التقييم.
+%%translate ar help: Leave it empty until the customer has responded. => اتركه فارغاً حتى يرد العميل.
+%%translate es help: A versioned customer or market requirement specification used to select, configure, or develop a product. => Especificación versionada de requisitos de cliente o mercado usada para seleccionar, configurar o desarrollar un producto.
+%%translate es help: Capture here what a customer or market demands of a product before quoting or developing it. => Recoja aquí lo que un cliente o mercado exige de un producto antes de ofertarlo o desarrollarlo.
+%%translate es help: Each published revision has its own version number, so later work can be traced to the exact wording it was built against. => Cada revisión publicada tiene su número de versión, para rastrear el trabajo posterior a la redacción exacta con la que se hizo.
+%%translate fr help: A versioned customer or market requirement specification used to select, configure, or develop a product. => Spécification versionnée des exigences d’un client ou d’un marché servant à sélectionner, configurer ou développer un produit.
+%%translate fr help: Capture here what a customer or market demands of a product before quoting or developing it. => Consignez ici ce qu’un client ou un marché exige d’un produit avant de le proposer ou de le développer.
+%%translate fr help: Each published revision has its own version number, so later work can be traced to the exact wording it was built against. => Chaque révision publiée porte son numéro de version, pour relier les travaux ultérieurs à la formulation exacte utilisée.
+%%translate zh help: A versioned customer or market requirement specification used to select, configure, or develop a product. => 用于选型、配置或开发产品的客户或市场需求版本化规格。
+%%translate zh help: Capture here what a customer or market demands of a product before quoting or developing it. => 报价或开发前，在此记录客户或市场对产品的要求。
+%%translate zh help: Each published revision has its own version number, so later work can be traced to the exact wording it was built against. => 每个发布的修订都有版本号，便于将后续工作追溯到当时依据的确切内容。
+%%translate hi help: A versioned customer or market requirement specification used to select, configure, or develop a product. => उत्पाद चुनने, विन्यस्त करने या विकसित करने हेतु ग्राहक या बाज़ार आवश्यकताओं का संस्करणयुक्त विवरण।
+%%translate hi help: Capture here what a customer or market demands of a product before quoting or developing it. => प्रस्ताव देने या विकास से पहले यहाँ दर्ज करें कि ग्राहक या बाज़ार उत्पाद से क्या चाहता है।
+%%translate hi help: Each published revision has its own version number, so later work can be traced to the exact wording it was built against. => हर प्रकाशित संशोधन का अपना संस्करण क्रमांक होता है, ताकि बाद का काम ठीक उसी विवरण तक खोजा जा सके जिस पर वह बना।
+%%translate ar help: A versioned customer or market requirement specification used to select, configure, or develop a product. => مواصفة متطلبات عميل أو سوق مرقمة الإصدارات تُستخدم لاختيار منتج أو تهيئته أو تطويره.
+%%translate ar help: Capture here what a customer or market demands of a product before quoting or developing it. => دوّن هنا ما يطلبه العميل أو السوق من المنتج قبل تقديم عرض أو تطويره.
+%%translate ar help: Each published revision has its own version number, so later work can be traced to the exact wording it was built against. => لكل مراجعة منشورة رقم إصدارها، فيمكن ربط العمل اللاحق بالنص الدقيق الذي بُني عليه.
+%%translate es help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. => Elija la cuenta y, si se conoce, el producto, nombre el conjunto de requisitos, redacte con precisión las exigencias funcionales, técnicas y normativas y use después los botones para su revisión.
+%%translate es help: Do not edit a published revision; open a new version. => No edite una revisión publicada; abra una versión nueva.
+%%translate fr help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. => Choisissez le compte et le produit s’il est connu, nommez le jeu d’exigences, rédigez précisément les attentes fonctionnelles, techniques et réglementaires, puis utilisez les boutons pour la revue.
+%%translate fr help: Do not edit a published revision; open a new version. => Ne modifiez pas une révision publiée ; ouvrez une nouvelle version.
+%%translate zh help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. => 选择客户及已知产品，为需求集命名，准确写明功能、技术和法规要求，然后通过按钮提交评审。
+%%translate zh help: Do not edit a published revision; open a new version. => 请勿修改已发布版本，应新建版本。
+%%translate hi help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. => खाता और ज्ञात हो तो उत्पाद चुनें, आवश्यकता समूह का नाम दें, कार्य, तकनीकी और नियामक अपेक्षाएँ सटीक लिखें, फिर समीक्षा के लिए बटन दबाएँ।
+%%translate hi help: Do not edit a published revision; open a new version. => प्रकाशित संस्करण न बदलें; नया संस्करण खोलें।
+%%translate ar help: Choose the account and, if known, the product, name the requirement set, write the functional, technical and regulatory expectations precisely and then use the buttons to have it reviewed. => اختر الحساب والمنتج إن عُرف، وسمِّ مجموعة المتطلبات، واكتب التوقعات الوظيفية والفنية والتنظيمية بدقة، ثم استخدم الأزرار لمراجعتها.
+%%translate ar help: Do not edit a published revision; open a new version. => لا تعدّل مراجعة منشورة؛ أنشئ إصداراً جديداً.
+%%translate es help: Who requires what, in which revision and by when. => Quién exige qué, en qué revisión y para cuándo.
+%%translate fr help: Who requires what, in which revision and by when. => Qui exige quoi, dans quelle révision et pour quand.
+%%translate zh help: Who requires what, in which revision and by when. => 谁提出何种需求、哪一版本以及期限。
+%%translate hi help: Who requires what, in which revision and by when. => कौन क्या चाहता है, किस संस्करण में और कब तक।
+%%translate ar help: Who requires what, in which revision and by when. => من يطلب ماذا، وبأي مراجعة، وبأي موعد.
+%%translate es help: Customer or market account that owns the requirement context. => Cliente o cuenta de mercado propietaria del contexto del requisito.
+%%translate es help: The requirement is filed under that account. => El requisito se archiva en esa cuenta.
+%%translate fr help: Customer or market account that owns the requirement context. => Client ou compte de marché qui porte le contexte de l’exigence.
+%%translate fr help: The requirement is filed under that account. => L’exigence est classée sur ce compte.
+%%translate zh help: Customer or market account that owns the requirement context. => 拥有该需求背景的客户或市场账户。
+%%translate zh help: The requirement is filed under that account. => 需求归档在该账户下。
+%%translate hi help: Customer or market account that owns the requirement context. => आवश्यकता संदर्भ का स्वामी ग्राहक या बाज़ार खाता।
+%%translate hi help: The requirement is filed under that account. => आवश्यकता उसी खाते में रखी जाती है।
+%%translate ar help: Customer or market account that owns the requirement context. => العميل أو حساب السوق صاحب سياق المتطلب.
+%%translate ar help: The requirement is filed under that account. => يُحفظ المتطلب في ذلك الحساب.
+%%translate es help: Existing product being evaluated or configured when known. => Producto existente que se evalúa o configura cuando se conoce.
+%%translate es help: Leave it empty while no product has been chosen. => Déjelo vacío mientras no se haya elegido producto.
+%%translate fr help: Existing product being evaluated or configured when known. => Produit existant évalué ou configuré lorsqu’il est connu.
+%%translate fr help: Leave it empty while no product has been chosen. => Laissez-le vide tant qu’aucun produit n’est choisi.
+%%translate zh help: Existing product being evaluated or configured when known. => 已知时被评估或配置的现有产品。
+%%translate zh help: Leave it empty while no product has been chosen. => 尚未选定产品时请留空。
+%%translate hi help: Existing product being evaluated or configured when known. => ज्ञात होने पर जाँचा या विन्यस्त किया जा रहा मौजूदा उत्पाद।
+%%translate hi help: Leave it empty while no product has been chosen. => उत्पाद तय न हो तो इसे खाली छोड़ें।
+%%translate ar help: Existing product being evaluated or configured when known. => المنتج القائم الجاري تقييمه أو تهيئته عند معرفته.
+%%translate ar help: Leave it empty while no product has been chosen. => اتركه فارغاً ما دام لم يُختر منتج.
+%%translate es help: Requirement-set name used by commercial and product teams. => Nombre del conjunto de requisitos usado por los equipos comercial y de producto.
+%%translate es help: Name it so that commercial and product teams recognise it. => Póngale un nombre que ambos reconozcan.
+%%translate fr help: Requirement-set name used by commercial and product teams. => Nom du jeu d’exigences utilisé par les équipes commerciales et produit.
+%%translate fr help: Name it so that commercial and product teams recognise it. => Donnez-lui un nom que les deux reconnaissent.
+%%translate zh help: Requirement-set name used by commercial and product teams. => 商务和产品团队使用的需求集名称。
+%%translate zh help: Name it so that commercial and product teams recognise it. => 请起一个双方都能辨认的名称。
+%%translate hi help: Requirement-set name used by commercial and product teams. => वाणिज्यिक और उत्पाद दलों द्वारा प्रयुक्त आवश्यकता समूह नाम।
+%%translate hi help: Name it so that commercial and product teams recognise it. => ऐसा नाम रखें जिसे दोनों पहचानें।
+%%translate ar help: Requirement-set name used by commercial and product teams. => اسم مجموعة المتطلبات الذي تستخدمه الفرق التجارية وفرق المنتج.
+%%translate ar help: Name it so that commercial and product teams recognise it. => اختر اسماً يعرفه الفريقان.
+%%translate es help: Lifecycle position controlled by specification action buttons. => Posición del ciclo de vida que controlan los botones de la especificación.
+%%translate es help: The buttons on the specification move it. => La mueven los botones de la especificación.
+%%translate fr help: Lifecycle position controlled by specification action buttons. => Étape du cycle de vie commandée par les boutons de la spécification.
+%%translate fr help: The buttons on the specification move it. => Les boutons de la spécification la font évoluer.
+%%translate zh help: Lifecycle position controlled by specification action buttons. => 由规格操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons on the specification move it. => 由规格上的按钮推进。
+%%translate hi help: Lifecycle position controlled by specification action buttons. => विनिर्देश के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons on the specification move it. => विनिर्देश के बटन इसे आगे बढ़ाते हैं।
+%%translate ar help: Lifecycle position controlled by specification action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار المواصفة.
+%%translate ar help: The buttons on the specification move it. => تنقلها أزرار المواصفة.
+%%translate es help: Published revision retained for traceability. => Revisión publicada que se conserva para la trazabilidad.
+%%translate es help: Raise it for each published change. => Increméntela en cada cambio publicado.
+%%translate es help: Start at one. => Empiece en uno.
+%%translate fr help: Published revision retained for traceability. => Révision publiée conservée à des fins de traçabilité.
+%%translate fr help: Raise it for each published change. => Incrémentez-la à chaque modification publiée.
+%%translate fr help: Start at one. => Commencez à un.
+%%translate zh help: Published revision retained for traceability. => 为追溯而保留的已发布修订号。
+%%translate zh help: Raise it for each published change. => 每次发布变更时递增。
+%%translate zh help: Start at one. => 从一开始编号。
+%%translate hi help: Published revision retained for traceability. => पता लगाने के लिए रखा प्रकाशित संशोधन क्रमांक।
+%%translate hi help: Raise it for each published change. => हर प्रकाशित बदलाव पर इसे बढ़ाएँ।
+%%translate hi help: Start at one. => एक से शुरू करें।
+%%translate ar help: Published revision retained for traceability. => المراجعة المنشورة المحفوظة للتتبع.
+%%translate ar help: Raise it for each published change. => زد رقمها مع كل تغيير منشور.
+%%translate ar help: Start at one. => ابدأ من واحد.
+%%translate es help: Functional, technical, regulatory, and quality expectations. => Exigencias funcionales, técnicas, normativas y de calidad.
+%%translate es help: Write measurable statements wherever possible. => Redacte enunciados medibles siempre que sea posible.
+%%translate es help: They are what compliance is judged against. => Con ellas se juzga la conformidad.
+%%translate fr help: Functional, technical, regulatory, and quality expectations. => Attentes fonctionnelles, techniques, réglementaires et de qualité.
+%%translate fr help: Write measurable statements wherever possible. => Formulez des énoncés mesurables chaque fois que possible.
+%%translate fr help: They are what compliance is judged against. => C’est à leur aune que la conformité est jugée.
+%%translate zh help: Functional, technical, regulatory, and quality expectations. => 功能、技术、法规和质量要求。
+%%translate zh help: Write measurable statements wherever possible. => 尽可能写成可衡量的表述。
+%%translate zh help: They are what compliance is judged against. => 合规与否以此为依据。
+%%translate hi help: Functional, technical, regulatory, and quality expectations. => कार्य, तकनीकी, नियामक और गुणवत्ता अपेक्षाएँ।
+%%translate hi help: Write measurable statements wherever possible. => जहाँ संभव हो मापने योग्य कथन लिखें।
+%%translate hi help: They are what compliance is judged against. => अनुपालन इन्हीं से आँका जाता है।
+%%translate ar help: Functional, technical, regulatory, and quality expectations. => التوقعات الوظيفية والفنية والتنظيمية والنوعية.
+%%translate ar help: Write measurable statements wherever possible. => اكتب عبارات قابلة للقياس ما أمكن.
+%%translate ar help: They are what compliance is judged against. => يُقيَّم التطابق على أساسها.
+%%translate es help: Date by which a compliant solution is required. => Fecha en que se necesita una solución conforme.
+%%translate es help: It drives the priority of the work. => Determina la prioridad del trabajo.
+%%translate fr help: Date by which a compliant solution is required. => Date à laquelle une solution conforme est requise.
+%%translate fr help: It drives the priority of the work. => Elle détermine la priorité du travail.
+%%translate zh help: Date by which a compliant solution is required. => 需要合规方案的日期。
+%%translate zh help: It drives the priority of the work. => 它决定工作的优先级。
+%%translate hi help: Date by which a compliant solution is required. => वह तिथि जब तक अनुरूप समाधान चाहिए।
+%%translate hi help: It drives the priority of the work. => यह काम की प्राथमिकता तय करती है।
+%%translate ar help: Date by which a compliant solution is required. => التاريخ المطلوب فيه حل مطابق.
+%%translate ar help: It drives the priority of the work. => يحدد أولوية العمل.
+%%translate es help: A governed classification used to determine which attributes, rules, and qualifications apply to products. => Clasificación gobernada que determina qué atributos, reglas y homologaciones se aplican a los productos.
+%%translate es help: Build the classification tree so that products sharing characteristics share their definitions. => Construya el árbol de clasificación para que los productos con características comunes compartan sus definiciones.
+%%translate es help: Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. => Las definiciones de atributos cuelgan de una clasificación, y así se piden los mismos datos a todos sus productos.
+%%translate es help: Review the tree when new product families appear. => Revise el árbol cuando aparezcan nuevas familias de productos.
+%%translate fr help: A governed classification used to determine which attributes, rules, and qualifications apply to products. => Classification maîtrisée qui détermine les attributs, règles et qualifications applicables aux produits.
+%%translate fr help: Build the classification tree so that products sharing characteristics share their definitions. => Construisez l’arbre de classification pour que les produits partageant des caractéristiques partagent leurs définitions.
+%%translate fr help: Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. => Les définitions d’attributs s’y rattachent : les mêmes informations sont ainsi demandées à tous ses produits.
+%%translate fr help: Review the tree when new product families appear. => Revoyez l’arbre à l’apparition de nouvelles familles de produits.
+%%translate zh help: A governed classification used to determine which attributes, rules, and qualifications apply to products. => 决定产品适用哪些属性、规则和认证的受控分类。
+%%translate zh help: Build the classification tree so that products sharing characteristics share their definitions. => 建立分类树，使具有共同特征的产品共享定义。
+%%translate zh help: Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. => 属性定义挂在分类下，因此分类中的每个产品都需提供同样的信息。
+%%translate zh help: Review the tree when new product families appear. => 出现新产品系列时请复核分类树。
+%%translate hi help: A governed classification used to determine which attributes, rules, and qualifications apply to products. => उत्पादों पर कौन-सी विशेषताएँ, नियम और योग्यताएँ लागू हों, यह तय करने वाला नियंत्रित वर्गीकरण।
+%%translate hi help: Build the classification tree so that products sharing characteristics share their definitions. => वर्गीकरण वृक्ष ऐसे बनाएँ कि समान विशेषता वाले उत्पाद एक ही परिभाषाएँ साझा करें।
+%%translate hi help: Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. => विशेषता परिभाषाएँ वर्गीकरण से जुड़ती हैं, इसी से उसके हर उत्पाद से वही जानकारी माँगी जाती है।
+%%translate hi help: Review the tree when new product families appear. => नए उत्पाद परिवार आने पर वृक्ष की समीक्षा करें।
+%%translate ar help: A governed classification used to determine which attributes, rules, and qualifications apply to products. => تصنيف مضبوط يحدد الخصائص والقواعد والتأهيلات المنطبقة على المنتجات.
+%%translate ar help: Build the classification tree so that products sharing characteristics share their definitions. => ابنِ شجرة التصنيف بحيث تتشارك المنتجات ذات الخصائص المشتركة تعريفاتها.
+%%translate ar help: Attribute definitions hang from a classification, which is how every product in it is asked for the same facts. => تتعلق تعريفات الخصائص بالتصنيف، فيُطلب من كل منتج فيه المعلومات نفسها.
+%%translate ar help: Review the tree when new product families appear. => راجع الشجرة عند ظهور عائلات منتجات جديدة.
+%%translate es help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions. => Introduzca la etiqueta, elija la clasificación superior salvo que sea raíz, manténgala activa mientras puedan asignarse productos y añada sus definiciones de atributos.
+%%translate fr help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions. => Saisissez le libellé, choisissez la classification supérieure sauf à la racine, gardez-la active tant que des produits peuvent y être rattachés, puis ajoutez ses définitions d’attributs.
+%%translate zh help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions. => 填写分类名称，除根节点外选择上级分类，在仍可分配产品期间保持启用，然后添加属性定义。
+%%translate hi help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions. => नाम भरें, शीर्ष न हो तो ऊपरी वर्गीकरण चुनें, उत्पाद जुड़ सकने तक इसे सक्रिय रखें, फिर विशेषता परिभाषाएँ जोड़ें।
+%%translate ar help: Enter the label, choose the broader classification above it unless it is a top node, and keep it active while products may still be assigned; then add its attribute definitions. => أدخل التسمية، واختر التصنيف الأوسع ما لم يكن جذرياً، وأبقه نشطاً ما دام يمكن إسناد منتجات إليه، ثم أضف تعريفات خصائصه.
+%%translate es help: The name of the classification and its place in the tree. => El nombre de la clasificación y su lugar en el árbol.
+%%translate fr help: The name of the classification and its place in the tree. => Le nom de la classification et sa place dans l’arbre.
+%%translate zh help: The name of the classification and its place in the tree. => 分类名称及其在树中的位置。
+%%translate hi help: The name of the classification and its place in the tree. => वर्गीकरण का नाम और वृक्ष में उसका स्थान।
+%%translate ar help: The name of the classification and its place in the tree. => اسم التصنيف وموضعه في الشجرة.
+%%translate es help: Classification label product managers and sellers recognise. => Etiqueta de clasificación que reconocen responsables de producto y vendedores.
+%%translate es help: Use the term the business already uses. => Use el término habitual en la empresa.
+%%translate fr help: Classification label product managers and sellers recognise. => Libellé de classification reconnu par les chefs de produit et les vendeurs.
+%%translate fr help: Use the term the business already uses. => Reprenez le terme en usage dans l’entreprise.
+%%translate zh help: Classification label product managers and sellers recognise. => 产品经理和销售人员能识别的分类名称。
+%%translate zh help: Use the term the business already uses. => 请使用企业通用术语。
+%%translate hi help: Classification label product managers and sellers recognise. => उत्पाद प्रबंधकों और विक्रेताओं द्वारा पहचाना जाने वाला नाम।
+%%translate hi help: Use the term the business already uses. => कंपनी में प्रचलित शब्द ही रखें।
+%%translate ar help: Classification label product managers and sellers recognise. => تسمية التصنيف التي يعرفها مديرو المنتجات والبائعون.
+%%translate ar help: Use the term the business already uses. => استخدم المصطلح المعتمد في المؤسسة.
+%%translate es help: Broader classification above this node. => Clasificación más amplia por encima de este nodo.
+%%translate es help: Leave it empty for a top level classification. => Déjela vacía en una clasificación de primer nivel.
+%%translate fr help: Broader classification above this node. => Classification plus large située au-dessus de ce nœud.
+%%translate fr help: Leave it empty for a top level classification. => Laissez-la vide pour une classification de premier niveau.
+%%translate zh help: Broader classification above this node. => 该节点之上的更宽分类。
+%%translate zh help: Leave it empty for a top level classification. => 顶级分类请留空。
+%%translate hi help: Broader classification above this node. => इस बिंदु के ऊपर का व्यापक वर्गीकरण।
+%%translate hi help: Leave it empty for a top level classification. => शीर्ष स्तर के वर्गीकरण में खाली छोड़ें।
+%%translate ar help: Broader classification above this node. => التصنيف الأوسع فوق هذه العقدة.
+%%translate ar help: Leave it empty for a top level classification. => اتركه فارغاً للتصنيف من المستوى الأول.
+%%translate es help: Whether products may still be assigned to this classification. => Indica si aún pueden asignarse productos a esta clasificación.
+%%translate es help: Products already classified keep their classification. => Los productos ya clasificados conservan su clasificación.
+%%translate fr help: Whether products may still be assigned to this classification. => Indique si des produits peuvent encore être rattachés à cette classification.
+%%translate fr help: Products already classified keep their classification. => Les produits déjà classés la conservent.
+%%translate zh help: Whether products may still be assigned to this classification. => 表示是否仍可将产品归入此分类。
+%%translate zh help: Products already classified keep their classification. => 已归类的产品保留原分类。
+%%translate hi help: Whether products may still be assigned to this classification. => बताता है कि अब भी उत्पाद इस वर्गीकरण में जोड़े जा सकते हैं या नहीं।
+%%translate hi help: Products already classified keep their classification. => पहले से वर्गीकृत उत्पाद अपना वर्गीकरण रखते हैं।
+%%translate ar help: Whether products may still be assigned to this classification. => يبيّن هل لا يزال يمكن إسناد منتجات إلى هذا التصنيف.
+%%translate ar help: Products already classified keep their classification. => تحتفظ المنتجات المصنفة بتصنيفها.
+%%translate es help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Definición reutilizable de una característica de producto con tipo, unidad, obligatoriedad y valores admitidos.
+%%translate es help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Defina una sola vez cada característica que deban declarar los productos de una clasificación, con su tipo, unidad y valores admitidos, para que las cifras puedan compararse y filtrarse con fiabilidad.
+%%translate es help: Changing a definition affects every product in the classification. => Cambiar una definición afecta a todos los productos de la clasificación.
+%%translate fr help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Définition réutilisable d’une caractéristique produit avec type, unité, obligation et valeurs admises.
+%%translate fr help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Définissez une fois chaque caractéristique que les produits d’une classification doivent renseigner, avec son type, son unité et ses valeurs admises, pour comparer et filtrer fiablement.
+%%translate fr help: Changing a definition affects every product in the classification. => Modifier une définition touche tous les produits de la classification.
+%%translate zh help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => 可复用的产品特性定义，含类型、单位、是否必填和允许值规则。
+%%translate zh help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => 对分类内产品必须填写的每个特性定义一次，写明类型、单位和允许值，使数值能够可靠比较和筛选。
+%%translate zh help: Changing a definition affects every product in the classification. => 修改定义会影响分类内的所有产品。
+%%translate hi help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => प्रकार, इकाई, अनिवार्यता और अनुमत मान नियमों सहित पुनः उपयोग योग्य उत्पाद विशेषता परिभाषा।
+%%translate hi help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => वर्गीकरण के उत्पादों को जो विशेषता बतानी है उसे प्रकार, इकाई और अनुमत मान सहित एक बार परिभाषित करें, ताकि आँकड़ों की विश्वसनीय तुलना और छँटाई हो।
+%%translate hi help: Changing a definition affects every product in the classification. => परिभाषा बदलने से वर्गीकरण के सभी उत्पाद प्रभावित होते हैं।
+%%translate ar help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => تعريف قابل لإعادة الاستخدام لخاصية منتج مع نوعها ووحدتها وإلزاميتها وقيمها المسموحة.
+%%translate ar help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => عرّف مرة واحدة كل خاصية يجب على منتجات التصنيف ذكرها مع نوعها ووحدتها وقيمها المسموحة، لتُقارن الأرقام وتُصفّى بموثوقية.
+%%translate ar help: Changing a definition affects every product in the classification. => تغيير التعريف يؤثر في كل منتجات التصنيف.
+%%translate es help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => Elija la clasificación, nombre la característica, seleccione cómo se almacena, indique unidad y valores admitidos cuando proceda y márquela obligatoria solo si ningún producto puede omitirla.
+%%translate fr help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => Choisissez la classification, nommez la caractéristique, précisez son mode de stockage, son unité et ses valeurs admises le cas échéant, et ne la rendez obligatoire que si aucun produit ne peut s’en passer.
+%%translate zh help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => 选择分类，为特性命名，选定存储类型，适用时填写单位和允许值，仅当任何产品都不可省略时才设为必填。
+%%translate hi help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => वर्गीकरण चुनें, विशेषता का नाम दें, भंडारण प्रकार चुनें, लागू हो तो इकाई और अनुमत मान दें, और अनिवार्य तभी करें जब कोई उत्पाद इसे छोड़ न सके।
+%%translate ar help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => اختر التصنيف، وسمِّ الخاصية، وحدّد طريقة تخزينها ووحدتها وقيمها المسموحة عند الاقتضاء، واجعلها إلزامية فقط إذا لم يجز لأي منتج إغفالها.
+%%translate es help: The characteristic, its data type and limits, and the classification it applies to. => La característica, su tipo de dato y límites, y la clasificación a la que se aplica.
+%%translate fr help: The characteristic, its data type and limits, and the classification it applies to. => La caractéristique, son type de donnée et ses limites, et la classification concernée.
+%%translate zh help: The characteristic, its data type and limits, and the classification it applies to. => 特性名称、数据类型与限制以及适用分类。
+%%translate hi help: The characteristic, its data type and limits, and the classification it applies to. => विशेषता, उसका डेटा प्रकार और सीमाएँ, और जिस वर्गीकरण पर वह लागू है।
+%%translate ar help: The characteristic, its data type and limits, and the classification it applies to. => الخاصية ونوع بياناتها وحدودها والتصنيف الذي تنطبق عليه.
+%%translate es help: Classification whose products use this characteristic. => Clasificación cuyos productos usan esta característica.
+%%translate es help: The definition is listed on that classification. => La definición se lista en esa clasificación.
+%%translate fr help: Classification whose products use this characteristic. => Classification dont les produits utilisent cette caractéristique.
+%%translate fr help: The definition is listed on that classification. => La définition est listée sur cette classification.
+%%translate zh help: Classification whose products use this characteristic. => 其产品使用此特性的分类。
+%%translate zh help: The definition is listed on that classification. => 定义列在该分类下。
+%%translate hi help: Classification whose products use this characteristic. => वह वर्गीकरण जिसके उत्पाद यह विशेषता उपयोग करते हैं।
+%%translate hi help: The definition is listed on that classification. => परिभाषा उसी वर्गीकरण पर सूचीबद्ध होती है।
+%%translate ar help: Classification whose products use this characteristic. => التصنيف الذي تستخدم منتجاته هذه الخاصية.
+%%translate ar help: The definition is listed on that classification. => يُدرج التعريف في ذلك التصنيف.
+%%translate es help: Characteristic name shown in catalogue and configuration experiences. => Nombre de la característica en el catálogo y en la configuración.
+%%translate es help: Use the same name wherever the meaning is the same. => Use el mismo nombre cuando el significado sea el mismo.
+%%translate fr help: Characteristic name shown in catalogue and configuration experiences. => Nom de la caractéristique dans le catalogue et la configuration.
+%%translate fr help: Use the same name wherever the meaning is the same. => Utilisez le même nom quand le sens est le même.
+%%translate zh help: Characteristic name shown in catalogue and configuration experiences. => 目录和配置界面中显示的特性名称。
+%%translate zh help: Use the same name wherever the meaning is the same. => 含义相同处请使用相同名称。
+%%translate hi help: Characteristic name shown in catalogue and configuration experiences. => कैटलॉग और विन्यास में दिखने वाला विशेषता नाम।
+%%translate hi help: Use the same name wherever the meaning is the same. => जहाँ अर्थ एक हो वहाँ एक ही नाम रखें।
+%%translate ar help: Characteristic name shown in catalogue and configuration experiences. => اسم الخاصية في الدليل وتهيئة المنتج.
+%%translate ar help: Use the same name wherever the meaning is the same. => استخدم الاسم نفسه حيث المعنى واحد.
+%%translate es help: Text, number, boolean, date, or controlled-list storage type. => Tipo de almacenamiento: texto, número, sí o no, fecha o lista controlada.
+%%translate es help: Choose text, number, yes or no, date or a fixed list. => Elija texto, número, sí o no, fecha o una lista fija.
+%%translate fr help: Text, number, boolean, date, or controlled-list storage type. => Type de stockage : texte, nombre, booléen, date ou liste contrôlée.
+%%translate fr help: Choose text, number, yes or no, date or a fixed list. => Choisissez texte, nombre, oui ou non, date ou liste fixe.
+%%translate zh help: Text, number, boolean, date, or controlled-list storage type. => 存储类型：文本、数值、布尔、日期或受控列表。
+%%translate zh help: Choose text, number, yes or no, date or a fixed list. => 请选择文本、数值、是否、日期或固定列表。
+%%translate hi help: Text, number, boolean, date, or controlled-list storage type. => भंडारण प्रकार: पाठ, संख्या, हाँ-नहीं, तिथि या नियंत्रित सूची।
+%%translate hi help: Choose text, number, yes or no, date or a fixed list. => पाठ, संख्या, हाँ या नहीं, तिथि या निश्चित सूची चुनें।
+%%translate ar help: Text, number, boolean, date, or controlled-list storage type. => نوع التخزين: نص أو رقم أو منطقي أو تاريخ أو قائمة مضبوطة.
+%%translate ar help: Choose text, number, yes or no, date or a fixed list. => اختر نصاً أو رقماً أو نعم أو لا أو تاريخاً أو قائمة ثابتة.
+%%translate es help: Engineering or commercial unit applied to values. => Unidad técnica o comercial aplicada a los valores.
+%%translate es help: Leave it empty for values without a unit. => Déjela vacía en valores sin unidad.
+%%translate fr help: Engineering or commercial unit applied to values. => Unité technique ou commerciale appliquée aux valeurs.
+%%translate fr help: Leave it empty for values without a unit. => Laissez-la vide pour les valeurs sans unité.
+%%translate zh help: Engineering or commercial unit applied to values. => 应用于取值的工程或商业单位。
+%%translate zh help: Leave it empty for values without a unit. => 无单位的值请留空。
+%%translate hi help: Engineering or commercial unit applied to values. => मानों पर लागू तकनीकी या वाणिज्यिक इकाई।
+%%translate hi help: Leave it empty for values without a unit. => बिना इकाई वाले मानों के लिए खाली छोड़ें।
+%%translate ar help: Engineering or commercial unit applied to values. => الوحدة الهندسية أو التجارية المطبقة على القيم.
+%%translate ar help: Leave it empty for values without a unit. => اتركها فارغة للقيم التي لا وحدة لها.
+%%translate es help: Controlled values or validation expression when constrained. => Valores controlados o expresión de validación cuando se restringen.
+%%translate es help: Leave it empty when any value of the type is acceptable. => Déjelo vacío si se admite cualquier valor del tipo.
+%%translate fr help: Controlled values or validation expression when constrained. => Valeurs contrôlées ou expression de validation en cas de contrainte.
+%%translate fr help: Leave it empty when any value of the type is acceptable. => Laissez-le vide si toute valeur du type est acceptée.
+%%translate zh help: Controlled values or validation expression when constrained. => 受限时的受控取值或校验表达式。
+%%translate zh help: Leave it empty when any value of the type is acceptable. => 该类型任意值均可时请留空。
+%%translate hi help: Controlled values or validation expression when constrained. => सीमित होने पर नियंत्रित मान या सत्यापन अभिव्यक्ति।
+%%translate hi help: Leave it empty when any value of the type is acceptable. => प्रकार का कोई भी मान स्वीकार्य हो तो खाली छोड़ें।
+%%translate ar help: Controlled values or validation expression when constrained. => القيم المضبوطة أو تعبير التحقق عند التقييد.
+%%translate ar help: Leave it empty when any value of the type is acceptable. => اتركه فارغاً إذا كانت أي قيمة من النوع مقبولة.
+%%translate es help: Whether every product in the classification must supply a value. => Indica si todo producto de la clasificación debe aportar un valor.
+%%translate es help: Turn it on only for facts every product truly has. => Actívelo solo para datos que todo producto tenga de verdad.
+%%translate fr help: Whether every product in the classification must supply a value. => Indique si chaque produit de la classification doit fournir une valeur.
+%%translate fr help: Turn it on only for facts every product truly has. => Ne l’activez que pour des informations que tout produit possède.
+%%translate zh help: Whether every product in the classification must supply a value. => 表示分类中的每个产品是否必须提供该值。
+%%translate zh help: Turn it on only for facts every product truly has. => 仅对每个产品确实具备的信息开启。
+%%translate hi help: Whether every product in the classification must supply a value. => बताता है कि वर्गीकरण के हर उत्पाद को मान देना होगा या नहीं।
+%%translate hi help: Turn it on only for facts every product truly has. => इसे उन्हीं तथ्यों पर चालू करें जो हर उत्पाद में वास्तव में हों।
+%%translate ar help: Whether every product in the classification must supply a value. => يبيّن هل يجب على كل منتج في التصنيف تقديم قيمة.
+%%translate ar help: Turn it on only for facts every product truly has. => فعّله فقط للمعلومات الموجودة فعلاً في كل منتج.
+%%translate es help: A market, customer, regulatory, or channel approval permitting a product in a defined context. => Aprobación de mercado, cliente, normativa o canal que permite un producto en un contexto definido.
+%%translate es help: Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. => Registre cada aprobación que permita vender o usar un producto en algún ámbito, con su certificado y fechas de validez, para ver a tiempo los vencimientos y no ofrecer nada sin homologar.
+%%translate es help: Check them before quoting to a regulated market. => Compruébelas antes de ofertar en un mercado regulado.
+%%translate fr help: A market, customer, regulatory, or channel approval permitting a product in a defined context. => Approbation de marché, client, réglementaire ou réseau autorisant un produit dans un contexte défini.
+%%translate fr help: Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. => Consignez chaque approbation permettant de vendre ou d’utiliser un produit, avec son certificat et ses dates, afin de voir les échéances à temps et de ne rien proposer de non qualifié.
+%%translate fr help: Check them before quoting to a regulated market. => Vérifiez-les avant de proposer sur un marché réglementé.
+%%translate zh help: A market, customer, regulatory, or channel approval permitting a product in a defined context. => 允许产品在特定场景中使用的市场、客户、法规或渠道认证。
+%%translate zh help: Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. => 记录使产品得以在某处销售或使用的每项认证及其证书和有效期，以便及时发现到期并避免提供未认证产品。
+%%translate zh help: Check them before quoting to a regulated market. => 向受监管市场报价前请先核查。
+%%translate hi help: A market, customer, regulatory, or channel approval permitting a product in a defined context. => किसी निर्धारित संदर्भ में उत्पाद की अनुमति देने वाली बाज़ार, ग्राहक, नियामक या चैनल स्वीकृति।
+%%translate hi help: Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. => जहाँ भी उत्पाद बेचने या उपयोग की अनुमति देने वाली हर स्वीकृति प्रमाणपत्र और वैधता तिथियों सहित दर्ज करें, ताकि समाप्ति समय पर दिखे और बिना योग्यता कुछ न दिया जाए।
+%%translate hi help: Check them before quoting to a regulated market. => नियंत्रित बाज़ार में प्रस्ताव से पहले इन्हें जाँचें।
+%%translate ar help: A market, customer, regulatory, or channel approval permitting a product in a defined context. => موافقة سوق أو عميل أو جهة تنظيمية أو قناة تجيز المنتج في سياق محدد.
+%%translate ar help: Record each approval that lets a product be sold or used somewhere, with its certificate and validity dates, so that expiry is seen in time and nothing unqualified is offered. => سجّل كل موافقة تتيح بيع المنتج أو استخدامه مع شهادتها وتواريخ صلاحيتها، لرصد الانتهاء في وقته وعدم عرض غير المؤهل.
+%%translate ar help: Check them before quoting to a regulated market. => تحقق منها قبل تقديم عرض في سوق منظَّمة.
+%%translate es help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. => Abra el producto, elija la categoría de aprobación y, si es de cliente, la cuenta, cite la referencia del certificado, fije las fechas de validez y renueve antes de que venzan.
+%%translate es help: Never reuse an expired certificate reference. => Nunca reutilice una referencia de certificado caducada.
+%%translate fr help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. => Ouvrez le produit, choisissez la catégorie d’approbation et, pour un client, le compte, citez la référence du certificat, fixez les dates de validité et renouvelez avant échéance.
+%%translate fr help: Never reuse an expired certificate reference. => Ne réutilisez jamais une référence de certificat expirée.
+%%translate zh help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. => 打开产品，选择认证类别，客户认证时选择客户，填写证书编号和有效期，并在失效前续期。
+%%translate zh help: Never reuse an expired certificate reference. => 切勿沿用已过期的证书编号。
+%%translate hi help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. => उत्पाद खोलें, स्वीकृति श्रेणी और ग्राहक स्वीकृति हो तो खाता चुनें, प्रमाणपत्र संदर्भ लिखें, वैधता तिथियाँ तय करें और समाप्त होने से पहले नवीनीकरण करें।
+%%translate hi help: Never reuse an expired certificate reference. => समाप्त प्रमाणपत्र संदर्भ दोबारा कभी न लें।
+%%translate ar help: Open the product, choose the approval category and, for a customer approval, the account, quote the certificate reference, set the valid dates and renew before they lapse. => افتح المنتج، واختر فئة الموافقة والحساب إن كانت موافقة عميل، واذكر مرجع الشهادة، وحدّد تواريخ الصلاحية وجدّدها قبل انقضائها.
+%%translate ar help: Never reuse an expired certificate reference. => لا تُعِد استخدام مرجع شهادة منتهية.
+%%translate es help: What was approved, for whom, on what evidence and for how long. => Qué se aprobó, para quién, con qué evidencia y por cuánto tiempo.
+%%translate fr help: What was approved, for whom, on what evidence and for how long. => Ce qui est approuvé, pour qui, sur quelle preuve et pour combien de temps.
+%%translate zh help: What was approved, for whom, on what evidence and for how long. => 认证内容、适用对象、依据和有效期。
+%%translate hi help: What was approved, for whom, on what evidence and for how long. => क्या स्वीकृत हुआ, किसके लिए, किस प्रमाण पर और कितने समय के लिए।
+%%translate ar help: What was approved, for whom, on what evidence and for how long. => ما أُجيز ولمن وبأي دليل ولأي مدة.
+%%translate es help: Product receiving the approval. => Producto que recibe la aprobación.
+%%translate es help: The approval is listed on that product. => La aprobación se lista en ese producto.
+%%translate es help: Choose the exact variant certified. => Elija la variante exacta certificada.
+%%translate fr help: Product receiving the approval. => Produit bénéficiaire de l’approbation.
+%%translate fr help: The approval is listed on that product. => L’approbation est listée sur ce produit.
+%%translate fr help: Choose the exact variant certified. => Choisissez la variante exactement certifiée.
+%%translate zh help: Product receiving the approval. => 获得认证的产品。
+%%translate zh help: The approval is listed on that product. => 认证列在该产品下。
+%%translate zh help: Choose the exact variant certified. => 请选择实际获证的型号。
+%%translate hi help: Product receiving the approval. => स्वीकृति पाने वाला उत्पाद।
+%%translate hi help: The approval is listed on that product. => स्वीकृति उसी उत्पाद पर सूचीबद्ध होती है।
+%%translate hi help: Choose the exact variant certified. => प्रमाणित सटीक संस्करण चुनें।
+%%translate ar help: Product receiving the approval. => المنتج الحاصل على الموافقة.
+%%translate ar help: The approval is listed on that product. => تُدرج الموافقة في ذلك المنتج.
+%%translate ar help: Choose the exact variant certified. => اختر الطراز المعتمد بدقة.
+%%translate es help: Customer or partner for account-specific qualification. => Cliente o socio en una homologación específica de cuenta.
+%%translate es help: Leave it empty when the approval applies to everyone. => Déjelo vacío cuando la aprobación valga para todos.
+%%translate fr help: Customer or partner for account-specific qualification. => Client ou partenaire pour une qualification propre à un compte.
+%%translate fr help: Leave it empty when the approval applies to everyone. => Laissez-le vide lorsque l’approbation vaut pour tous.
+%%translate zh help: Customer or partner for account-specific qualification. => 针对特定客户认证的客户或伙伴。
+%%translate zh help: Leave it empty when the approval applies to everyone. => 认证对所有对象适用时请留空。
+%%translate hi help: Customer or partner for account-specific qualification. => खाता-विशेष योग्यता के लिए ग्राहक या भागीदार।
+%%translate hi help: Leave it empty when the approval applies to everyone. => स्वीकृति सब पर लागू हो तो खाली छोड़ें।
+%%translate ar help: Customer or partner for account-specific qualification. => العميل أو الشريك للتأهيل الخاص بحساب.
+%%translate ar help: Leave it empty when the approval applies to everyone. => اتركه فارغاً عندما تسري الموافقة على الجميع.
+%%translate es help: Regulatory, customer, market, quality, or channel approval category. => Categoría de la aprobación: normativa, cliente, mercado, calidad o canal.
+%%translate es help: Choose regulatory, customer, market, quality or channel. => Elija normativa, cliente, mercado, calidad o canal.
+%%translate fr help: Regulatory, customer, market, quality, or channel approval category. => Catégorie d’approbation : réglementaire, client, marché, qualité ou réseau.
+%%translate fr help: Choose regulatory, customer, market, quality or channel. => Choisissez réglementaire, client, marché, qualité ou réseau.
+%%translate zh help: Regulatory, customer, market, quality, or channel approval category. => 认证类别：法规、客户、市场、质量或渠道。
+%%translate zh help: Choose regulatory, customer, market, quality or channel. => 请选择法规、客户、市场、质量或渠道。
+%%translate hi help: Regulatory, customer, market, quality, or channel approval category. => स्वीकृति श्रेणी: नियामक, ग्राहक, बाज़ार, गुणवत्ता या चैनल।
+%%translate hi help: Choose regulatory, customer, market, quality or channel. => नियामक, ग्राहक, बाज़ार, गुणवत्ता या चैनल चुनें।
+%%translate ar help: Regulatory, customer, market, quality, or channel approval category. => فئة الموافقة: تنظيمية أو عميل أو سوق أو جودة أو قناة.
+%%translate ar help: Choose regulatory, customer, market, quality or channel. => اختر تنظيمية أو عميل أو سوق أو جودة أو قناة.
+%%translate es help: Certificate, test report, or approval reference proving qualification. => Certificado, informe de ensayo o referencia de aprobación que acredita la homologación.
+%%translate es help: Without it the approval cannot be proven. => Sin él no puede demostrarse.
+%%translate fr help: Certificate, test report, or approval reference proving qualification. => Certificat, rapport d’essai ou référence d’approbation prouvant la qualification.
+%%translate fr help: Without it the approval cannot be proven. => Sans lui, l’approbation ne peut être prouvée.
+%%translate zh help: Certificate, test report, or approval reference proving qualification. => 证明认证的证书、测试报告或批准编号。
+%%translate zh help: Without it the approval cannot be proven. => 缺少它则无法证明认证。
+%%translate hi help: Certificate, test report, or approval reference proving qualification. => योग्यता सिद्ध करने वाला प्रमाणपत्र, परीक्षण रिपोर्ट या स्वीकृति संदर्भ।
+%%translate hi help: Without it the approval cannot be proven. => इसके बिना स्वीकृति सिद्ध नहीं की जा सकती।
+%%translate ar help: Certificate, test report, or approval reference proving qualification. => الشهادة أو تقرير الاختبار أو مرجع الموافقة المثبت للتأهيل.
+%%translate ar help: Without it the approval cannot be proven. => دونه لا يمكن إثبات الموافقة.
+%%translate es help: First date on which the approval applies. => Primera fecha en que se aplica la aprobación.
+%%translate es help: Do not offer the product in that context before it. => No ofrezca el producto en ese ámbito antes.
+%%translate fr help: First date on which the approval applies. => Première date d’application de l’approbation.
+%%translate fr help: Do not offer the product in that context before it. => Ne proposez pas le produit dans ce contexte avant.
+%%translate zh help: First date on which the approval applies. => 认证开始适用的首日。
+%%translate zh help: Do not offer the product in that context before it. => 此前不得在该场景提供产品。
+%%translate hi help: First date on which the approval applies. => स्वीकृति लागू होने की पहली तिथि।
+%%translate hi help: Do not offer the product in that context before it. => इससे पहले उस संदर्भ में उत्पाद न दें।
+%%translate ar help: First date on which the approval applies. => أول تاريخ تسري فيه الموافقة.
+%%translate ar help: Do not offer the product in that context before it. => لا تعرض المنتج في ذلك السياق قبله.
+%%translate es help: Last date before renewal is required. => Última fecha antes de que se requiera renovar.
+%%translate es help: Leave it empty for an approval that does not expire. => Déjela vacía si la aprobación no caduca.
+%%translate fr help: Last date before renewal is required. => Dernière date avant renouvellement obligatoire.
+%%translate fr help: Leave it empty for an approval that does not expire. => Laissez-la vide pour une approbation sans échéance.
+%%translate zh help: Last date before renewal is required. => 需续期前的最后日期。
+%%translate zh help: Leave it empty for an approval that does not expire. => 长期有效的认证请留空。
+%%translate hi help: Last date before renewal is required. => नवीनीकरण आवश्यक होने से पहले की अंतिम तिथि।
+%%translate hi help: Leave it empty for an approval that does not expire. => समाप्त न होने वाली स्वीकृति में खाली छोड़ें।
+%%translate ar help: Last date before renewal is required. => آخر تاريخ قبل لزوم التجديد.
+%%translate ar help: Leave it empty for an approval that does not expire. => اتركه فارغاً للموافقة التي لا تنتهي.
+%%translate es help: The application assigns this value to identify the Product Classification record and never changes it. => La aplicación asigna este valor para identificar el registro de «Clasificación de producto» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Product Classification record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Classement de produit » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Product Classification record and never changes it. => 应用分配此值用于标识“产品分类”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Product Classification record and never changes it. => एप्लिकेशन “उत्पाद वर्गीकरण” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Product Classification record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تصنيف المنتج» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Sample Request record and never changes it. => La aplicación asigna este valor para identificar el registro de «Solicitud de muestra» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Sample Request record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Demande d’échantillon » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Sample Request record and never changes it. => 应用分配此值用于标识“样品申请”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Sample Request record and never changes it. => एप्लिकेशन “नमूना अनुरोध” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Sample Request record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «طلب عينة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Qualification record and never changes it. => La aplicación asigna este valor para identificar el registro de «Cualificación de producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Qualification record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Qualification de produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Qualification record and never changes it. => 应用分配此值用于标识“产品资质评定”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Qualification record and never changes it. => एप्लिकेशन “उत्पाद अर्हता” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Qualification record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تأهيل المنتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Attribute Definition record and never changes it. => La aplicación asigna este valor para identificar el registro de «Definición de atributo» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Attribute Definition record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Définition d’attribut » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Attribute Definition record and never changes it. => 应用分配此值用于标识“属性定义”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Attribute Definition record and never changes it. => एप्लिकेशन “विशेषता परिभाषा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Attribute Definition record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تعريف سمة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Requirement Spec record and never changes it. => La aplicación asigna este valor para identificar el registro de «Especificación de requisitos del producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Requirement Spec record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Spécification des exigences du produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Requirement Spec record and never changes it. => 应用分配此值用于标识“产品需求规格”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Requirement Spec record and never changes it. => एप्लिकेशन “उत्पाद आवश्यकता विनिर्देश” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Requirement Spec record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مواصفات متطلبات المنتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Sample Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Artículo de muestra» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Sample Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Article échantillon » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Sample Item record and never changes it. => 应用分配此值用于标识“样品条目”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Sample Item record and never changes it. => एप्लिकेशन “नमूना मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Sample Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «عنصر العينة» ولا يغيّرها أبداً.
