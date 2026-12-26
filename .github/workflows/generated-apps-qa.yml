@@ -1,5 +1,5 @@
 # Every published model, generated and tested at once: one runner per .mmd file, each with
-# its own database. See scripts/qa/generated-app/run.sh for what one job does.
+# its own database. See scripts/qa/published-apps/run.sh for what one job does.
 name: Generated applications QA
 
 on:
@@ -9,7 +9,7 @@ on:
       - "packages/editors/**"
       - "common/language/**"
       - "reporting/**"
-      - "scripts/qa/generated-app/**"
+      - "scripts/qa/published-apps/**"
       - ".github/workflows/generated-apps-qa.yml"
   workflow_dispatch:
 
@@ -78,7 +78,7 @@ jobs:
       - name: Generate, start and test
         env:
           DATABASE_URL: postgresql://app:app@127.0.0.1:5432/generated
-        run: scripts/qa/generated-app/run.sh "${{ matrix.model }}" "$RUNNER_TEMP/qa"
+        run: scripts/qa/published-apps/run.sh "${{ matrix.model }}" "$RUNNER_TEMP/qa"
 
       - name: Keep the screenshots and logs
         if: always()
