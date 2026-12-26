@@ -157,6 +157,8 @@ interface TableReferenceFieldProps {
   isDisabled: boolean;
   error: string | undefined;
   parentContext?: Record<string, unknown>;
+  /** The label of the field whose value narrows this list. */
+  filterSourceName?: string;
 }
 
 function TableReferenceField({
@@ -166,6 +168,7 @@ function TableReferenceField({
   isDisabled,
   error,
   parentContext,
+  filterSourceName,
 }: TableReferenceFieldProps) {
   const referencedTableName = field.ref_table_name || null;
   const idField = field.ref_id_field || "id";
@@ -266,8 +269,8 @@ function TableReferenceField({
       )}
     >
       <option value="">
-        {awaitingParent
-          ? t("form.selectFirst", { refFilterSource: field.ref_filter_source?.replace(/_id$/, "").replace(/_/g, " ") })
+        {awaitingParent && filterSourceName
+          ? t("form.selectFirst", { refFilterSource: filterSourceName })
           : t("form.select", { name: field.name })}
       </option>
       {tableRecords.map((record: any) => {
@@ -372,6 +375,7 @@ interface FieldRendererProps {
   tableName: string;
   readOnlyFields?: string[];
   parentContext?: Record<string, unknown>;
+  filterSourceName?: string;
 }
 
 function FieldRenderer({
@@ -382,6 +386,7 @@ function FieldRenderer({
   tableName,
   readOnlyFields = [],
   parentContext,
+  filterSourceName,
 }: FieldRendererProps) {
   const isFormReadOnly = (form as any).readOnly || false;
   const formMode = (form as any).mode || "edit";
@@ -642,6 +647,7 @@ function FieldRenderer({
                 isDisabled={isReadOnly}
                 error={error}
                 parentContext={parentContext}
+                filterSourceName={filterSourceName}
               />
               {errorBlock}
             </div>
@@ -1507,6 +1513,9 @@ export function DynamicForm({
                           mode === "edit" ? [...readOnlyFields, pkColumnName] : readOnlyFields
                         }
                         parentContext={parentContext}
+                        filterSourceName={
+                          fields.find((f: FieldMetadata) => f.column_name === field.ref_filter_source)?.name
+                        }
                       />
                     </div>
                   );
