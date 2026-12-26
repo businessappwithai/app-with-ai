@@ -1134,7 +1134,7 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.update
-%%entity AdvancedForecastSet help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. Define here which periods and partners a detailed forecast calculation covers. Planners select an active configuration, and the facts it produces are reviewed measure by measure. Retire a configuration once a newer one replaces it.
+%%entity AdvancedForecastSet help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. Define here which periods and partners a detailed forecast calculation covers. Planners select an active configuration, and the facts it produces are reviewed measure by measure. Retire a configuration once a newer one replaces it. Planners record which channel partners contribute before calculations are run.
 %%tab AdvancedForecastSet help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active.
 %%entity AdvancedForecastSet icon: ChartCandlestick
 %%entity AdvancedForecastSet identifier: name, effective_from
@@ -1167,95 +1167,101 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastFact.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastFact.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastFact.update
-%%entity AccountManagerTarget help: A governed sales objective assigned to an employee for an account, product scope, measure, and period.
+%%entity AccountManagerTarget help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. Review attainment at each account meeting.
+%%tab AccountManagerTarget help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective.
 %%entity AccountManagerTarget icon: Target
 %%entity AccountManagerTarget identifier: employee_id, name
-%%field AccountManagerTarget.id help: System identifier for this account manager target; use the business name or number in searches.
-%%field AccountManagerTarget.employee_id help: Account manager accountable for achieving the objective.
-%%field AccountManagerTarget.name help: Target name used in reviews and performance reporting.
-%%field AccountManagerTarget.period_start help: First date whose results count toward achievement.
-%%field AccountManagerTarget.period_end help: Last date whose results count toward achievement.
-%%field AccountManagerTarget.measure_name help: Revenue, quantity, margin, or other approved performance measure.
-%%field AccountManagerTarget.target_value help: Approved objective for the measure and period.
-%%section entity: AccountManagerTarget; name: Account Manager Target; help: Record the business facts employees need to create, review, and act on this account manager target.; rows: employee_id, name | period_start, period_end | measure_name, target_value
+%%field AccountManagerTarget.id help: The application assigns this value to identify the Account Manager Target record and never changes it. Find and quote the record by its business name or number instead.
+%%field AccountManagerTarget.employee_id help: Account manager accountable for achieving the objective. One manager carries the result even where others help.
+%%field AccountManagerTarget.name help: Target name used in reviews and performance reporting. Include the period and measure in it.
+%%field AccountManagerTarget.period_start help: First date whose results count toward achievement. Only results from this day are counted.
+%%field AccountManagerTarget.period_end help: Last date whose results count toward achievement. Set it to the last day of the review period.
+%%field AccountManagerTarget.measure_name help: Revenue, quantity, margin, or other approved performance measure. Every allocation is counted in this same measure.
+%%field AccountManagerTarget.target_value help: Approved objective for the measure and period. Express it in the unit or currency of the measure.
+%%section entity: AccountManagerTarget; name: Account Manager Target; help: Who is accountable, for what measure, over which dates and for how much.; rows: employee_id, name | period_start, period_end | measure_name, target_value
 %%index AccountManagerTarget(employee_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTarget.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTarget.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTarget.update
-%%entity AccountManagerTargetItem help: An account and product allocation contributing to an account-manager target.
+%%entity AccountManagerTargetItem help: An account and product allocation contributing to an account-manager target. Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. The actual value is supplied by fulfilled business. Revisit the split when an account or product plan changes.
+%%tab AccountManagerTargetItem help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. Use one line per account and product.
 %%entity AccountManagerTargetItem icon: Crosshair
 %%entity AccountManagerTargetItem identifier: account_manager_target_id, account_id
 %%entity AccountManagerTargetItem parent: AccountManagerTarget
-%%field AccountManagerTargetItem.id help: System identifier for this target item; use the business name or number in searches.
-%%field AccountManagerTargetItem.account_manager_target_id help: Target that owns this allocation.
-%%field AccountManagerTargetItem.account_id help: Customer whose performance contributes to the objective.
-%%field AccountManagerTargetItem.product_id help: Product scope contributing to the objective.
-%%field AccountManagerTargetItem.allocated_value help: Share of the target allocated to this account and product.
-%%field AccountManagerTargetItem.actual_value help: Integrated achieved value used for attainment reporting.
-%%section entity: AccountManagerTargetItem; name: Account Manager Target Item; help: Record the business facts employees need to create, review, and act on this account manager target item.; rows: account_manager_target_id, account_id | product_id, allocated_value | actual_value
+%%field AccountManagerTargetItem.id help: The application assigns this value to identify the Account Manager Target Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field AccountManagerTargetItem.account_manager_target_id help: Target that owns this allocation. The line is counted within that target only.
+%%field AccountManagerTargetItem.account_id help: Customer whose performance contributes to the objective. Use one line for each account and product.
+%%field AccountManagerTargetItem.product_id help: Product scope contributing to the objective. Leave it empty when the whole account counts.
+%%field AccountManagerTargetItem.allocated_value help: Share of the target allocated to this account and product. Keep it consistent with the measure of the target.
+%%field AccountManagerTargetItem.actual_value help: Integrated achieved value used for attainment reporting. It is supplied by integration and is not adjusted by hand.
+%%section entity: AccountManagerTargetItem; name: Account Manager Target Item; help: The account and product behind a share of the target, and what has been achieved.; rows: account_manager_target_id, account_id | product_id, allocated_value | actual_value
 %%index AccountManagerTargetItem(account_manager_target_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTargetItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTargetItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountManagerTargetItem.update
-%%entity Program help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business.
+%%entity Program help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early.
+%%tab Program help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. Check that no programme of the same name exists on the account.
 %%entity Program icon: Milestone
 %%entity Program identifier: account_id, name
-%%field Program.id help: System identifier for this program; use the business name or number in searches.
-%%field Program.account_id help: Customer or market owner associated with the programme.
-%%field Program.name help: Recognisable programme or platform name used across planning and sales.
+%%field Program.id help: The application assigns this value to identify the Program record and never changes it. Find and quote the record by its business name or number instead.
+%%field Program.account_id help: Customer or market owner associated with the programme. Programmes are listed on that account.
+%%field Program.name help: Recognisable programme or platform name used across planning and sales. Use the name the customer gives the platform.
 %%field Program.program_type enum: ProgramType
-%%field Program.program_type help: Industry pattern that determines planning assumptions.
-%%field Program.start_date help: Expected beginning of programme demand.
-%%field Program.end_date help: Expected end of programme demand.
-%%field Program.market_potential help: Estimated total commercial opportunity in the programme currency.
-%%field Program.win_probability help: Current probability of capturing the planned business.
-%%section entity: Program; name: Program; help: Record the business facts employees need to create, review, and act on this program.; rows: account_id, name | program_type, start_date | end_date, market_potential | win_probability
+%%field Program.program_type help: Industry pattern that determines planning assumptions. It changes which assumptions planners apply.
+%%field Program.start_date help: Expected beginning of programme demand. Use the date production is expected to begin.
+%%field Program.end_date help: Expected end of programme demand. Demand after it is no longer planned from this programme.
+%%field Program.market_potential help: Estimated total commercial opportunity in the programme currency. State it for the whole life of the programme.
+%%field Program.win_probability help: Current probability of capturing the planned business. Update it as the bid progresses, since derived demand depends on it.
+%%section entity: Program; name: Program; help: The customer behind the programme, its timing, its value and the chance of winning it.; rows: account_id, name | program_type, start_date | end_date, market_potential | win_probability
 %%index Program(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Program.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Program.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Program.update
-%%entity ProgramProduct help: A product opportunity within a programme, including content per unit and expected share.
+%%entity ProgramProduct help: A product opportunity within a programme, including content per unit and expected share. Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. Review the share after each customer decision.
+%%tab ProgramProduct help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. Add each product only once.
 %%entity ProgramProduct icon: Component
 %%entity ProgramProduct identifier: program_id, product_id
 %%entity ProgramProduct parent: Program
-%%field ProgramProduct.id help: System identifier for this program product; use the business name or number in searches.
-%%field ProgramProduct.program_id help: Programme that owns the opportunity line.
-%%field ProgramProduct.product_id help: Product or component expected to participate.
-%%field ProgramProduct.content_per_unit help: Quantity of this product required per programme unit.
-%%field ProgramProduct.expected_share help: Expected share of the programme demand awarded to the manufacturer.
-%%field ProgramProduct.derived_quantity help: Calculated demand after volume, content, and share assumptions.
-%%section entity: ProgramProduct; name: Program Product; help: Record the business facts employees need to create, review, and act on this program product.; rows: program_id, product_id | content_per_unit, expected_share | derived_quantity
+%%field ProgramProduct.id help: The application assigns this value to identify the Program Product record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProgramProduct.program_id help: Programme that owns the opportunity line. The line is listed on the programme.
+%%field ProgramProduct.product_id help: Product or component expected to participate. Choose the item you would actually supply.
+%%field ProgramProduct.content_per_unit help: Quantity of this product required per programme unit. It is measured in the unit of the product.
+%%field ProgramProduct.expected_share help: Expected share of the programme demand awarded to the manufacturer. Enter it as your realistic portion, not the whole demand.
+%%field ProgramProduct.derived_quantity help: Calculated demand after volume, content, and share assumptions. It follows from volume, content and share.
+%%section entity: ProgramProduct; name: Program Product; help: The product in the programme, its content per unit, your share and the resulting demand.; rows: program_id, product_id | content_per_unit, expected_share | derived_quantity
 %%index ProgramProduct(program_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramProduct.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramProduct.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramProduct.update
-%%entity ProgramForecastFact help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand.
+%%entity ProgramForecastFact help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. Add a new period rather than overwriting history.
+%%tab ProgramForecastFact help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. Keep one row for each product and period.
 %%entity ProgramForecastFact icon: ChartScatter
 %%entity ProgramForecastFact identifier: program_id, product_id
 %%entity ProgramForecastFact parent: Program
-%%field ProgramForecastFact.id help: System identifier for this programme forecast fact; use the business name or number in searches.
-%%field ProgramForecastFact.program_id help: Programme whose assumptions produced the fact.
-%%field ProgramForecastFact.product_id help: Product or component represented by the fact.
-%%field ProgramForecastFact.period_start help: First date represented by the fact bucket.
-%%field ProgramForecastFact.market_volume help: Expected market or customer programme units.
-%%field ProgramForecastFact.win_probability help: Probability of winning the represented content.
-%%field ProgramForecastFact.derived_quantity help: Calculated demand after content and probability assumptions.
-%%section entity: ProgramForecastFact; name: Program Forecast Fact; help: Record the business facts employees need to create, review, and act on this program forecast fact.; rows: program_id, product_id | period_start, market_volume | win_probability, derived_quantity
+%%field ProgramForecastFact.id help: The application assigns this value to identify the Program Forecast Fact record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProgramForecastFact.program_id help: Programme whose assumptions produced the fact. It is listed on that programme.
+%%field ProgramForecastFact.product_id help: Product or component represented by the fact. One row is kept per product and period.
+%%field ProgramForecastFact.period_start help: First date represented by the fact bucket. It places the assumption in the planning calendar.
+%%field ProgramForecastFact.market_volume help: Expected market or customer programme units. State the whole market, before your share.
+%%field ProgramForecastFact.win_probability help: Probability of winning the represented content. It discounts the demand to what is likely.
+%%field ProgramForecastFact.derived_quantity help: Calculated demand after content and probability assumptions. It is not typed by judgement alone.
+%%section entity: ProgramForecastFact; name: Program Forecast Fact; help: The assumptions for one product and period and the demand they produce.; rows: program_id, product_id | period_start, market_volume | win_probability, derived_quantity
 %%index ProgramForecastFact(program_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramForecastFact.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramForecastFact.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProgramForecastFact.update
-%%entity ProductRelatedMaterial help: A governed mapping from a finished product or programme component to required child material.
+%%entity ProductRelatedMaterial help: A governed mapping from a finished product or programme component to required child material. List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. Engineering changes are recorded here as new effective periods.
+%%tab ProductRelatedMaterial help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. Check that the same material is not listed twice.
 %%entity ProductRelatedMaterial icon: Workflow
 %%entity ProductRelatedMaterial identifier: product_id, material_sku
 %%entity ProductRelatedMaterial parent: Product
-%%field ProductRelatedMaterial.id help: System identifier for this product related material; use the business name or number in searches.
-%%field ProductRelatedMaterial.product_id help: Parent product whose demand drives component demand.
-%%field ProductRelatedMaterial.material_sku help: Stock-keeping code of the required child material.
-%%field ProductRelatedMaterial.quantity_per_unit help: Child quantity required for one parent unit.
-%%field ProductRelatedMaterial.effective_from help: First date on which the mapping applies.
-%%field ProductRelatedMaterial.effective_to help: Last date on which the mapping applies.
-%%section entity: ProductRelatedMaterial; name: Product Related Material; help: Record the business facts employees need to create, review, and act on this product related material.; rows: product_id, material_sku | quantity_per_unit, effective_from | effective_to
+%%field ProductRelatedMaterial.id help: The application assigns this value to identify the Product Related Material record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductRelatedMaterial.product_id help: Parent product whose demand drives component demand. The material list is kept on that product.
+%%field ProductRelatedMaterial.material_sku help: Stock-keeping code of the required child material. Copy it from the material's own product record.
+%%field ProductRelatedMaterial.quantity_per_unit help: Child quantity required for one parent unit. It may be a fraction for bulk materials.
+%%field ProductRelatedMaterial.effective_from help: First date on which the mapping applies. Demand before it ignores this mapping.
+%%field ProductRelatedMaterial.effective_to help: Last date on which the mapping applies. Leave it empty while the mapping is current.
+%%section entity: ProductRelatedMaterial; name: Product Related Material; help: The child material, how much each parent unit needs and when the mapping applies.; rows: product_id, material_sku | quantity_per_unit, effective_from | effective_to
 %%index ProductRelatedMaterial(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRelatedMaterial.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRelatedMaterial.create
@@ -6141,26 +6147,6 @@ S2 --> S3([Response queued])
 %%translate hi help: Leave it empty while the change is still proposed. => बदलाव केवल प्रस्तावित रहते इसे खाली छोड़ें।
 %%translate ar help: Time the adjustment became part of the approved plan. => وقت دخول التعديل في الخطة المعتمدة.
 %%translate ar help: Leave it empty while the change is still proposed. => اتركه فارغاً ما دام التغيير مقترحاً.
-%%translate es help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modelo de previsión avanzada configurable que define socios, dimensiones, medidas, periodos y alcance del cálculo.
-%%translate es help: Define here which periods and partners a detailed forecast calculation covers. => Defina aquí qué periodos y socios abarca un cálculo detallado.
-%%translate es help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Los planificadores eligen una configuración activa, y los hechos que produce se revisan medida por medida.
-%%translate es help: Retire a configuration once a newer one replaces it. => Retire una configuración cuando otra más reciente la sustituya.
-%%translate fr help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modèle de prévision avancée configurable définissant partenaires, dimensions, mesures, périodes et périmètre de calcul.
-%%translate fr help: Define here which periods and partners a detailed forecast calculation covers. => Définissez ici les périodes et les partenaires couverts par un calcul détaillé.
-%%translate fr help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Les planificateurs choisissent une configuration active, dont les résultats sont revus mesure par mesure.
-%%translate fr help: Retire a configuration once a newer one replaces it. => Retirez une configuration dès qu’une plus récente la remplace.
-%%translate zh help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => 定义伙伴、维度、度量、期间和计算范围的可配置高级预测模型。
-%%translate zh help: Define here which periods and partners a detailed forecast calculation covers. => 在此确定详细预测计算覆盖哪些期间和伙伴。
-%%translate zh help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => 计划人员选用启用中的配置，其产出的数据按度量逐项评审。
-%%translate zh help: Retire a configuration once a newer one replaces it. => 新配置取代旧配置后请停用旧配置。
-%%translate hi help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => एक विन्यास योग्य उन्नत पूर्वानुमान मॉडल जो भागीदार, आयाम, माप, अवधि और गणना का दायरा तय करता है।
-%%translate hi help: Define here which periods and partners a detailed forecast calculation covers. => यहाँ तय करें कि विस्तृत पूर्वानुमान गणना किन अवधियों और भागीदारों को शामिल करती है।
-%%translate hi help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => योजनाकार सक्रिय विन्यास चुनते हैं, और उससे बने आँकड़ों की माप-दर-माप समीक्षा होती है।
-%%translate hi help: Retire a configuration once a newer one replaces it. => नया विन्यास आने पर पुराने को हटा दें।
-%%translate ar help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => نموذج توقع متقدم قابل للتهيئة يحدد الشركاء والأبعاد والمقاييس والفترات ونطاق الحساب.
-%%translate ar help: Define here which periods and partners a detailed forecast calculation covers. => حدّد هنا الفترات والشركاء الذين يشملهم حساب التوقع التفصيلي.
-%%translate ar help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => يختار المخططون تهيئة نشطة، وتُراجع النتائج التي تنتجها مقياساً مقياساً.
-%%translate ar help: Retire a configuration once a newer one replaces it. => أوقف التهيئة حين تحل محلها تهيئة أحدث.
 %%translate es help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => Dé un nombre a la configuración, fije sus fechas de validez y el número de periodos que abarca hacia delante, decida si los socios pueden aportar y deje activas solo las vigentes.
 %%translate fr help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => Nommez la configuration, fixez ses dates de validité et le nombre de périodes anticipées, décidez si les partenaires peuvent contribuer et ne laissez actives que les configurations en vigueur.
 %%translate zh help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => 为配置命名，设定有效日期和向前预测的期数，决定伙伴能否参与，并仅保持现行配置启用。
@@ -6337,15 +6323,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Final value accepted for publication. => القيمة النهائية المقبولة للنشر.
 %%translate ar help: This is the figure that gets published. => هذا هو الرقم الذي يُنشر.
 %%translate es help: The application assigns this value to identify the Account Forecast record and never changes it. => La aplicación asigna este valor para identificar el registro de «Previsión de cuenta» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Account Forecast record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Prévision par compte » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Account Forecast record and never changes it. => 应用分配此值用于标识“账户预测”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Account Forecast record and never changes it. => एप्लिकेशन “खाता पूर्वानुमान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Account Forecast record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «توقعات الحساب» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Forecast Set record and never changes it. => La aplicación asigna este valor para identificar el registro de «Conjunto de previsión» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Forecast Set record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Jeu de prévisions » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Forecast Set record and never changes it. => 应用分配此值用于标识“预测集”记录，且永不更改。
@@ -6366,3 +6347,578 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => 应用分配此值用于标识“高级预测集”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => एप्लिकेशन “उन्नत पूर्वानुमान सेट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مجموعة توقعات متقدمة» ولا يغيّرها أبداً.
+%%translate es help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modelo de previsión avanzada configurable que define socios, dimensiones, medidas, periodos y alcance del cálculo.
+%%translate es help: Define here which periods and partners a detailed forecast calculation covers. => Defina aquí qué periodos y socios abarca un cálculo detallado.
+%%translate es help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Los planificadores eligen una configuración activa, y los hechos que produce se revisan medida por medida.
+%%translate es help: Retire a configuration once a newer one replaces it. => Retire una configuración cuando otra más reciente la sustituya.
+%%translate es help: Planners record which channel partners contribute before calculations are run. => Los planificadores registran qué socios de canal aportan antes de ejecutar los cálculos.
+%%translate fr help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modèle de prévision avancée configurable définissant partenaires, dimensions, mesures, périodes et périmètre de calcul.
+%%translate fr help: Define here which periods and partners a detailed forecast calculation covers. => Définissez ici les périodes et les partenaires couverts par un calcul détaillé.
+%%translate fr help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Les planificateurs choisissent une configuration active, dont les résultats sont revus mesure par mesure.
+%%translate fr help: Retire a configuration once a newer one replaces it. => Retirez une configuration dès qu’une plus récente la remplace.
+%%translate fr help: Planners record which channel partners contribute before calculations are run. => Les planificateurs consignent quels partenaires contribuent avant de lancer les calculs.
+%%translate zh help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => 定义伙伴、维度、度量、期间和计算范围的可配置高级预测模型。
+%%translate zh help: Define here which periods and partners a detailed forecast calculation covers. => 在此确定详细预测计算覆盖哪些期间和伙伴。
+%%translate zh help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => 计划人员选用启用中的配置，其产出的数据按度量逐项评审。
+%%translate zh help: Retire a configuration once a newer one replaces it. => 新配置取代旧配置后请停用旧配置。
+%%translate zh help: Planners record which channel partners contribute before calculations are run. => 运行计算前，计划人员应记录参与的渠道伙伴。
+%%translate hi help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => एक विन्यास योग्य उन्नत पूर्वानुमान मॉडल जो भागीदार, आयाम, माप, अवधि और गणना का दायरा तय करता है।
+%%translate hi help: Define here which periods and partners a detailed forecast calculation covers. => यहाँ तय करें कि विस्तृत पूर्वानुमान गणना किन अवधियों और भागीदारों को शामिल करती है।
+%%translate hi help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => योजनाकार सक्रिय विन्यास चुनते हैं, और उससे बने आँकड़ों की माप-दर-माप समीक्षा होती है।
+%%translate hi help: Retire a configuration once a newer one replaces it. => नया विन्यास आने पर पुराने को हटा दें।
+%%translate hi help: Planners record which channel partners contribute before calculations are run. => गणना चलाने से पहले योजनाकार दर्ज करते हैं कि कौन-से चैनल भागीदार योगदान देंगे।
+%%translate ar help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => نموذج توقع متقدم قابل للتهيئة يحدد الشركاء والأبعاد والمقاييس والفترات ونطاق الحساب.
+%%translate ar help: Define here which periods and partners a detailed forecast calculation covers. => حدّد هنا الفترات والشركاء الذين يشملهم حساب التوقع التفصيلي.
+%%translate ar help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => يختار المخططون تهيئة نشطة، وتُراجع النتائج التي تنتجها مقياساً مقياساً.
+%%translate ar help: Retire a configuration once a newer one replaces it. => أوقف التهيئة حين تحل محلها تهيئة أحدث.
+%%translate ar help: Planners record which channel partners contribute before calculations are run. => يسجل المخططون شركاء القنوات المساهمين قبل تشغيل الحسابات.
+%%translate es help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. => Objetivo de ventas gobernado asignado a un empleado para un ámbito de cuentas y productos, una medida y un periodo.
+%%translate es help: Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. => Asigne a cada gestor de cuentas un objetivo por medida y periodo y repártalo después entre cuentas y productos en las líneas inferiores, para que el cumplimiento pueda leerse frente a lo acordado.
+%%translate es help: Review attainment at each account meeting. => Revise el cumplimiento en cada reunión de cuenta.
+%%translate fr help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. => Objectif commercial maîtrisé attribué à un employé pour un périmètre de comptes et de produits, une mesure et une période.
+%%translate fr help: Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. => Donnez à chaque responsable de compte un objectif par mesure et par période, puis répartissez-le sur les comptes et produits dans les lignes en dessous, afin de lire l’atteinte par rapport à ce qui a été convenu.
+%%translate fr help: Review attainment at each account meeting. => Examinez l’atteinte à chaque réunion de compte.
+%%translate zh help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. => 分配给员工、限定客户和产品范围、度量和期间的受控销售指标。
+%%translate zh help: Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. => 按度量和期间给每位客户经理设定一个指标，再在下方明细中按客户和产品分解，从而对照约定值查看达成情况。
+%%translate zh help: Review attainment at each account meeting. => 请在每次客户会议上检查达成情况。
+%%translate hi help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. => किसी कर्मचारी को खाते, उत्पाद दायरे, माप और अवधि के लिए दिया गया नियंत्रित बिक्री लक्ष्य।
+%%translate hi help: Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. => हर खाता प्रबंधक को प्रति माप और अवधि एक लक्ष्य दें, फिर उसे नीचे की पंक्तियों में खातों और उत्पादों में बाँटें, ताकि तय लक्ष्य के मुकाबले उपलब्धि पढ़ी जा सके।
+%%translate hi help: Review attainment at each account meeting. => हर खाता बैठक में उपलब्धि की समीक्षा करें।
+%%translate ar help: A governed sales objective assigned to an employee for an account, product scope, measure, and period. => هدف مبيعات مضبوط يُسند إلى موظف لنطاق من الحسابات والمنتجات ولمقياس وفترة.
+%%translate ar help: Give each account manager one target per measure and period, then split it across accounts and products in the lines beneath so that attainment can be read against what was agreed. => امنح كل مدير حسابات هدفاً واحداً لكل مقياس وفترة، ثم وزّعه على الحسابات والمنتجات في السطور أدناه ليُقرأ التحقيق مقابل المتفق عليه.
+%%translate ar help: Review attainment at each account meeting. => راجع التحقيق في كل اجتماع للحساب.
+%%translate es help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective. => Elija al empleado, nombre el objetivo, fije las fechas y la medida, introduzca el valor acordado, guarde y después repártalo entre cuentas hasta que las asignaciones sumen el objetivo.
+%%translate fr help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective. => Choisissez l’employé, nommez l’objectif, fixez les dates et la mesure, saisissez la valeur convenue, enregistrez puis répartissez-la entre les comptes jusqu’à atteindre la somme de l’objectif.
+%%translate zh help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective. => 选择员工，命名指标，设定日期和度量，填写约定值，保存后分配到各客户，直到分配合计等于指标。
+%%translate hi help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective. => कर्मचारी चुनें, लक्ष्य का नाम दें, तिथियाँ और माप तय करें, सहमत मान भरें, सहेजें और फिर आवंटन का योग लक्ष्य के बराबर होने तक खातों में बाँटें।
+%%translate ar help: Choose the employee, name the target, set the dates and the measure, enter the agreed value, save and then allocate it to accounts until the allocations add up to the objective. => اختر الموظف، وسمِّ الهدف، وحدّد التواريخ والمقياس، وأدخل القيمة المتفق عليها، واحفظ ثم وزّعها على الحسابات حتى يساوي مجموع الحصص الهدف.
+%%translate es help: Who is accountable, for what measure, over which dates and for how much. => Quién responde, por qué medida, en qué fechas y por cuánto.
+%%translate fr help: Who is accountable, for what measure, over which dates and for how much. => Qui est responsable, pour quelle mesure, sur quelles dates et à quel niveau.
+%%translate zh help: Who is accountable, for what measure, over which dates and for how much. => 由谁负责、考核什么度量、覆盖哪些日期以及指标值多少。
+%%translate hi help: Who is accountable, for what measure, over which dates and for how much. => कौन जवाबदेह है, किस माप के लिए, किन तिथियों में और कितने के लिए।
+%%translate ar help: Who is accountable, for what measure, over which dates and for how much. => من المسؤول، وعن أي مقياس، وخلال أي تواريخ، وبأي قيمة.
+%%translate es help: Account manager accountable for achieving the objective. => Gestor de cuentas responsable de lograr el objetivo.
+%%translate es help: One manager carries the result even where others help. => Un solo gestor responde del resultado aunque otros ayuden.
+%%translate fr help: Account manager accountable for achieving the objective. => Responsable de compte chargé d’atteindre l’objectif.
+%%translate fr help: One manager carries the result even where others help. => Un seul responsable porte le résultat même si d’autres contribuent.
+%%translate zh help: Account manager accountable for achieving the objective. => 对达成指标负责的客户经理。
+%%translate zh help: One manager carries the result even where others help. => 即使他人协助，结果仍由一人承担。
+%%translate hi help: Account manager accountable for achieving the objective. => लक्ष्य प्राप्ति के लिए जवाबदेह खाता प्रबंधक।
+%%translate hi help: One manager carries the result even where others help. => दूसरे मदद करें तब भी परिणाम एक प्रबंधक का होता है।
+%%translate ar help: Account manager accountable for achieving the objective. => مدير الحسابات المسؤول عن تحقيق الهدف.
+%%translate ar help: One manager carries the result even where others help. => يتحمل النتيجة مدير واحد وإن ساعده آخرون.
+%%translate es help: Target name used in reviews and performance reporting. => Nombre del objetivo usado en revisiones e informes de desempeño.
+%%translate es help: Include the period and measure in it. => Incluya en él el periodo y la medida.
+%%translate fr help: Target name used in reviews and performance reporting. => Nom de l’objectif utilisé dans les revues et les rapports de performance.
+%%translate fr help: Include the period and measure in it. => Incluez-y la période et la mesure.
+%%translate zh help: Target name used in reviews and performance reporting. => 在评审和绩效报表中使用的指标名称。
+%%translate zh help: Include the period and measure in it. => 请在名称中写明期间和度量。
+%%translate hi help: Target name used in reviews and performance reporting. => समीक्षा और प्रदर्शन रिपोर्ट में प्रयुक्त लक्ष्य नाम।
+%%translate hi help: Include the period and measure in it. => नाम में अवधि और माप शामिल करें।
+%%translate ar help: Target name used in reviews and performance reporting. => اسم الهدف المستخدم في المراجعات وتقارير الأداء.
+%%translate ar help: Include the period and measure in it. => ضمّنه الفترة والمقياس.
+%%translate es help: First date whose results count toward achievement. => Primera fecha cuyos resultados cuentan para el cumplimiento.
+%%translate es help: Only results from this day are counted. => Solo se cuentan los resultados desde ese día.
+%%translate fr help: First date whose results count toward achievement. => Première date dont les résultats comptent dans l’atteinte.
+%%translate fr help: Only results from this day are counted. => Seuls les résultats à partir de ce jour sont comptés.
+%%translate zh help: First date whose results count toward achievement. => 业绩开始计入达成的首日。
+%%translate zh help: Only results from this day are counted. => 仅计入自该日起的业绩。
+%%translate hi help: First date whose results count toward achievement. => पहली तिथि जिसके परिणाम उपलब्धि में गिने जाते हैं।
+%%translate hi help: Only results from this day are counted. => केवल इस दिन से के परिणाम गिने जाते हैं।
+%%translate ar help: First date whose results count toward achievement. => أول تاريخ تُحتسب نتائجه في التحقيق.
+%%translate ar help: Only results from this day are counted. => لا تُحتسب إلا النتائج ابتداءً من هذا اليوم.
+%%translate es help: Last date whose results count toward achievement. => Última fecha cuyos resultados cuentan para el cumplimiento.
+%%translate es help: Set it to the last day of the review period. => Fíjela en el último día del periodo de revisión.
+%%translate fr help: Last date whose results count toward achievement. => Dernière date dont les résultats comptent dans l’atteinte.
+%%translate fr help: Set it to the last day of the review period. => Réglez-la sur le dernier jour de la période de revue.
+%%translate zh help: Last date whose results count toward achievement. => 业绩计入达成的末日。
+%%translate zh help: Set it to the last day of the review period. => 请设为考核期最后一天。
+%%translate hi help: Last date whose results count toward achievement. => अंतिम तिथि जिसके परिणाम उपलब्धि में गिने जाते हैं।
+%%translate hi help: Set it to the last day of the review period. => इसे समीक्षा अवधि के अंतिम दिन पर रखें।
+%%translate ar help: Last date whose results count toward achievement. => آخر تاريخ تُحتسب نتائجه في التحقيق.
+%%translate ar help: Set it to the last day of the review period. => اضبطه على آخر يوم من فترة المراجعة.
+%%translate es help: Revenue, quantity, margin, or other approved performance measure. => Ingresos, cantidad, margen u otra medida de desempeño aprobada.
+%%translate es help: Every allocation is counted in this same measure. => Cada reparto se cuenta en esta misma medida.
+%%translate fr help: Revenue, quantity, margin, or other approved performance measure. => Revenu, quantité, marge ou autre mesure de performance approuvée.
+%%translate fr help: Every allocation is counted in this same measure. => Chaque répartition est comptée dans cette même mesure.
+%%translate zh help: Revenue, quantity, margin, or other approved performance measure. => 收入、数量、毛利或其他经批准的绩效度量。
+%%translate zh help: Every allocation is counted in this same measure. => 每项分配都按同一度量计算。
+%%translate hi help: Revenue, quantity, margin, or other approved performance measure. => आय, मात्रा, मार्जिन या अन्य स्वीकृत प्रदर्शन माप।
+%%translate hi help: Every allocation is counted in this same measure. => हर आवंटन इसी माप में गिना जाता है।
+%%translate ar help: Revenue, quantity, margin, or other approved performance measure. => الإيراد أو الكمية أو الهامش أو مقياس أداء معتمد آخر.
+%%translate ar help: Every allocation is counted in this same measure. => تُحتسب كل حصة بالمقياس نفسه.
+%%translate es help: Approved objective for the measure and period. => Objetivo aprobado para la medida y el periodo.
+%%translate es help: Express it in the unit or currency of the measure. => Exprésalo en la unidad o moneda de la medida.
+%%translate fr help: Approved objective for the measure and period. => Objectif approuvé pour la mesure et la période.
+%%translate fr help: Express it in the unit or currency of the measure. => Exprimez-le dans l’unité ou la devise de la mesure.
+%%translate zh help: Approved objective for the measure and period. => 该度量和期间的批准指标值。
+%%translate zh help: Express it in the unit or currency of the measure. => 请按度量的单位或币种表示。
+%%translate hi help: Approved objective for the measure and period. => माप और अवधि के लिए स्वीकृत उद्देश्य।
+%%translate hi help: Express it in the unit or currency of the measure. => इसे माप की इकाई या मुद्रा में लिखें।
+%%translate ar help: Approved objective for the measure and period. => الهدف المعتمد للمقياس والفترة.
+%%translate ar help: Express it in the unit or currency of the measure. => عبّر عنه بوحدة المقياس أو عملته.
+%%translate es help: An account and product allocation contributing to an account-manager target. => Asignación por cuenta y producto que contribuye a un objetivo del gestor de cuentas.
+%%translate es help: Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. => Divida el objetivo entre las cuentas y productos que deben lograrlo, para que el gestor vea dónde está el desfase y no solo que existe.
+%%translate es help: The actual value is supplied by fulfilled business. => El valor real lo aporta el negocio cumplido.
+%%translate es help: Revisit the split when an account or product plan changes. => Revise el reparto cuando cambie el plan de una cuenta o producto.
+%%translate fr help: An account and product allocation contributing to an account-manager target. => Répartition par compte et produit qui contribue à un objectif de responsable de compte.
+%%translate fr help: Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. => Ventilez l’objectif sur les comptes et produits censés l’atteindre, pour que le responsable voie où se situe l’écart et pas seulement qu’il existe.
+%%translate fr help: The actual value is supplied by fulfilled business. => La valeur réelle provient des affaires exécutées.
+%%translate fr help: Revisit the split when an account or product plan changes. => Revoyez la répartition quand le plan d’un compte ou d’un produit change.
+%%translate zh help: An account and product allocation contributing to an account-manager target. => 按客户和产品分配、支撑客户经理指标的明细。
+%%translate zh help: Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. => 将指标分解到预期达成的客户和产品上，使经理看到缺口在哪里而不仅是存在缺口。
+%%translate zh help: The actual value is supplied by fulfilled business. => 实际值由已履行业务提供。
+%%translate zh help: Revisit the split when an account or product plan changes. => 客户或产品计划变化时请重新分配。
+%%translate hi help: An account and product allocation contributing to an account-manager target. => खाता प्रबंधक के लक्ष्य में योगदान देने वाला खाता और उत्पाद आवंटन।
+%%translate hi help: Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. => लक्ष्य को उन खातों और उत्पादों में बाँटें जिनसे पूरा होना अपेक्षित है, ताकि प्रबंधक को दिखे कि कमी कहाँ है, केवल यह नहीं कि कमी है।
+%%translate hi help: The actual value is supplied by fulfilled business. => वास्तविक मान पूरे हुए कारोबार से आता है।
+%%translate hi help: Revisit the split when an account or product plan changes. => खाते या उत्पाद की योजना बदलने पर बँटवारा दोबारा देखें।
+%%translate ar help: An account and product allocation contributing to an account-manager target. => حصة حساب ومنتج تسهم في هدف مدير الحسابات.
+%%translate ar help: Split the target into the accounts and products expected to deliver it, so that a manager sees where the gap is rather than only that there is one. => وزّع الهدف على الحسابات والمنتجات المنتظر أن تحققه ليرى المدير موضع الفجوة لا مجرد وجودها.
+%%translate ar help: The actual value is supplied by fulfilled business. => تأتي القيمة الفعلية من الأعمال المنفذة.
+%%translate ar help: Revisit the split when an account or product plan changes. => أعد النظر في التوزيع عند تغير خطة الحساب أو المنتج.
+%%translate es help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. => Abra el objetivo, elija la cuenta y, si procede, el producto, introduzca la parte asignada y compruebe que las asignaciones juntas no superen el objetivo.
+%%translate es help: Use one line per account and product. => Use una línea por cada cuenta y producto.
+%%translate fr help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. => Ouvrez l’objectif, choisissez le compte et, le cas échéant, le produit, saisissez la part allouée et vérifiez que le total des répartitions ne dépasse pas l’objectif.
+%%translate fr help: Use one line per account and product. => Utilisez une ligne par compte et par produit.
+%%translate zh help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. => 打开指标，选择客户及（如需）产品，填写分配份额，并确认各项分配合计不超过指标。
+%%translate zh help: Use one line per account and product. => 每个客户和产品使用一行。
+%%translate hi help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. => लक्ष्य खोलें, खाता और ज़रूरत हो तो उत्पाद चुनें, आवंटित हिस्सा भरें और जाँचें कि आवंटनों का योग लक्ष्य से अधिक न हो।
+%%translate hi help: Use one line per account and product. => हर खाते और उत्पाद की एक पंक्ति रखें।
+%%translate ar help: Open the target, pick the account and, if relevant, the product, enter the share allocated to it and check that the allocations together do not exceed the objective. => افتح الهدف، واختر الحساب والمنتج عند الاقتضاء، وأدخل الحصة المخصصة، وتأكد من أن مجموع الحصص لا يتجاوز الهدف.
+%%translate ar help: Use one line per account and product. => استخدم سطراً لكل حساب ومنتج.
+%%translate es help: The account and product behind a share of the target, and what has been achieved. => La cuenta y el producto de una parte del objetivo, y lo logrado.
+%%translate fr help: The account and product behind a share of the target, and what has been achieved. => Le compte et le produit d’une part de l’objectif, et le réalisé.
+%%translate zh help: The account and product behind a share of the target, and what has been achieved. => 指标某一份额对应的客户和产品，以及已达成情况。
+%%translate hi help: The account and product behind a share of the target, and what has been achieved. => लक्ष्य के एक हिस्से के पीछे का खाता और उत्पाद, और प्राप्त उपलब्धि।
+%%translate ar help: The account and product behind a share of the target, and what has been achieved. => الحساب والمنتج وراء حصة من الهدف وما تحقق منها.
+%%translate es help: Target that owns this allocation. => Objetivo al que pertenece esta asignación.
+%%translate es help: The line is counted within that target only. => La línea solo cuenta dentro de ese objetivo.
+%%translate fr help: Target that owns this allocation. => Objectif auquel appartient cette répartition.
+%%translate fr help: The line is counted within that target only. => La ligne ne compte que dans cet objectif.
+%%translate zh help: Target that owns this allocation. => 此分配所属的指标。
+%%translate zh help: The line is counted within that target only. => 该行仅计入此指标。
+%%translate hi help: Target that owns this allocation. => वह लक्ष्य जिसका यह आवंटन है।
+%%translate hi help: The line is counted within that target only. => पंक्ति केवल उसी लक्ष्य में गिनी जाती है।
+%%translate ar help: Target that owns this allocation. => الهدف الذي تنتمي إليه هذه الحصة.
+%%translate ar help: The line is counted within that target only. => يُحتسب السطر ضمن ذلك الهدف فقط.
+%%translate es help: Customer whose performance contributes to the objective. => Cliente cuyo desempeño contribuye al objetivo.
+%%translate es help: Use one line for each account and product. => Use una línea por cada cuenta y producto.
+%%translate fr help: Customer whose performance contributes to the objective. => Client dont la performance contribue à l’objectif.
+%%translate fr help: Use one line for each account and product. => Utilisez une ligne par compte et par produit.
+%%translate zh help: Customer whose performance contributes to the objective. => 其业绩计入指标的客户。
+%%translate zh help: Use one line for each account and product. => 每个客户和产品使用单独一行。
+%%translate hi help: Customer whose performance contributes to the objective. => वह ग्राहक जिसका प्रदर्शन लक्ष्य में योगदान देता है।
+%%translate hi help: Use one line for each account and product. => हर खाते और उत्पाद के लिए अलग पंक्ति रखें।
+%%translate ar help: Customer whose performance contributes to the objective. => العميل الذي يسهم أداؤه في الهدف.
+%%translate ar help: Use one line for each account and product. => استخدم سطراً لكل حساب ومنتج.
+%%translate es help: Product scope contributing to the objective. => Ámbito de producto que contribuye al objetivo.
+%%translate es help: Leave it empty when the whole account counts. => Déjelo vacío cuando cuente toda la cuenta.
+%%translate fr help: Product scope contributing to the objective. => Périmètre de produits contribuant à l’objectif.
+%%translate fr help: Leave it empty when the whole account counts. => Laissez-le vide lorsque tout le compte est compté.
+%%translate zh help: Product scope contributing to the objective. => 计入指标的产品范围。
+%%translate zh help: Leave it empty when the whole account counts. => 当整个客户都计入时请留空。
+%%translate hi help: Product scope contributing to the objective. => लक्ष्य में योगदान देने वाला उत्पाद दायरा।
+%%translate hi help: Leave it empty when the whole account counts. => पूरा खाता गिना जाए तो इसे खाली छोड़ें।
+%%translate ar help: Product scope contributing to the objective. => نطاق المنتج المساهم في الهدف.
+%%translate ar help: Leave it empty when the whole account counts. => اتركه فارغاً عندما يُحتسب الحساب كاملاً.
+%%translate es help: Share of the target allocated to this account and product. => Parte del objetivo asignada a esta cuenta y producto.
+%%translate es help: Keep it consistent with the measure of the target. => Manténgala coherente con la medida del objetivo.
+%%translate fr help: Share of the target allocated to this account and product. => Part de l’objectif allouée à ce compte et à ce produit.
+%%translate fr help: Keep it consistent with the measure of the target. => Gardez-la cohérente avec la mesure de l’objectif.
+%%translate zh help: Share of the target allocated to this account and product. => 分配给此客户和产品的指标份额。
+%%translate zh help: Keep it consistent with the measure of the target. => 须与指标的度量口径一致。
+%%translate hi help: Share of the target allocated to this account and product. => लक्ष्य का इस खाते और उत्पाद को आवंटित हिस्सा।
+%%translate hi help: Keep it consistent with the measure of the target. => इसे लक्ष्य की माप के अनुरूप रखें।
+%%translate ar help: Share of the target allocated to this account and product. => حصة الهدف المخصصة لهذا الحساب والمنتج.
+%%translate ar help: Keep it consistent with the measure of the target. => أبقها متسقة مع مقياس الهدف.
+%%translate es help: Integrated achieved value used for attainment reporting. => Valor logrado integrado que se usa para informar del cumplimiento.
+%%translate es help: It is supplied by integration and is not adjusted by hand. => Lo aporta la integración y no se ajusta a mano.
+%%translate fr help: Integrated achieved value used for attainment reporting. => Valeur réalisée intégrée servant au suivi de l’atteinte.
+%%translate fr help: It is supplied by integration and is not adjusted by hand. => Elle est fournie par l’intégration et n’est pas modifiée à la main.
+%%translate zh help: Integrated achieved value used for attainment reporting. => 用于达成报表的集成实际值。
+%%translate zh help: It is supplied by integration and is not adjusted by hand. => 由系统集成提供，不做手工调整。
+%%translate hi help: Integrated achieved value used for attainment reporting. => उपलब्धि रिपोर्ट में प्रयुक्त एकीकृत प्राप्त मान।
+%%translate hi help: It is supplied by integration and is not adjusted by hand. => यह एकीकरण से आता है और हाथ से नहीं बदला जाता।
+%%translate ar help: Integrated achieved value used for attainment reporting. => القيمة المحققة المدمجة المستخدمة في تقارير التحقيق.
+%%translate ar help: It is supplied by integration and is not adjusted by hand. => يوفرها التكامل ولا تُعدّل يدوياً.
+%%translate es help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. => Programa de cliente o de mercado de larga duración que sirve para estimar el potencial, derivar la demanda de componentes y medir el negocio ganado.
+%%translate es help: Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early. => Abra uno por cada plataforma de cliente o campaña larga que le comprará durante años, añada los productos previstos y registre la probabilidad de ganarlo, para ver pronto la demanda futura de componentes.
+%%translate fr help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. => Programme client ou marché de longue durée servant à estimer le potentiel, à dériver la demande de composants et à mesurer les affaires remportées.
+%%translate fr help: Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early. => Ouvrez-en un pour chaque plateforme client ou campagne longue qui achètera pendant des années, ajoutez les produits attendus et notez la probabilité de l’emporter, pour anticiper la demande de composants.
+%%translate zh help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. => 用于估计潜力、推算部件需求并衡量赢得业务的长期客户或市场项目。
+%%translate zh help: Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early. => 对每个将在数年内向您采购的客户平台或长期项目建立一个，添加预期产品并记录赢单概率，使未来部件需求尽早可见。
+%%translate hi help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. => एक दीर्घकालिक ग्राहक या बाज़ार कार्यक्रम जो क्षमता आँकने, घटक माँग निकालने और जीते कारोबार को मापने में काम आता है।
+%%translate hi help: Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early. => हर उस ग्राहक प्लेटफ़ॉर्म या लंबे अभियान का एक रिकॉर्ड खोलें जो वर्षों तक खरीदेगा, अपेक्षित उत्पाद जोड़ें और जीत की संभावना दर्ज करें, ताकि भावी घटक माँग पहले से दिखे।
+%%translate ar help: A long-running customer or market programme used to estimate potential, derive component demand, and measure won business. => برنامج عميل أو سوق طويل الأمد يُستخدم لتقدير الإمكانية واشتقاق الطلب على المكونات وقياس الأعمال المكتسبة.
+%%translate ar help: Open one for each customer platform or long campaign that will buy from you over years, add the products expected in it and record the chance of winning, so that future component demand is visible early. => افتح برنامجاً لكل منصة عميل أو حملة طويلة ستشتري منك على مدى سنوات، وأضف المنتجات المتوقعة وسجّل احتمال الفوز ليظهر الطلب المستقبلي على المكونات مبكراً.
+%%translate es help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. => Elija la cuenta, nombre el programa, fije su tipo y fechas previstas, registre el potencial de mercado y su probabilidad de ganar, y añada después productos y datos de previsión debajo.
+%%translate es help: Check that no programme of the same name exists on the account. => Compruebe que la cuenta no tenga ya un programa con el mismo nombre.
+%%translate fr help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. => Choisissez le compte, nommez le programme, fixez son type et ses dates prévues, consignez le potentiel du marché et votre probabilité de gain, puis ajoutez les produits et les faits de prévision ci-dessous.
+%%translate fr help: Check that no programme of the same name exists on the account. => Vérifiez qu’aucun programme de même nom n’existe sur le compte.
+%%translate zh help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. => 选择客户，为项目命名，设定类型和预计日期，记录市场潜力和赢单概率，然后在下方添加产品和预测数据。
+%%translate zh help: Check that no programme of the same name exists on the account. => 请确认该客户下没有同名项目。
+%%translate hi help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. => खाता चुनें, कार्यक्रम का नाम दें, उसका प्रकार और अपेक्षित तिथियाँ तय करें, बाज़ार क्षमता और जीत की संभावना दर्ज करें, फिर नीचे उत्पाद और पूर्वानुमान आँकड़े जोड़ें।
+%%translate hi help: Check that no programme of the same name exists on the account. => जाँचें कि खाते पर उसी नाम का कार्यक्रम पहले से न हो।
+%%translate ar help: Choose the account, name the programme, set its type and expected dates, record the market potential and your win probability, and then add products and forecast facts below. => اختر الحساب، وسمِّ البرنامج، وحدّد نوعه وتواريخه المتوقعة، وسجّل إمكانية السوق واحتمال فوزك، ثم أضف المنتجات وبيانات التوقع أدناه.
+%%translate ar help: Check that no programme of the same name exists on the account. => تأكد من عدم وجود برنامج بالاسم نفسه في الحساب.
+%%translate es help: The customer behind the programme, its timing, its value and the chance of winning it. => El cliente del programa, su calendario, su valor y la probabilidad de ganarlo.
+%%translate fr help: The customer behind the programme, its timing, its value and the chance of winning it. => Le client du programme, son calendrier, sa valeur et la probabilité de le remporter.
+%%translate zh help: The customer behind the programme, its timing, its value and the chance of winning it. => 项目背后的客户、时间安排、价值和赢单概率。
+%%translate hi help: The customer behind the programme, its timing, its value and the chance of winning it. => कार्यक्रम का ग्राहक, उसका समय, मूल्य और जीतने की संभावना।
+%%translate ar help: The customer behind the programme, its timing, its value and the chance of winning it. => العميل صاحب البرنامج وتوقيته وقيمته واحتمال الفوز به.
+%%translate es help: Customer or market owner associated with the programme. => Cliente o titular de mercado asociado al programa.
+%%translate es help: Programmes are listed on that account. => Los programas se listan en esa cuenta.
+%%translate fr help: Customer or market owner associated with the programme. => Client ou détenteur de marché associé au programme.
+%%translate fr help: Programmes are listed on that account. => Les programmes sont listés sur ce compte.
+%%translate zh help: Customer or market owner associated with the programme. => 与项目相关的客户或市场主体。
+%%translate zh help: Programmes are listed on that account. => 项目列在该客户下。
+%%translate hi help: Customer or market owner associated with the programme. => कार्यक्रम से जुड़ा ग्राहक या बाज़ार स्वामी।
+%%translate hi help: Programmes are listed on that account. => कार्यक्रम उसी खाते पर सूचीबद्ध होते हैं।
+%%translate ar help: Customer or market owner associated with the programme. => العميل أو صاحب السوق المرتبط بالبرنامج.
+%%translate ar help: Programmes are listed on that account. => تُدرج البرامج في ذلك الحساب.
+%%translate es help: Recognisable programme or platform name used across planning and sales. => Nombre reconocible del programa o plataforma usado en planificación y ventas.
+%%translate es help: Use the name the customer gives the platform. => Use el nombre que el cliente da a la plataforma.
+%%translate fr help: Recognisable programme or platform name used across planning and sales. => Nom reconnaissable du programme ou de la plateforme utilisé en planification et en vente.
+%%translate fr help: Use the name the customer gives the platform. => Reprenez le nom que le client donne à la plateforme.
+%%translate zh help: Recognisable programme or platform name used across planning and sales. => 计划和销售中通用的项目或平台名称。
+%%translate zh help: Use the name the customer gives the platform. => 请使用客户对该平台的叫法。
+%%translate hi help: Recognisable programme or platform name used across planning and sales. => नियोजन और बिक्री में पहचाना जाने वाला कार्यक्रम या प्लेटफ़ॉर्म नाम।
+%%translate hi help: Use the name the customer gives the platform. => वही नाम लें जो ग्राहक प्लेटफ़ॉर्म को देता है।
+%%translate ar help: Recognisable programme or platform name used across planning and sales. => اسم البرنامج أو المنصة المتعارف عليه في التخطيط والمبيعات.
+%%translate ar help: Use the name the customer gives the platform. => استخدم الاسم الذي يطلقه العميل على المنصة.
+%%translate es help: Industry pattern that determines planning assumptions. => Patrón sectorial que determina los supuestos de planificación.
+%%translate es help: It changes which assumptions planners apply. => Cambia qué supuestos aplican los planificadores.
+%%translate fr help: Industry pattern that determines planning assumptions. => Modèle sectoriel qui détermine les hypothèses de planification.
+%%translate fr help: It changes which assumptions planners apply. => Il change les hypothèses qu’appliquent les planificateurs.
+%%translate zh help: Industry pattern that determines planning assumptions. => 决定计划假设的行业模式。
+%%translate zh help: It changes which assumptions planners apply. => 它决定计划人员采用哪些假设。
+%%translate hi help: Industry pattern that determines planning assumptions. => नियोजन धारणाएँ तय करने वाला उद्योग स्वरूप।
+%%translate hi help: It changes which assumptions planners apply. => इससे तय होता है कि योजनाकार कौन-सी धारणाएँ लगाएँ।
+%%translate ar help: Industry pattern that determines planning assumptions. => النمط القطاعي الذي يحدد افتراضات التخطيط.
+%%translate ar help: It changes which assumptions planners apply. => يغيّر الافتراضات التي يطبقها المخططون.
+%%translate es help: Expected beginning of programme demand. => Comienzo previsto de la demanda del programa.
+%%translate es help: Use the date production is expected to begin. => Use la fecha en que se espera iniciar la producción.
+%%translate fr help: Expected beginning of programme demand. => Début attendu de la demande du programme.
+%%translate fr help: Use the date production is expected to begin. => Utilisez la date de démarrage de production prévue.
+%%translate zh help: Expected beginning of programme demand. => 项目需求预计开始日期。
+%%translate zh help: Use the date production is expected to begin. => 请使用预计投产日期。
+%%translate hi help: Expected beginning of programme demand. => कार्यक्रम माँग की अपेक्षित शुरुआत।
+%%translate hi help: Use the date production is expected to begin. => उत्पादन आरंभ होने की अपेक्षित तिथि लें।
+%%translate ar help: Expected beginning of programme demand. => البداية المتوقعة لطلب البرنامج.
+%%translate ar help: Use the date production is expected to begin. => استخدم تاريخ بدء الإنتاج المتوقع.
+%%translate es help: Expected end of programme demand. => Final previsto de la demanda del programa.
+%%translate es help: Demand after it is no longer planned from this programme. => La demanda posterior ya no se planifica desde este programa.
+%%translate fr help: Expected end of programme demand. => Fin attendue de la demande du programme.
+%%translate fr help: Demand after it is no longer planned from this programme. => La demande ultérieure n’est plus planifiée à partir de ce programme.
+%%translate zh help: Expected end of programme demand. => 项目需求预计结束日期。
+%%translate zh help: Demand after it is no longer planned from this programme. => 此后的需求不再从本项目推算。
+%%translate hi help: Expected end of programme demand. => कार्यक्रम माँग की अपेक्षित समाप्ति।
+%%translate hi help: Demand after it is no longer planned from this programme. => इसके बाद की माँग इस कार्यक्रम से नियोजित नहीं होती।
+%%translate ar help: Expected end of programme demand. => النهاية المتوقعة لطلب البرنامج.
+%%translate ar help: Demand after it is no longer planned from this programme. => لا يُخطط للطلب بعدها من هذا البرنامج.
+%%translate es help: Estimated total commercial opportunity in the programme currency. => Oportunidad comercial total estimada en la moneda del programa.
+%%translate es help: State it for the whole life of the programme. => Indíquela para toda la vida del programa.
+%%translate fr help: Estimated total commercial opportunity in the programme currency. => Opportunité commerciale totale estimée dans la devise du programme.
+%%translate fr help: State it for the whole life of the programme. => Indiquez-la pour toute la durée du programme.
+%%translate zh help: Estimated total commercial opportunity in the programme currency. => 以项目币种估计的总商机。
+%%translate zh help: State it for the whole life of the programme. => 请按项目整个生命周期估计。
+%%translate hi help: Estimated total commercial opportunity in the programme currency. => कार्यक्रम की मुद्रा में अनुमानित कुल व्यावसायिक अवसर।
+%%translate hi help: State it for the whole life of the programme. => इसे कार्यक्रम की पूरी अवधि के लिए लिखें।
+%%translate ar help: Estimated total commercial opportunity in the programme currency. => إجمالي الفرصة التجارية المقدّرة بعملة البرنامج.
+%%translate ar help: State it for the whole life of the programme. => اذكرها لكامل عمر البرنامج.
+%%translate es help: Current probability of capturing the planned business. => Probabilidad actual de obtener el negocio previsto.
+%%translate es help: Update it as the bid progresses, since derived demand depends on it. => Actualícela según avance la oferta, pues la demanda derivada depende de ella.
+%%translate fr help: Current probability of capturing the planned business. => Probabilité actuelle d’obtenir les affaires prévues.
+%%translate fr help: Update it as the bid progresses, since derived demand depends on it. => Actualisez-la au fil de l’offre, car la demande dérivée en dépend.
+%%translate zh help: Current probability of capturing the planned business. => 当前赢得计划业务的概率。
+%%translate zh help: Update it as the bid progresses, since derived demand depends on it. => 随投标进展更新，因为派生需求取决于它。
+%%translate hi help: Current probability of capturing the planned business. => नियोजित कारोबार पाने की वर्तमान संभावना।
+%%translate hi help: Update it as the bid progresses, since derived demand depends on it. => बोली आगे बढ़ने पर इसे अद्यतन करें, क्योंकि व्युत्पन्न माँग इसी पर निर्भर है।
+%%translate ar help: Current probability of capturing the planned business. => الاحتمال الحالي للفوز بالأعمال المخططة.
+%%translate ar help: Update it as the bid progresses, since derived demand depends on it. => حدّثه مع تقدم العرض لأن الطلب المشتق يتوقف عليه.
+%%translate es help: A product opportunity within a programme, including content per unit and expected share. => Oportunidad de producto dentro de un programa, con el contenido por unidad y la cuota prevista.
+%%translate es help: Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. => Añada los productos o componentes que usará el programa, cuántos entran en cada unidad y la cuota que espera ganar, para derivar la demanda en lugar de suponerla.
+%%translate es help: Review the share after each customer decision. => Revise la cuota tras cada decisión del cliente.
+%%translate fr help: A product opportunity within a programme, including content per unit and expected share. => Opportunité produit au sein d’un programme, avec le contenu par unité et la part attendue.
+%%translate fr help: Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. => Ajoutez les produits ou composants qu’utilisera le programme, leur quantité par unité et la part que vous pensez gagner, afin de dériver la demande au lieu de la supposer.
+%%translate fr help: Review the share after each customer decision. => Revoyez la part après chaque décision du client.
+%%translate zh help: A product opportunity within a programme, including content per unit and expected share. => 项目内的产品机会，含单台用量和预期份额。
+%%translate zh help: Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. => 添加项目将使用的产品或部件、每单位用量和预期赢得份额，使需求由计算得出而非猜测。
+%%translate zh help: Review the share after each customer decision. => 客户每次决定后请复核份额。
+%%translate hi help: A product opportunity within a programme, including content per unit and expected share. => कार्यक्रम के भीतर उत्पाद अवसर, प्रति इकाई मात्रा और अपेक्षित हिस्सा सहित।
+%%translate hi help: Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. => कार्यक्रम में लगने वाले उत्पाद या घटक, प्रति इकाई उनकी संख्या और अपेक्षित जीत का हिस्सा जोड़ें, ताकि माँग अनुमान के बजाय गणना से निकले।
+%%translate hi help: Review the share after each customer decision. => ग्राहक के हर निर्णय के बाद हिस्से की समीक्षा करें।
+%%translate ar help: A product opportunity within a programme, including content per unit and expected share. => فرصة منتج ضمن برنامج مع المحتوى لكل وحدة والحصة المتوقعة.
+%%translate ar help: Add the products or components the programme will use, how many go into each unit and the share you expect to win, so that the demand can be derived rather than guessed. => أضف المنتجات أو المكونات التي سيستخدمها البرنامج وعددها في كل وحدة والحصة التي تتوقع الفوز بها، ليُشتق الطلب بدل تخمينه.
+%%translate ar help: Review the share after each customer decision. => راجع الحصة بعد كل قرار للعميل.
+%%translate es help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. => Abra el programa, elija el producto, introduzca el contenido por unidad y la cuota prevista, y compare la cantidad derivada con lo que ya esperan los planificadores antes de fiarse de ella.
+%%translate es help: Add each product only once. => Añada cada producto una sola vez.
+%%translate fr help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. => Ouvrez le programme, choisissez le produit, saisissez le contenu par unité et la part attendue, puis comparez la quantité dérivée aux attentes des planificateurs avant de vous y fier.
+%%translate fr help: Add each product only once. => N’ajoutez chaque produit qu’une fois.
+%%translate zh help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. => 打开项目，选择产品，填写单台用量和预期份额，并在采用前将推算数量与计划人员已有预期进行对比。
+%%translate zh help: Add each product only once. => 每个产品只添加一次。
+%%translate hi help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. => कार्यक्रम खोलें, उत्पाद चुनें, प्रति इकाई मात्रा और अपेक्षित हिस्सा भरें, और भरोसा करने से पहले निकाली मात्रा की तुलना योजनाकारों की अपेक्षा से करें।
+%%translate hi help: Add each product only once. => हर उत्पाद केवल एक बार जोड़ें।
+%%translate ar help: Open the programme, choose the product, enter the content per unit and expected share, and compare the derived quantity with what planners already expect before relying on it. => افتح البرنامج، واختر المنتج، وأدخل المحتوى لكل وحدة والحصة المتوقعة، وقارن الكمية المشتقة بتوقعات المخططين قبل الاعتماد عليها.
+%%translate ar help: Add each product only once. => أضف كل منتج مرة واحدة فقط.
+%%translate es help: The product in the programme, its content per unit, your share and the resulting demand. => El producto del programa, su contenido por unidad, su cuota y la demanda resultante.
+%%translate fr help: The product in the programme, its content per unit, your share and the resulting demand. => Le produit du programme, son contenu par unité, votre part et la demande qui en résulte.
+%%translate zh help: The product in the programme, its content per unit, your share and the resulting demand. => 项目中的产品、单台用量、您的份额和由此产生的需求。
+%%translate hi help: The product in the programme, its content per unit, your share and the resulting demand. => कार्यक्रम का उत्पाद, प्रति इकाई मात्रा, आपका हिस्सा और उससे बनी माँग।
+%%translate ar help: The product in the programme, its content per unit, your share and the resulting demand. => المنتج في البرنامج ومحتواه لكل وحدة وحصتك والطلب الناتج.
+%%translate es help: Programme that owns the opportunity line. => Programa al que pertenece esta línea de oportunidad.
+%%translate es help: The line is listed on the programme. => La línea se lista en el programa.
+%%translate fr help: Programme that owns the opportunity line. => Programme auquel appartient cette ligne d’opportunité.
+%%translate fr help: The line is listed on the programme. => La ligne est listée sur le programme.
+%%translate zh help: Programme that owns the opportunity line. => 该机会明细所属的项目。
+%%translate zh help: The line is listed on the programme. => 该行列在项目下。
+%%translate hi help: Programme that owns the opportunity line. => वह कार्यक्रम जिसकी यह अवसर पंक्ति है।
+%%translate hi help: The line is listed on the programme. => पंक्ति कार्यक्रम पर सूचीबद्ध होती है।
+%%translate ar help: Programme that owns the opportunity line. => البرنامج الذي ينتمي إليه سطر الفرصة.
+%%translate ar help: The line is listed on the programme. => يُدرج السطر في البرنامج.
+%%translate es help: Product or component expected to participate. => Producto o componente que se espera que participe.
+%%translate es help: Choose the item you would actually supply. => Elija el artículo que realmente suministraría.
+%%translate fr help: Product or component expected to participate. => Produit ou composant censé participer.
+%%translate fr help: Choose the item you would actually supply. => Choisissez l’article que vous fourniriez réellement.
+%%translate zh help: Product or component expected to participate. => 预期参与项目的产品或部件。
+%%translate zh help: Choose the item you would actually supply. => 请选择您实际会供应的物料。
+%%translate hi help: Product or component expected to participate. => भाग लेने वाला अपेक्षित उत्पाद या घटक।
+%%translate hi help: Choose the item you would actually supply. => वही वस्तु चुनें जो आप वास्तव में देंगे।
+%%translate ar help: Product or component expected to participate. => المنتج أو المكوّن المنتظر مشاركته.
+%%translate ar help: Choose the item you would actually supply. => اختر الصنف الذي ستورّده فعلاً.
+%%translate es help: Quantity of this product required per programme unit. => Cantidad de este producto necesaria por cada unidad del programa.
+%%translate es help: It is measured in the unit of the product. => Se mide en la unidad del producto.
+%%translate fr help: Quantity of this product required per programme unit. => Quantité de ce produit nécessaire par unité du programme.
+%%translate fr help: It is measured in the unit of the product. => Elle se mesure dans l’unité du produit.
+%%translate zh help: Quantity of this product required per programme unit. => 项目每单位所需的本产品数量。
+%%translate zh help: It is measured in the unit of the product. => 以产品的计量单位计。
+%%translate hi help: Quantity of this product required per programme unit. => कार्यक्रम की प्रति इकाई इस उत्पाद की आवश्यक मात्रा।
+%%translate hi help: It is measured in the unit of the product. => इसे उत्पाद की इकाई में मापा जाता है।
+%%translate ar help: Quantity of this product required per programme unit. => كمية هذا المنتج اللازمة لكل وحدة من البرنامج.
+%%translate ar help: It is measured in the unit of the product. => تُقاس بوحدة المنتج.
+%%translate es help: Expected share of the programme demand awarded to the manufacturer. => Cuota prevista de la demanda del programa adjudicada al fabricante.
+%%translate es help: Enter it as your realistic portion, not the whole demand. => Indique su parte realista, no toda la demanda.
+%%translate fr help: Expected share of the programme demand awarded to the manufacturer. => Part attendue de la demande du programme attribuée au fabricant.
+%%translate fr help: Enter it as your realistic portion, not the whole demand. => Saisissez votre part réaliste, pas toute la demande.
+%%translate zh help: Expected share of the programme demand awarded to the manufacturer. => 预期授予本制造商的项目需求份额。
+%%translate zh help: Enter it as your realistic portion, not the whole demand. => 请填写现实可得份额，而非全部需求。
+%%translate hi help: Expected share of the programme demand awarded to the manufacturer. => कार्यक्रम माँग में निर्माता को मिलने वाला अपेक्षित हिस्सा।
+%%translate hi help: Enter it as your realistic portion, not the whole demand. => पूरी माँग नहीं, अपना यथार्थ हिस्सा भरें।
+%%translate ar help: Expected share of the programme demand awarded to the manufacturer. => الحصة المتوقعة من طلب البرنامج الممنوحة للمصنّع.
+%%translate ar help: Enter it as your realistic portion, not the whole demand. => أدخل نصيبك الواقعي لا كامل الطلب.
+%%translate es help: Calculated demand after volume, content, and share assumptions. => Demanda calculada tras los supuestos de volumen, contenido y cuota.
+%%translate es help: It follows from volume, content and share. => Resulta del volumen, el contenido y la cuota.
+%%translate fr help: Calculated demand after volume, content, and share assumptions. => Demande calculée après les hypothèses de volume, de contenu et de part.
+%%translate fr help: It follows from volume, content and share. => Elle découle du volume, du contenu et de la part.
+%%translate zh help: Calculated demand after volume, content, and share assumptions. => 按产量、用量和份额假设计算出的需求。
+%%translate zh help: It follows from volume, content and share. => 它由产量、用量和份额得出。
+%%translate hi help: Calculated demand after volume, content, and share assumptions. => मात्रा, प्रति इकाई और हिस्से की धारणाओं से निकली माँग।
+%%translate hi help: It follows from volume, content and share. => यह आयतन, प्रति इकाई मात्रा और हिस्से से बनती है।
+%%translate ar help: Calculated demand after volume, content, and share assumptions. => الطلب المحسوب بعد افتراضات الحجم والمحتوى والحصة.
+%%translate ar help: It follows from volume, content and share. => ينتج عن الحجم والمحتوى والحصة.
+%%translate es help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. => Hecho de un periodo del programa que recoge volumen de mercado, probabilidad, contenido, cuota adjudicada y demanda derivada.
+%%translate es help: Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. => Cada fila guarda el volumen de mercado y la probabilidad supuestos para un producto en un periodo, para que un cambio de supuesto se vea frente a las cifras anteriores.
+%%translate es help: Add a new period rather than overwriting history. => Añada un periodo nuevo en lugar de sobrescribir el historial.
+%%translate fr help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. => Fait de période de programme qui consigne volume du marché, probabilité, contenu, part attribuée et demande dérivée.
+%%translate fr help: Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. => Chaque ligne conserve le volume et la probabilité retenus pour un produit sur une période, afin qu’un changement d’hypothèse se lise face aux chiffres antérieurs.
+%%translate fr help: Add a new period rather than overwriting history. => Ajoutez une nouvelle période plutôt que d’écraser l’historique.
+%%translate zh help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. => 记录市场产量、概率、用量、授予份额和派生需求的项目分期数据。
+%%translate zh help: Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. => 每行保存某产品某期间假定的市场产量和赢单概率，使假设变化能与以往数值对照。
+%%translate zh help: Add a new period rather than overwriting history. => 请新增期间记录，不要覆盖历史。
+%%translate hi help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. => कार्यक्रम अवधि का आँकड़ा जो बाज़ार मात्रा, संभावना, प्रति इकाई, आवंटित हिस्सा और व्युत्पन्न माँग रखता है।
+%%translate hi help: Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. => हर पंक्ति किसी उत्पाद की एक अवधि के लिए मानी गई बाज़ार मात्रा और संभावना रखती है, ताकि धारणा बदलने पर पुराने आँकड़ों से तुलना हो सके।
+%%translate hi help: Add a new period rather than overwriting history. => पुराना इतिहास बदलने के बजाय नई अवधि जोड़ें।
+%%translate ar help: A programme-period fact capturing market volume, probability, content, awarded share, and derived demand. => بيان لفترة من البرنامج يسجل حجم السوق والاحتمال والمحتوى والحصة الممنوحة والطلب المشتق.
+%%translate ar help: Each row holds the market volume and win probability assumed for one product in one period, so that a change in assumption can be seen against the earlier figures. => يحتفظ كل صف بحجم السوق واحتمال الفوز المفترضين لمنتج في فترة، ليظهر أي تغيير في الافتراض مقارنة بالأرقام السابقة.
+%%translate ar help: Add a new period rather than overwriting history. => أضف فترة جديدة بدلاً من الكتابة فوق السجل السابق.
+%%translate es help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. => Abra el programa, elija el producto y el inicio del periodo, introduzca el volumen de mercado y la probabilidad previstos y compruebe que la demanda derivada concuerde con la línea de producto.
+%%translate es help: Keep one row for each product and period. => Mantenga una fila por producto y periodo.
+%%translate fr help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. => Ouvrez le programme, choisissez le produit et le début de période, saisissez le volume de marché et la probabilité attendus, puis vérifiez la cohérence de la demande dérivée avec la ligne produit.
+%%translate fr help: Keep one row for each product and period. => Conservez une ligne par produit et par période.
+%%translate zh help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. => 打开项目，选择产品和期间起始日，填写预期市场产量和概率，并确认派生需求与产品明细一致。
+%%translate zh help: Keep one row for each product and period. => 每个产品每期间保留一行。
+%%translate hi help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. => कार्यक्रम खोलें, उत्पाद और अवधि आरंभ चुनें, अपेक्षित बाज़ार मात्रा और संभावना भरें, और जाँचें कि व्युत्पन्न माँग उत्पाद पंक्ति से मेल खाती है।
+%%translate hi help: Keep one row for each product and period. => हर उत्पाद और अवधि की एक पंक्ति रखें।
+%%translate ar help: Open the programme, choose product and period start, enter the expected market volume and probability and check that the derived demand is consistent with the product line. => افتح البرنامج، واختر المنتج وبداية الفترة، وأدخل حجم السوق والاحتمال المتوقعين، وتأكد من اتساق الطلب المشتق مع سطر المنتج.
+%%translate ar help: Keep one row for each product and period. => احتفظ بصف واحد لكل منتج وفترة.
+%%translate es help: The assumptions for one product and period and the demand they produce. => Los supuestos de un producto y periodo y la demanda que producen.
+%%translate fr help: The assumptions for one product and period and the demand they produce. => Les hypothèses d’un produit et d’une période et la demande qu’elles produisent.
+%%translate zh help: The assumptions for one product and period and the demand they produce. => 某产品某期间的假设及其产生的需求。
+%%translate hi help: The assumptions for one product and period and the demand they produce. => एक उत्पाद और अवधि की धारणाएँ और उनसे बनने वाली माँग।
+%%translate ar help: The assumptions for one product and period and the demand they produce. => افتراضات منتج وفترة والطلب الناتج عنها.
+%%translate es help: Programme whose assumptions produced the fact. => Programa cuyos supuestos produjeron el hecho.
+%%translate es help: It is listed on that programme. => Se lista en ese programa.
+%%translate fr help: Programme whose assumptions produced the fact. => Programme dont les hypothèses ont produit le fait.
+%%translate fr help: It is listed on that programme. => Il est listé sur ce programme.
+%%translate zh help: Programme whose assumptions produced the fact. => 产生该数据的假设所属项目。
+%%translate zh help: It is listed on that programme. => 它列在该项目下。
+%%translate hi help: Programme whose assumptions produced the fact. => वह कार्यक्रम जिसकी धारणाओं से आँकड़ा बना।
+%%translate hi help: It is listed on that programme. => यह उसी कार्यक्रम पर सूचीबद्ध होता है।
+%%translate ar help: Programme whose assumptions produced the fact. => البرنامج الذي أنتجت افتراضاته هذا البيان.
+%%translate ar help: It is listed on that programme. => يُدرج في ذلك البرنامج.
+%%translate es help: Product or component represented by the fact. => Producto o componente que representa el hecho.
+%%translate es help: One row is kept per product and period. => Se guarda una fila por producto y periodo.
+%%translate fr help: Product or component represented by the fact. => Produit ou composant représenté par le fait.
+%%translate fr help: One row is kept per product and period. => Une ligne est conservée par produit et par période.
+%%translate zh help: Product or component represented by the fact. => 该数据代表的产品或部件。
+%%translate zh help: One row is kept per product and period. => 每个产品每期间保留一行。
+%%translate hi help: Product or component represented by the fact. => आँकड़े में दर्शाया उत्पाद या घटक।
+%%translate hi help: One row is kept per product and period. => हर उत्पाद और अवधि की एक पंक्ति रहती है।
+%%translate ar help: Product or component represented by the fact. => المنتج أو المكوّن الذي يمثله البيان.
+%%translate ar help: One row is kept per product and period. => يُحتفظ بصف واحد لكل منتج وفترة.
+%%translate es help: First date represented by the fact bucket. => Primera fecha que representa el tramo del hecho.
+%%translate es help: It places the assumption in the planning calendar. => Sitúa el supuesto en el calendario de planificación.
+%%translate fr help: First date represented by the fact bucket. => Première date représentée par la tranche du fait.
+%%translate fr help: It places the assumption in the planning calendar. => Elle situe l’hypothèse dans le calendrier de planification.
+%%translate zh help: First date represented by the fact bucket. => 该数据区间代表的首日。
+%%translate zh help: It places the assumption in the planning calendar. => 它将假设定位到计划日历上。
+%%translate hi help: First date represented by the fact bucket. => आँकड़े के खंड की पहली तिथि।
+%%translate hi help: It places the assumption in the planning calendar. => यह धारणा को नियोजन पंचांग में रखती है।
+%%translate ar help: First date represented by the fact bucket. => أول تاريخ تمثله شريحة البيان.
+%%translate ar help: It places the assumption in the planning calendar. => يضع الافتراض في تقويم التخطيط.
+%%translate es help: Expected market or customer programme units. => Unidades previstas del programa de mercado o cliente.
+%%translate es help: State the whole market, before your share. => Indique el mercado completo, antes de su cuota.
+%%translate fr help: Expected market or customer programme units. => Unités attendues du marché ou du programme client.
+%%translate fr help: State the whole market, before your share. => Indiquez le marché entier, avant votre part.
+%%translate zh help: Expected market or customer programme units. => 预期市场或客户项目的台数。
+%%translate zh help: State the whole market, before your share. => 请填整体市场量，不扣除您的份额。
+%%translate hi help: Expected market or customer programme units. => अपेक्षित बाज़ार या ग्राहक कार्यक्रम इकाइयाँ।
+%%translate hi help: State the whole market, before your share. => अपना हिस्सा घटाने से पहले पूरा बाज़ार लिखें।
+%%translate ar help: Expected market or customer programme units. => وحدات السوق أو برنامج العميل المتوقعة.
+%%translate ar help: State the whole market, before your share. => اذكر السوق بكامله قبل حصتك.
+%%translate es help: Probability of winning the represented content. => Probabilidad de ganar el contenido representado.
+%%translate es help: It discounts the demand to what is likely. => Reduce la demanda a lo probable.
+%%translate fr help: Probability of winning the represented content. => Probabilité de remporter le contenu représenté.
+%%translate fr help: It discounts the demand to what is likely. => Elle ramène la demande à ce qui est probable.
+%%translate zh help: Probability of winning the represented content. => 赢得所代表内容的概率。
+%%translate zh help: It discounts the demand to what is likely. => 它将需求折算为可能值。
+%%translate hi help: Probability of winning the represented content. => दर्शाए कारोबार को जीतने की संभावना।
+%%translate hi help: It discounts the demand to what is likely. => यह माँग को संभावित स्तर तक घटाती है।
+%%translate ar help: Probability of winning the represented content. => احتمال الفوز بالمحتوى المعني.
+%%translate ar help: It discounts the demand to what is likely. => يخصم الطلب إلى ما هو مرجّح.
+%%translate es help: Calculated demand after content and probability assumptions. => Demanda calculada tras los supuestos de contenido y probabilidad.
+%%translate es help: It is not typed by judgement alone. => No se escribe solo a criterio.
+%%translate fr help: Calculated demand after content and probability assumptions. => Demande calculée après les hypothèses de contenu et de probabilité.
+%%translate fr help: It is not typed by judgement alone. => Elle n’est pas saisie au seul jugement.
+%%translate zh help: Calculated demand after content and probability assumptions. => 按用量和概率假设计算出的需求。
+%%translate zh help: It is not typed by judgement alone. => 不应仅凭判断填写。
+%%translate hi help: Calculated demand after content and probability assumptions. => प्रति इकाई और संभावना धारणाओं से निकली माँग।
+%%translate hi help: It is not typed by judgement alone. => इसे केवल अंदाज़े से नहीं भरा जाता।
+%%translate ar help: Calculated demand after content and probability assumptions. => الطلب المحسوب بعد افتراضات المحتوى والاحتمال.
+%%translate ar help: It is not typed by judgement alone. => لا يُدخل بالتقدير وحده.
+%%translate es help: A governed mapping from a finished product or programme component to required child material. => Relación gobernada entre un producto acabado o componente de programa y el material hijo necesario.
+%%translate es help: List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. => Indique los materiales hijos que necesita un producto acabado y cuántos de cada uno, para que al prever el producto acabado se vea también la demanda de sus componentes.
+%%translate es help: Engineering changes are recorded here as new effective periods. => Los cambios de ingeniería se registran aquí como nuevos periodos de vigencia.
+%%translate fr help: A governed mapping from a finished product or programme component to required child material. => Correspondance maîtrisée entre un produit fini ou un composant de programme et le matériau enfant requis.
+%%translate fr help: List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. => Listez les matériaux enfants nécessaires à un produit fini et leur quantité, afin que la prévision du produit fini montre aussi la demande de ce qui le compose.
+%%translate fr help: Engineering changes are recorded here as new effective periods. => Les modifications techniques sont consignées ici comme de nouvelles périodes d’effet.
+%%translate zh help: A governed mapping from a finished product or programme component to required child material. => 成品或项目部件与所需子物料之间的受控对应关系。
+%%translate zh help: List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. => 列出成品所需的子物料及各自用量，使对成品的预测同时反映其组成物料的需求。
+%%translate zh help: Engineering changes are recorded here as new effective periods. => 工程变更在此记录为新的生效期间。
+%%translate hi help: A governed mapping from a finished product or programme component to required child material. => तैयार उत्पाद या कार्यक्रम घटक और आवश्यक अधीनस्थ सामग्री के बीच नियंत्रित मैपिंग।
+%%translate hi help: List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. => तैयार उत्पाद को चाहिए जो अधीनस्थ सामग्री और उनकी संख्या सूचीबद्ध करें, ताकि तैयार उत्पाद के पूर्वानुमान से उसके घटकों की माँग भी दिखे।
+%%translate hi help: Engineering changes are recorded here as new effective periods. => इंजीनियरिंग बदलाव यहाँ नई प्रभावी अवधि के रूप में दर्ज होते हैं।
+%%translate ar help: A governed mapping from a finished product or programme component to required child material. => ربط مضبوط بين منتج تام أو مكوّن برنامج والمادة الفرعية المطلوبة.
+%%translate ar help: List the child materials a finished product needs and how many of each, so that forecasting the finished product also shows the demand for what goes into it. => أدرج المواد الفرعية التي يحتاجها المنتج التام وكمية كل منها، ليُظهر توقع المنتج التام الطلب على مكوناته أيضاً.
+%%translate ar help: Engineering changes are recorded here as new effective periods. => تُسجل التغييرات الهندسية هنا كفترات سريان جديدة.
+%%translate es help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. => Abra el producto principal, introduzca el código del material y la cantidad necesaria por unidad, y fije las fechas de vigencia para que las relaciones sustituidas dejen de aplicarse.
+%%translate es help: Check that the same material is not listed twice. => Compruebe que el mismo material no figure dos veces.
+%%translate fr help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. => Ouvrez le produit parent, saisissez le code article du matériau et la quantité par unité, puis fixez les dates d’effet pour que les correspondances remplacées cessent de s’appliquer.
+%%translate fr help: Check that the same material is not listed twice. => Vérifiez que le même matériau n’est pas listé deux fois.
+%%translate zh help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. => 打开父产品，填写物料库存编码和每个父件所需数量，并设置生效日期，使被取代的对应关系停止适用。
+%%translate zh help: Check that the same material is not listed twice. => 请确认同一物料没有重复列出。
+%%translate hi help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. => मूल उत्पाद खोलें, सामग्री का स्टॉक कोड और एक मूल इकाई के लिए आवश्यक मात्रा भरें, और प्रभावी तिथियाँ तय करें ताकि पुरानी मैपिंग लागू होना बंद हो।
+%%translate hi help: Check that the same material is not listed twice. => जाँचें कि वही सामग्री दो बार न हो।
+%%translate ar help: Open the parent product, enter the material stock-keeping code and the quantity needed for one parent unit, and set effective dates so that superseded mappings stop applying. => افتح المنتج الأم، وأدخل رمز تخزين المادة والكمية اللازمة لوحدة واحدة، وحدّد تواريخ السريان لتتوقف الروابط المستبدلة.
+%%translate ar help: Check that the same material is not listed twice. => تأكد من عدم إدراج المادة نفسها مرتين.
+%%translate es help: The child material, how much each parent unit needs and when the mapping applies. => El material hijo, cuánto necesita cada unidad principal y cuándo se aplica.
+%%translate fr help: The child material, how much each parent unit needs and when the mapping applies. => Le matériau enfant, la quantité par unité parente et la période d’application.
+%%translate zh help: The child material, how much each parent unit needs and when the mapping applies. => 子物料、每个父件所需数量以及适用时间。
+%%translate hi help: The child material, how much each parent unit needs and when the mapping applies. => अधीनस्थ सामग्री, प्रति मूल इकाई मात्रा और मैपिंग कब लागू है।
+%%translate ar help: The child material, how much each parent unit needs and when the mapping applies. => المادة الفرعية وما تحتاجه كل وحدة أم ومتى يسري الربط.
+%%translate es help: Parent product whose demand drives component demand. => Producto principal cuya demanda impulsa la de los componentes.
+%%translate es help: The material list is kept on that product. => La lista de materiales se guarda en ese producto.
+%%translate fr help: Parent product whose demand drives component demand. => Produit parent dont la demande entraîne celle des composants.
+%%translate fr help: The material list is kept on that product. => La liste des matériaux est tenue sur ce produit.
+%%translate zh help: Parent product whose demand drives component demand. => 其需求带动部件需求的父产品。
+%%translate zh help: The material list is kept on that product. => 物料清单维护在该产品上。
+%%translate hi help: Parent product whose demand drives component demand. => वह मूल उत्पाद जिसकी माँग घटक माँग बनाती है।
+%%translate hi help: The material list is kept on that product. => सामग्री सूची उसी उत्पाद पर रखी जाती है।
+%%translate ar help: Parent product whose demand drives component demand. => المنتج الأم الذي يولّد طلبه الطلبَ على المكونات.
+%%translate ar help: The material list is kept on that product. => تُحفظ قائمة المواد على ذلك المنتج.
+%%translate es help: Stock-keeping code of the required child material. => Código de almacén del material hijo necesario.
+%%translate es help: Copy it from the material's own product record. => Cópielo de la ficha de producto del material.
+%%translate fr help: Stock-keeping code of the required child material. => Code article du matériau enfant requis.
+%%translate fr help: Copy it from the material's own product record. => Recopiez-le depuis la fiche produit du matériau.
+%%translate zh help: Stock-keeping code of the required child material. => 所需子物料的库存编码。
+%%translate zh help: Copy it from the material's own product record. => 请从该物料自身的产品记录复制。
+%%translate hi help: Stock-keeping code of the required child material. => आवश्यक अधीनस्थ सामग्री का स्टॉक कोड।
+%%translate hi help: Copy it from the material's own product record. => इसे सामग्री के अपने उत्पाद रिकॉर्ड से कॉपी करें।
+%%translate ar help: Stock-keeping code of the required child material. => رمز تخزين المادة الفرعية المطلوبة.
+%%translate ar help: Copy it from the material's own product record. => انسخه من سجل المنتج الخاص بالمادة.
+%%translate es help: Child quantity required for one parent unit. => Cantidad del hijo necesaria por cada unidad principal.
+%%translate es help: It may be a fraction for bulk materials. => Puede ser una fracción en materiales a granel.
+%%translate fr help: Child quantity required for one parent unit. => Quantité de matériau enfant requise par unité parente.
+%%translate fr help: It may be a fraction for bulk materials. => Elle peut être fractionnaire pour les matériaux en vrac.
+%%translate zh help: Child quantity required for one parent unit. => 每个父件所需子物料数量。
+%%translate zh help: It may be a fraction for bulk materials. => 散装物料可以填小数。
+%%translate hi help: Child quantity required for one parent unit. => एक मूल इकाई के लिए आवश्यक अधीनस्थ मात्रा।
+%%translate hi help: It may be a fraction for bulk materials. => थोक सामग्री के लिए यह भिन्न भी हो सकती है।
+%%translate ar help: Child quantity required for one parent unit. => كمية المادة الفرعية المطلوبة لوحدة أم واحدة.
+%%translate ar help: It may be a fraction for bulk materials. => قد تكون كسرية للمواد السائبة.
+%%translate es help: First date on which the mapping applies. => Primera fecha en que se aplica la relación.
+%%translate es help: Demand before it ignores this mapping. => La demanda anterior la ignora.
+%%translate fr help: First date on which the mapping applies. => Première date d’application de la correspondance.
+%%translate fr help: Demand before it ignores this mapping. => La demande antérieure l’ignore.
+%%translate zh help: First date on which the mapping applies. => 对应关系开始适用的首日。
+%%translate zh help: Demand before it ignores this mapping. => 早于该日期的需求不考虑此关系。
+%%translate hi help: First date on which the mapping applies. => मैपिंग लागू होने की पहली तिथि।
+%%translate hi help: Demand before it ignores this mapping. => इससे पहले की माँग इसे अनदेखा करती है।
+%%translate ar help: First date on which the mapping applies. => أول تاريخ يسري فيه الربط.
+%%translate ar help: Demand before it ignores this mapping. => يتجاهله الطلب السابق له.
+%%translate es help: Last date on which the mapping applies. => Última fecha en que se aplica la relación.
+%%translate es help: Leave it empty while the mapping is current. => Déjela vacía mientras esté vigente.
+%%translate fr help: Last date on which the mapping applies. => Dernière date d’application de la correspondance.
+%%translate fr help: Leave it empty while the mapping is current. => Laissez-la vide tant qu’elle est en vigueur.
+%%translate zh help: Last date on which the mapping applies. => 对应关系适用的末日。
+%%translate zh help: Leave it empty while the mapping is current. => 当前有效时请留空。
+%%translate hi help: Last date on which the mapping applies. => मैपिंग लागू होने की अंतिम तिथि।
+%%translate hi help: Leave it empty while the mapping is current. => मैपिंग वर्तमान हो तो इसे खाली छोड़ें।
+%%translate ar help: Last date on which the mapping applies. => آخر تاريخ يسري فيه الربط.
+%%translate ar help: Leave it empty while the mapping is current. => اتركه فارغاً ما دام الربط سارياً.
+%%translate es help: The application assigns this value to identify the Program Product record and never changes it. => La aplicación asigna este valor para identificar el registro de «Producto del programa» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Program Product record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Produit du programme » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Program Product record and never changes it. => 应用分配此值用于标识“项目产品”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Program Product record and never changes it. => एप्लिकेशन “कार्यक्रम उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Program Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج البرنامج» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Partida de objetivo del gestor» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne d’objectif du gestionnaire de compte » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => 应用分配此值用于标识“客户经理目标项”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => एप्लिकेशन “अकाउंट मैनेजर लक्ष्य मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند هدف مدير الحساب» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Account Manager Target record and never changes it. => La aplicación asigna este valor para identificar el registro de «Objetivo del gestor de cuentas» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Account Manager Target record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Objectif du gestionnaire de compte » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Account Manager Target record and never changes it. => 应用分配此值用于标识“客户经理目标”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Account Manager Target record and never changes it. => एप्लिकेशन “अकाउंट मैनेजर लक्ष्य” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Account Manager Target record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «هدف مدير الحساب» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Related Material record and never changes it. => La aplicación asigna este valor para identificar el registro de «Material relacionado del producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Related Material record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Élément lié au produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Related Material record and never changes it. => 应用分配此值用于标识“产品相关资料”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Related Material record and never changes it. => एप्लिकेशन “उत्पाद संबंधित सामग्री” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Related Material record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مادة متعلقة بالمنتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Program Forecast Fact record and never changes it. => La aplicación asigna este valor para identificar el registro de «Dato de previsión del programa» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Program Forecast Fact record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Fait de prévision du programme » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Program Forecast Fact record and never changes it. => 应用分配此值用于标识“项目预测事实”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Program Forecast Fact record and never changes it. => एप्लिकेशन “कार्यक्रम पूर्वानुमान तथ्य” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Program Forecast Fact record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بيان توقع البرنامج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Program record and never changes it. => La aplicación asigna este valor para identificar el registro de «Programa» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Program record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Programme » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Program record and never changes it. => 应用分配此值用于标识“项目”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Program record and never changes it. => एप्लिकेशन “कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج» ولا يغيّرها أبداً.
