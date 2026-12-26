@@ -26,6 +26,7 @@ import {
 } from "../../lib/eml/workflow-flow";
 import { cn } from "../../lib/utils";
 import { LadderCard, LadderRung } from "../automation/LadderCard";
+import { tr, trRich } from "../../i18n/translate";
 
 /** The same glyphs the automation ladder uses, so a step reads alike in both. */
 const STEP_GLYPHS: Record<SagaStepType, string> = {
@@ -38,12 +39,24 @@ const STEP_GLYPHS: Record<SagaStepType, string> = {
 };
 
 const STEP_LABELS: Record<SagaStepType, string> = {
-  Decision: "Look up a rule table",
-  Formula: "Work out a value",
-  CreateEntity: "Create a record",
-  UpdateEntity: "Update a column",
-  DeleteEntity: "Delete a record",
-  REST: "Call a web service",
+  get Decision() {
+    return tr("sagaLadder.lookUpARuleTable");
+  },
+  get Formula() {
+    return tr("sagaLadder.workOutAValue");
+  },
+  get CreateEntity() {
+    return tr("sagaLadder.createARecord");
+  },
+  get UpdateEntity() {
+    return tr("sagaLadder.updateAColumn");
+  },
+  get DeleteEntity() {
+    return tr("sagaLadder.deleteARecord");
+  },
+  get REST() {
+    return tr("sagaLadder.callAWebService");
+  },
 };
 
 /** Fields that read better as a picker than as free text. */
@@ -70,21 +83,34 @@ function describeSagaStep(step: SagaStep): string {
   const p = step.props;
   switch (step.type) {
     case "Decision":
-      return `Look up ${p.rule || "a rule"}`;
+      return tr("sagaLadder.lookUp", { rule: p.rule || tr("sagaLadder.aRule") });
     case "Formula":
-      return `${p.operation || "set"} ${p.target || "a variable"}${
-        p.value ? ` to ${p.value}` : p.source ? ` from ${p.source}` : ""
-      }`;
+      return tr("sagaLadder.formula", {
+        operation: p.operation || tr("sagaLadder.setVerb"),
+        target: p.target || tr("sagaLadder.aVariable"),
+        value: p.value
+          ? tr("sagaLadder.to", { value: p.value })
+          : p.source
+            ? tr("sagaLadder.from", { source: p.source })
+            : "",
+      });
     case "CreateEntity":
-      return `Create ${p.entity || "a record"}${p.as ? ` → ${p.as}` : ""}`;
+      return tr("sagaLadder.create", {
+        entity: p.entity || tr("sagaLadder.aRecord"),
+        as: p.as ? ` → ${p.as}` : "",
+      });
     case "UpdateEntity":
-      return `Set ${p.entity && p.field ? `${p.entity}.${p.field}` : p.field || "a column"}${
-        p.value ? ` to ${p.value}` : ""
-      }`;
+      return tr("sagaLadder.set", {
+        field: p.entity && p.field ? `${p.entity}.${p.field}` : p.field || tr("sagaLadder.aColumn"),
+        value: p.value ? tr("sagaLadder.to", { value: p.value }) : "",
+      });
     case "DeleteEntity":
-      return `Delete ${p.entity || "a record"}`;
+      return tr("sagaLadder.delete", { entity: p.entity || tr("sagaLadder.aRecord") });
     case "REST":
-      return `${p.method || "POST"} to ${p.url || "a URL"}`;
+      return tr("sagaLadder.call", {
+        method: p.method || "POST",
+        url: p.url || tr("sagaLadder.aUrl"),
+      });
     default:
       return STEP_LABELS[step.type] ?? step.type;
   }
@@ -155,7 +181,7 @@ export function SagaLadder({
         <div className="w-full max-w-[520px]">
           {flow.steps.length === 0 ? (
             <p className="mb-3 rounded-md border border-dashed border-border bg-card px-3 py-6 text-center text-xs text-muted-foreground">
-              No steps yet. Add the first thing this saga should do.
+              {tr("sagaLadder.noStepsYetAddTheFirst")}
             </p>
           ) : null}
 
@@ -203,7 +229,7 @@ export function SagaLadder({
                 onClick={() => setAddingAt(flow.steps.length)}
                 className="w-full rounded-xl border border-dashed border-border bg-card py-2.5 text-sm font-semibold text-muted-foreground hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
-                ＋ <span className="text-primary">Add a step</span>
+                ＋ <span className="text-primary">{tr("sagaLadder.addAStep")}</span>
               </button>
             )}
           </div>
@@ -223,7 +249,7 @@ export function SagaLadder({
               </span>
               <div>
                 <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-primary">
-                  Step {selectedIndex + 1}
+                  {trRich("sagaLadder.step", { selectedIndex: selectedIndex + 1 })}
                 </span>
                 <h3 className="text-[15px] font-bold">{STEP_LABELS[selected.type]}</h3>
               </div>
@@ -240,7 +266,7 @@ export function SagaLadder({
                 disabled={selectedIndex <= 0}
                 className="flex-1 rounded-lg border border-border py-1.5 text-xs font-semibold disabled:opacity-40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                ↑ Move up
+                {tr("sagaLadder.moveUp")}
               </button>
               <button
                 type="button"
@@ -248,7 +274,7 @@ export function SagaLadder({
                 disabled={selectedIndex < 0 || selectedIndex >= flow.steps.length - 1}
                 className="flex-1 rounded-lg border border-border py-1.5 text-xs font-semibold disabled:opacity-40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                ↓ Move down
+                {tr("sagaLadder.moveDown")}
               </button>
             </div>
 
@@ -268,7 +294,7 @@ export function SagaLadder({
           </>
         ) : (
           <p className="grid h-full place-items-center text-center text-sm text-muted-foreground">
-            Pick a step on the left to set it up.
+            {tr("sagaLadder.pickAStepOnTheLeft")}
           </p>
         )}
       </aside>
@@ -311,7 +337,7 @@ function SagaField({
 
       {options ? (
         <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{tr("sagaLadder.choose")}</option>
           {options.map((option) => (
             <option key={option} value={option}>
               {option}
@@ -342,11 +368,11 @@ function AddMenu({
     <div
       className="mb-2 w-full rounded-xl border border-primary/40 bg-card p-3 shadow-lg"
       role="menu"
-      aria-label="Add a step"
+      aria-label={tr("sagaLadder.addAStep")}
     >
       <div className="mb-2 flex items-center">
         <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-          Add here
+          {tr("sagaLadder.addHere")}
         </span>
         <button
           type="button"

@@ -1,3 +1,4 @@
+import { useOperationLabels } from "@/lib/operation-label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api-client";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules/$id/edit")({
   component: EditRulePage,
@@ -48,6 +49,7 @@ const OPERATION_LABELS: Record<string, string> = {
 };
 
 function EditRulePage() {
+  const operations = useOperationLabels();
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -163,7 +165,7 @@ function EditRulePage() {
                 variant={rule.operation === "ALL" ? "default" : "secondary"}
                 className="text-xs"
               >
-                {rule.operation}
+                {operations.name(rule.operation, rule.entityName)}
               </Badge>
               <Badge variant="secondary" className="text-xs">
                 {entityLabel}
@@ -224,7 +226,7 @@ function EditRulePage() {
                     {t("common.created2")}
                   </Label>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {new Date(rule.createdAt).toLocaleString()}
+                    {new Date(rule.createdAt).toLocaleString(formatLocale())}
                     {rule.createdBy && <span className="text-muted-foreground/70"> {t("ruleEdit.by", { createdBy: rule.createdBy })}</span>}
                   </p>
                 </div>
@@ -233,7 +235,7 @@ function EditRulePage() {
                     {t("ruleEdit.lastUpdated")}
                   </Label>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {new Date(rule.updatedAt).toLocaleString()}
+                    {new Date(rule.updatedAt).toLocaleString(formatLocale())}
                     {rule.updatedBy && <span className="text-muted-foreground/70"> {t("ruleEdit.by2", { updatedBy: rule.updatedBy })}</span>}
                   </p>
                 </div>

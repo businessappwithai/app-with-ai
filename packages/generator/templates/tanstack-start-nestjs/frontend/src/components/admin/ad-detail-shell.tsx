@@ -41,7 +41,7 @@ import { VersionConflictDialog } from "./version-conflict-dialog";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { format } from "date-fns";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -476,7 +476,7 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
                   {note.userName ?? note.userEmail ?? "unknown"}
                 </span>
                 <time className="text-[11px] text-muted-foreground ms-auto">
-                  {new Date(note.at).toLocaleString()}
+                  {new Date(note.at).toLocaleString(formatLocale())}
                 </time>
               </div>
               {/* Plain text: a note is whatever somebody typed. */}
@@ -608,7 +608,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
                       </span>
                     ) : null}
                     <time className="text-xs text-muted-foreground ms-auto">
-                      {new Date(event.timestamp).toLocaleString(undefined, {
+                      {new Date(event.timestamp).toLocaleString(formatLocale(), {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}

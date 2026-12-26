@@ -577,18 +577,16 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
       "src/lib/translate.ts",
+      "src/lib/operation-label.ts",
       "src/i18n/ui.en.json",
       "src/components/layout/language-picker.tsx",
     ];
     await fs.mkdir(path.join(outputDir, "src/i18n"), { recursive: true });
     await fs.mkdir(path.join(outputDir, "src/components/layout"), { recursive: true });
 
+    // A missing one is a screen that does not build, so generation stops here.
     for (const file of i18nFiles) {
-      try {
-        await fs.copyFile(path.join(templateDir, file), path.join(outputDir, file));
-      } catch (_e) {
-        console.warn(`i18n file not found: ${file}`);
-      }
+      await fs.copyFile(path.join(templateDir, file), path.join(outputDir, file));
     }
 
     // Entity hooks using TanStack Query

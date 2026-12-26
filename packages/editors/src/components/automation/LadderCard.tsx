@@ -8,6 +8,7 @@
  */
 
 import { cn } from "../../lib/utils";
+import { tr } from "../../i18n/translate";
 
 /**
  * `action` rather than `then` because an object keyed `then` is a thenable, and
@@ -20,24 +21,32 @@ const KIND_STYLES: Record<LadderKind, { icon: string; kicker: string; label: str
   when: {
     icon: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
     kicker: "text-amber-700 dark:text-amber-300",
-    label: "When this happens",
+    get label() {
+      return tr("ladderCard.whenThisHappens");
+    },
   },
   if: {
     icon: "bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800",
     kicker: "text-blue-600 dark:text-blue-400",
-    label: "Only continue if",
+    get label() {
+      return tr("ladderCard.onlyContinueIf");
+    },
   },
   action: {
     icon: "bg-primary/10 text-primary border-primary/30",
     kicker: "text-primary",
-    label: "Then do this",
+    get label() {
+      return tr("ladderCard.thenDoThis");
+    },
   },
   // Teal rather than another shade of the accent: a repeat is control flow, not
   // a fourth kind of action, and it should not read as one at a glance.
   loop: {
     icon: "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800",
     kicker: "text-teal-700 dark:text-teal-300",
-    label: "Keep repeating",
+    get label() {
+      return tr("ladderCard.keepRepeating");
+    },
   },
 };
 
@@ -107,7 +116,7 @@ export function LadderCard({
           <button
             type="button"
             onClick={onRemove}
-            aria-label="Remove this"
+            aria-label={tr("ladderCard.removeThis")}
             className="shrink-0 rounded-md px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             ✕
@@ -171,8 +180,7 @@ export function LoopFrame({
     >
       {children}
       <p className="mt-2 pl-1 text-[11px] text-teal-700 dark:text-teal-300">
-        ↻ {stepCount === 1 ? "This step repeats" : `These ${stepCount} steps repeat`} until the
-        check above fails
+        ↻ {tr("ladderCard.repeats", { count: stepCount })}
       </p>
     </div>
   );
@@ -199,7 +207,7 @@ export function LadderRung({
       <button
         type="button"
         onClick={onAdd}
-        aria-label={label ?? "Add a condition or an action here"}
+        aria-label={label ?? tr("ladderCard.addAConditionOrAnAction")}
         className={cn(
           "absolute left-1/2 top-1/2 grid h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border text-xs leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
           active

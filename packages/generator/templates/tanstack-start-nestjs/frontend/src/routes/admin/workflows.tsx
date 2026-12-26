@@ -6,6 +6,7 @@
  * Generated: 2026-06-09T07:37:11.495Z
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { APP_NAME } from "@/lib/app-meta";
-import { t } from '@/lib/translate';
+import { t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute('/admin/workflows')({
   component: AdminWorkflowsPage,
@@ -56,6 +57,7 @@ function formatEntity(name: string): string {
 }
 
 function AdminWorkflowsPage() {
+  const operationLabels = useOperationLabels();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [entityFilter, setEntityFilter] = useState<string>('');
@@ -224,7 +226,7 @@ function AdminWorkflowsPage() {
           >
             <option value="">{t('common.allOperations')}</option>
             {operations.map((op) => (
-              <option key={op} value={op}>{op}</option>
+              <option key={op} value={op}>{operationLabels.name(op)}</option>
             ))}
           </select>
           <select
@@ -309,7 +311,7 @@ function AdminWorkflowsPage() {
 
                     <div className="col-span-1">
                       <span className={`inline-flex text-xs px-2 py-0.5 border font-medium ${getOpBadge(wf.operation)}`}>
-                        {wf.operation.toUpperCase()}
+                        {operationLabels.name(wf.operation)}
                       </span>
                     </div>
 
@@ -328,10 +330,10 @@ function AdminWorkflowsPage() {
 
                     <div className="col-span-2">
                       <div className="text-sm text-foreground/80">
-                        {new Date(wf.created_at).toLocaleDateString()}
+                        {new Date(wf.created_at).toLocaleDateString(formatLocale())}
                       </div>
                       <div className="text-xs text-muted-foreground/70">
-                        {new Date(wf.created_at).toLocaleTimeString()}
+                        {new Date(wf.created_at).toLocaleTimeString(formatLocale())}
                       </div>
                     </div>
                   </div>
@@ -350,7 +352,7 @@ function AdminWorkflowsPage() {
                       {wf.completed_at && (
                         <div>
                           <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('workflowRuns.completed')}</p>
-                          <span className="text-foreground/80">{new Date(wf.completed_at).toLocaleString()}</span>
+                          <span className="text-foreground/80">{new Date(wf.completed_at).toLocaleString(formatLocale())}</span>
                         </div>
                       )}
                       {wf.mutations_applied && mutations > 0 && (

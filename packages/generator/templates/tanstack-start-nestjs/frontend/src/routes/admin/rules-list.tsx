@@ -8,6 +8,7 @@
  * Business Rules list page.
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -41,7 +42,7 @@ import { Input } from "@/components/ui/input";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
-import { rich, t } from "@/lib/translate";
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules-list")({
   component: RulesListPage,
@@ -74,6 +75,7 @@ interface PaginatedRules {
 const PAGE_SIZE = 25;
 
 function RulesListPage() {
+  const operations = useOperationLabels();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -284,7 +286,7 @@ function RulesListPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs font-medium">{item.operation}</span>
+                      <span className="text-xs font-medium">{operations.name(item.operation, item.entityName)}</span>
                     </td>
                     <td className="px-4 py-3">
                       {item.isActive ? (
@@ -300,7 +302,7 @@ function RulesListPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {new Date(item.updatedAt).toLocaleDateString()}
+                      {new Date(item.updatedAt).toLocaleDateString(formatLocale())}
                     </td>
                     <td className="px-4 py-3 text-end">
                       <div className="flex gap-1 justify-end">

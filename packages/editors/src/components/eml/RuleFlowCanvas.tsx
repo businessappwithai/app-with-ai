@@ -36,6 +36,7 @@ import {
   type RuleFlowNode,
   type RuleNodeRole,
 } from "../../lib/eml/rule-flow";
+import { tr, trRich } from "../../i18n/translate";
 
 const ROLE_STYLES: Record<RuleNodeRole, { ring: string; chip: string; icon: React.ElementType }> = {
   start: {
@@ -78,7 +79,7 @@ function StepNode({ data, selected }: NodeProps) {
         </span>
       </div>
       <p className="mt-1 break-words text-sm font-medium leading-snug text-slate-900">
-        {stepData.label || "Untitled step"}
+        {stepData.label || tr("ruleFlowCanvas.untitledStep")}
       </p>
       {stepData.role !== "end" && <Handle type="source" position={Position.Bottom} />}
     </div>
@@ -185,7 +186,7 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
             source: connection.source,
             target: connection.target,
             // A branch needs a condition; seed it so the requirement is visible.
-            label: source?.role === "decision" ? "Yes" : undefined,
+            label: source?.role === "decision" ? tr("ruleFlowCanvas.yes") : undefined,
           },
         ],
       });
@@ -277,30 +278,33 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
       <aside className="w-72 shrink-0 overflow-y-auto rounded-lg border border-border bg-card p-3">
         <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
           <Settings2 className="h-3.5 w-3.5" />
-          {selectedNode ? "Step" : selectedEdge ? "Branch" : "Nothing selected"}
+          {selectedNode
+            ? tr("ruleFlowCanvas.step")
+            : selectedEdge
+              ? tr("ruleFlowCanvas.branch")
+              : tr("ruleFlowCanvas.nothingSelected")}
         </div>
 
         {!selectedNode && !selectedEdge && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Add a step with the buttons above the canvas, then drag from the bottom of one step to
-            the top of another to connect them. Click anything to edit it here.
+            {tr("ruleFlowCanvas.addAStepWithTheButtons")}
           </p>
         )}
 
         {selectedNode && (
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium">Label</span>
+              <span className="mb-1 block text-xs font-medium">{tr("ruleFlowCanvas.label")}</span>
               <input
                 className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
                 value={selectedNode.label}
                 onChange={(event) => updateNode(selectedNode.id, { label: event.target.value })}
-                placeholder="What happens here?"
+                placeholder={tr("ruleFlowCanvas.whatHappensHere")}
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block text-xs font-medium">Kind</span>
+              <span className="mb-1 block text-xs font-medium">{tr("ruleFlowCanvas.kind")}</span>
               <select
                 className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
                 value={selectedNode.role}
@@ -324,7 +328,9 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
         {selectedEdge && (
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium">Condition</span>
+              <span className="mb-1 block text-xs font-medium">
+                {tr("ruleFlowCanvas.condition")}
+              </span>
               <input
                 className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
                 value={selectedEdge.label ?? ""}
@@ -336,7 +342,7 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
                     ),
                   })
                 }
-                placeholder="Yes / amount > 1000"
+                placeholder={tr("ruleFlowCanvas.yesAmount1000")}
                 list="rule-field-hints"
               />
               <datalist id="rule-field-hints">
@@ -345,7 +351,7 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
                 ))}
               </datalist>
               <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
-                Leaving a decision, this is the branch condition.
+                {tr("ruleFlowCanvas.leavingADecisionThisIsThe")}
               </span>
             </label>
           </div>
@@ -358,7 +364,7 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
             className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Delete {selectedNode ? "step" : "branch"}
+            {trRich("ruleFlowCanvas.delete", { branch: selectedNode ? "step" : "branch" })}
           </button>
         )}
       </aside>
@@ -369,15 +375,15 @@ export function RuleFlowCanvas({ flow, onChange, fieldHints = [] }: RuleFlowCanv
 function defaultLabel(role: RuleNodeRole): string {
   switch (role) {
     case "start":
-      return "Start";
+      return tr("ruleFlowCanvas.start");
     case "end":
-      return "End";
+      return tr("ruleFlowCanvas.end");
     case "decision":
       return "Condition?";
     case "compute":
-      return "Calculate value";
+      return tr("ruleFlowCanvas.calculateValue");
     default:
-      return "Apply outcome";
+      return tr("ruleFlowCanvas.applyOutcome");
   }
 }
 
@@ -387,8 +393,8 @@ export function emptyRuleFlow(): RuleFlow {
   const end = nextId("end");
   return {
     nodes: [
-      { id: start, role: "start", label: "Start", position: { x: 120, y: 40 } },
-      { id: end, role: "end", label: "End", position: { x: 120, y: 300 } },
+      { id: start, role: "start", label: tr("ruleFlowCanvas.start"), position: { x: 120, y: 40 } },
+      { id: end, role: "end", label: tr("ruleFlowCanvas.end"), position: { x: 120, y: 300 } },
     ],
     edges: [],
   };

@@ -32,7 +32,7 @@ import { computeValues, isComputed, stripComputed } from "@/lib/field-compute";
 import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -536,7 +536,7 @@ function FieldRenderer({
             // scale ("480000000.000000"). Grouped as the grid groups it, and with
             // more than two decimals only where the value has them.
             if (field.sys_reference_id === 12 && !Number.isNaN(Number(currentValue))) {
-              return Number(currentValue).toLocaleString(undefined, {
+              return Number(currentValue).toLocaleString(formatLocale(), {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 6,
               });

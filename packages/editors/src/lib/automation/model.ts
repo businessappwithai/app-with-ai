@@ -22,6 +22,7 @@ import {
   STEP_TYPES,
   type StepType,
 } from "../workflow/bpmn-model";
+import { tr } from "../../i18n/translate";
 
 export type { DecisionTable, StepType };
 export { emptyDecisionTable, STEP_TYPES };
@@ -50,21 +51,45 @@ export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
 /** How each event reads in the builder, and what it means for the write. */
 export const TRIGGER_LABELS: Record<TriggerEvent, string> = {
-  created: "is created",
-  beforeCreated: "is about to be created",
-  updated: "is updated",
-  beforeUpdated: "is about to be updated",
-  deleted: "is deleted",
-  beforeDeleted: "is about to be deleted",
+  get created() {
+    return tr("model.isCreated");
+  },
+  get beforeCreated() {
+    return tr("model.isAboutToBeCreated");
+  },
+  get updated() {
+    return tr("model.isUpdated");
+  },
+  get beforeUpdated() {
+    return tr("model.isAboutToBeUpdated");
+  },
+  get deleted() {
+    return tr("model.isDeleted");
+  },
+  get beforeDeleted() {
+    return tr("model.isAboutToBeDeleted");
+  },
 };
 
 export const TRIGGER_HINTS: Record<TriggerEvent, string> = {
-  created: "Runs after the record is written. The record already exists.",
-  beforeCreated: "Runs before the record is written, so it can still block the write.",
-  updated: "Runs after the change is saved.",
-  beforeUpdated: "Runs before the change is saved, so it can still block it.",
-  deleted: "Runs after the record is removed.",
-  beforeDeleted: "Runs before the record is removed, so it can still block it.",
+  get created() {
+    return tr("model.runsAfterTheRecordIsWritten");
+  },
+  get beforeCreated() {
+    return tr("model.runsBeforeTheRecordIsWritten");
+  },
+  get updated() {
+    return tr("model.runsAfterTheChangeIsSaved");
+  },
+  get beforeUpdated() {
+    return tr("model.runsBeforeTheChangeIsSaved");
+  },
+  get deleted() {
+    return tr("model.runsAfterTheRecordIsRemoved");
+  },
+  get beforeDeleted() {
+    return tr("model.runsBeforeTheRecordIsRemoved");
+  },
 };
 
 /** The hook name each trigger maps to on the generated service. */
@@ -104,17 +129,83 @@ export interface Trigger {
  * leaving an input that must stay blank to be correct.
  */
 export const OPERATORS = [
-  { id: "eq", label: "is", arity: 1 },
-  { id: "neq", label: "is not", arity: 1 },
-  { id: "gt", label: "is greater than", arity: 1 },
-  { id: "gte", label: "is greater than or equal to", arity: 1 },
-  { id: "lt", label: "is less than", arity: 1 },
-  { id: "lte", label: "is less than or equal to", arity: 1 },
-  { id: "contains", label: "contains", arity: 1 },
-  { id: "startsWith", label: "starts with", arity: 1 },
-  { id: "isEmpty", label: "is empty", arity: 0 },
-  { id: "isNotEmpty", label: "is not empty", arity: 0 },
-  { id: "changed", label: "changed", arity: 0 },
+  {
+    id: "eq",
+    get label() {
+      return tr("model.is");
+    },
+    arity: 1,
+  },
+  {
+    id: "neq",
+    get label() {
+      return tr("model.isNot");
+    },
+    arity: 1,
+  },
+  {
+    id: "gt",
+    get label() {
+      return tr("model.isGreaterThan");
+    },
+    arity: 1,
+  },
+  {
+    id: "gte",
+    get label() {
+      return tr("model.isGreaterThanOrEqualTo");
+    },
+    arity: 1,
+  },
+  {
+    id: "lt",
+    get label() {
+      return tr("model.isLessThan");
+    },
+    arity: 1,
+  },
+  {
+    id: "lte",
+    get label() {
+      return tr("model.isLessThanOrEqualTo");
+    },
+    arity: 1,
+  },
+  {
+    id: "contains",
+    get label() {
+      return tr("model.contains");
+    },
+    arity: 1,
+  },
+  {
+    id: "startsWith",
+    get label() {
+      return tr("model.startsWith");
+    },
+    arity: 1,
+  },
+  {
+    id: "isEmpty",
+    get label() {
+      return tr("model.isEmpty");
+    },
+    arity: 0,
+  },
+  {
+    id: "isNotEmpty",
+    get label() {
+      return tr("model.isNotEmpty");
+    },
+    arity: 0,
+  },
+  {
+    id: "changed",
+    get label() {
+      return tr("model.changed");
+    },
+    arity: 0,
+  },
 ] as const;
 
 export type OperatorId = (typeof OPERATORS)[number]["id"];
@@ -148,21 +239,45 @@ export interface Condition {
  * want to happen" rather than "which node class is this".
  */
 export const STEP_LABELS: Record<StepType, string> = {
-  Decision: "Look up a rule table",
-  CreateEntity: "Create a record",
-  UpdateEntity: "Update a field",
-  DeleteEntity: "Delete a record",
-  Formula: "Work out a value",
-  REST: "Call a web service",
+  get Decision() {
+    return tr("model.lookUpARuleTable");
+  },
+  get CreateEntity() {
+    return tr("model.createARecord");
+  },
+  get UpdateEntity() {
+    return tr("model.updateAField");
+  },
+  get DeleteEntity() {
+    return tr("model.deleteARecord");
+  },
+  get Formula() {
+    return tr("model.workOutAValue");
+  },
+  get REST() {
+    return tr("model.callAWebService");
+  },
 };
 
 export const STEP_HINTS: Record<StepType, string> = {
-  Decision: "Ask a table of rules for an answer, then use it in a later step.",
-  CreateEntity: "Insert a row and remember its id for later steps.",
-  UpdateEntity: "Write one field, on this record or a related one.",
-  DeleteEntity: "Soft delete by default, so the audit trail still resolves.",
-  Formula: "Set, copy, add, subtract, multiply or divide.",
-  REST: "POST to an external URL and keep the response.",
+  get Decision() {
+    return tr("model.askATableOfRulesFor");
+  },
+  get CreateEntity() {
+    return tr("model.insertARowAndRememberIts");
+  },
+  get UpdateEntity() {
+    return tr("model.writeOneFieldOnThisRecord");
+  },
+  get DeleteEntity() {
+    return tr("model.softDeleteByDefaultSoThe");
+  },
+  get Formula() {
+    return tr("model.setCopyAddSubtractMultiplyOr");
+  },
+  get REST() {
+    return tr("model.postToAnExternalUrlAnd");
+  },
 };
 
 /** A single glyph per step type. Kept text so it renders without an icon font. */
@@ -321,19 +436,45 @@ export const HOOK_EVENTS = [
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 
 export const HOOK_EVENT_HINTS: Record<HookEvent, string> = {
-  beforeCreate: "Runs before a record is written — hash a password, set a default.",
-  afterCreate: "Runs once the record exists — send a welcome email, emit an event.",
-  beforeUpdate: "Validate or transform before the write.",
-  afterUpdate: "Audit the change, invalidate a cache.",
-  beforeDelete: "Block the delete if the record is still referenced.",
-  afterDelete: "Clean up related rows or files.",
-  beforeRead: "Guard a single-record read.",
-  afterRead: "Redact or enrich a record on the way out.",
-  beforeQuery: "Scope the query — tenant filters, injected conditions.",
-  afterQuery: "Post-process the rows that came back.",
-  beforeList: "Adjust filtering, sorting or pagination.",
-  afterList: "Post-process a page of results.",
-  customValidate: "Cross-field or business validation on any write.",
+  get beforeCreate() {
+    return tr("model.runsBeforeARecordIsWritten");
+  },
+  get afterCreate() {
+    return tr("model.runsOnceTheRecordExistsSend");
+  },
+  get beforeUpdate() {
+    return tr("model.validateOrTransformBeforeTheWrite");
+  },
+  get afterUpdate() {
+    return tr("model.auditTheChangeInvalidateACache");
+  },
+  get beforeDelete() {
+    return tr("model.blockTheDeleteIfTheRecord");
+  },
+  get afterDelete() {
+    return tr("model.cleanUpRelatedRowsOrFiles");
+  },
+  get beforeRead() {
+    return tr("model.guardASingleRecordRead");
+  },
+  get afterRead() {
+    return tr("model.redactOrEnrichARecordOn");
+  },
+  get beforeQuery() {
+    return tr("model.scopeTheQueryTenantFiltersInjected");
+  },
+  get afterQuery() {
+    return tr("model.postProcessTheRowsThatCame");
+  },
+  get beforeList() {
+    return tr("model.adjustFilteringSortingOrPagination");
+  },
+  get afterList() {
+    return tr("model.postProcessAPageOfResults");
+  },
+  get customValidate() {
+    return tr("model.crossFieldOrBusinessValidationOn");
+  },
 };
 
 /**
@@ -435,10 +576,10 @@ export function emptyAutomation(entity: string, kind: AutomationKind = "automati
     id: newId("auto"),
     name:
       kind === "hook"
-        ? "Untitled process"
+        ? tr("model.untitledProcess")
         : kind === "saga"
-          ? "Untitled process"
-          : "Untitled automation",
+          ? tr("model.untitledProcess")
+          : tr("model.untitledAutomation"),
     kind,
     trigger: { entity, event: "created" },
     conditions: [],
@@ -471,8 +612,8 @@ export function newLoop(existing: Loop[]): Loop {
 export function describeLoop(loop: Loop): string {
   const check = loop.condition.field
     ? describeCondition(loop.condition)
-    : "a check that is not set yet";
-  return `Repeat while ${check}`;
+    : tr("model.aCheckThatIsNotSet");
+  return tr("model.repeatWhile", { check: check });
 }
 
 export function newStep(type: StepType): AutomationStep {
@@ -505,15 +646,18 @@ function defaultResultName(type: StepType): string {
 
 /** The trigger line, as the WHEN card shows it. */
 export function describeTrigger(t: Trigger): string {
-  return `${article(t.entity)} ${t.entity} ${TRIGGER_LABELS[t.event] ?? t.event}`;
+  return tr(withArticle(t.entity) ? "model.triggerAn" : "model.triggerA", {
+    entity: t.entity,
+    event: TRIGGER_LABELS[t.event] ?? t.event,
+  });
 }
 
 /** One condition, as the IF card shows it. */
 export function describeCondition(c: Condition): string {
   const op = operatorLabel(c.operator);
   return operatorArity(c.operator) === 0
-    ? `${c.field || "a field"} ${op}`
-    : `${c.field || "a field"} ${op} ${c.value || "…"}`;
+    ? `${c.field || tr("model.aField")} ${op}`
+    : `${c.field || tr("model.aField")} ${op} ${c.value || "…"}`;
 }
 
 /** One step, as the THEN card shows it. */
@@ -521,17 +665,24 @@ export function describeStep(s: AutomationStep): string {
   const p = s.props;
   switch (s.type) {
     case "Decision":
-      return `Look up ${p.ruleTable || "a rule table"}${s.resultName ? ` → ${s.resultName}` : ""}`;
+      return tr("model.lookUp", {
+        ruleTable: p.ruleTable || tr("model.aRuleTable"),
+        resultName: s.resultName ? ` → ${s.resultName}` : "",
+      });
     case "CreateEntity":
-      return `Create ${article(p.entity || "record")} ${p.entity || "record"}${
-        s.resultName ? ` → ${s.resultName}` : ""
-      }`;
+      return tr(withArticle(p.entity || tr("model.record")) ? "model.createAn" : "model.createA", {
+        entity: p.entity || tr("model.record"),
+        resultName: s.resultName ? ` → ${s.resultName}` : "",
+      });
     case "UpdateEntity":
-      return `Set ${p.entity && p.field ? `${p.entity}.${p.field}` : p.field || "a field"} to ${
-        p.value || "…"
-      }`;
+      return tr("model.setTo", {
+        field: p.entity && p.field ? `${p.entity}.${p.field}` : p.field || tr("model.aField"),
+        value: p.value || "…",
+      });
     case "DeleteEntity":
-      return `Delete ${article(p.entity || "record")} ${p.entity || "record"}`;
+      return tr(withArticle(p.entity || tr("model.record")) ? "model.deleteAn" : "model.deleteA", {
+        entity: p.entity || tr("model.record"),
+      });
     case "Formula":
       return `${p.operation || "Set"} ${p.left || "…"}${p.right ? ` and ${p.right}` : ""}${
         s.resultName ? ` → ${s.resultName}` : ""
@@ -545,8 +696,9 @@ export function describeStep(s: AutomationStep): string {
   }
 }
 
-function article(word: string): string {
-  return /^[aeiou]/i.test(word) ? "an" : "a";
+/** Does English put "an" before this word rather than "a"? Each form is its own sentence. */
+function withArticle(word: string): boolean {
+  return /^[aeiou]/i.test(word);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -643,10 +795,10 @@ export function validateAutomation(automation: Automation): Problem[] {
   const problems: Problem[] = [];
 
   if (!automation.name.trim()) {
-    problems.push({ target: "name", message: "Give the automation a name." });
+    problems.push({ target: "name", message: tr("model.giveTheAutomationAName") });
   }
   if (!automation.trigger.entity.trim()) {
-    problems.push({ target: "trigger", message: "Pick the record type this watches." });
+    problems.push({ target: "trigger", message: tr("model.pickTheRecordTypeThisWatches") });
   }
 
   // A hook workflow starts from one or more lifecycle rungs. It has no single
@@ -654,27 +806,27 @@ export function validateAutomation(automation: Automation): Problem[] {
   // conditions and steps the author added after them.
   if (automation.kind === "hook") {
     if (automation.hooks.length === 0) {
-      problems.push({ target: "hooks", message: "Add at least one lifecycle step." });
+      problems.push({ target: "hooks", message: tr("model.addAtLeastOneLifecycleStep") });
     }
     const seen = new Set<string>();
     for (const hook of automation.hooks) {
       if (automation.onStatus && !/update/i.test(hook.event)) {
         problems.push({
           target: hook.id,
-          message: `${hook.event} cannot be bound to a status: a move is an update, so only before-update and after-update steps can.`,
+          message: tr("model.cannotBeBoundToAStatus", { event: hook.event }),
         });
       }
       if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(hook.handler)) {
         problems.push({
           target: hook.id,
-          message: `"${hook.handler || "(unnamed)"}" is not a valid handler name — letters, digits and underscore, not starting with a digit.`,
+          message: tr("model.isNotAValidHandlerName", { handler: hook.handler || "(unnamed)" }),
         });
       }
       const key = `${hook.event}:${hook.handler}`;
       if (seen.has(key)) {
         problems.push({
           target: hook.id,
-          message: `${hook.event} ${hook.handler} is listed twice, so it would run twice.`,
+          message: tr("model.isListedTwiceSoItWould", { event: hook.event, handler: hook.handler }),
         });
       }
       seen.add(key);
@@ -683,11 +835,14 @@ export function validateAutomation(automation: Automation): Problem[] {
 
   for (const c of automation.conditions) {
     if (!c.field.trim()) {
-      problems.push({ target: c.id, message: "This check does not say which field to look at." });
+      problems.push({ target: c.id, message: tr("model.thisCheckDoesNotSayWhich") });
     } else if (operatorArity(c.operator) === 1 && !c.value.trim()) {
       problems.push({
         target: c.id,
-        message: `"${c.field} ${operatorLabel(c.operator)}" needs a value to compare against.`,
+        message: tr("model.needsAValueToCompareAgainst", {
+          field: c.field,
+          operator: operatorLabel(c.operator),
+        }),
       });
     }
   }
@@ -695,7 +850,7 @@ export function validateAutomation(automation: Automation): Problem[] {
   // A hook's rungs are what it does, so an empty step list is not a problem
   // there the way it is for an automation — but steps it does carry are checked.
   if (automation.kind !== "hook" && automation.steps.length === 0) {
-    problems.push({ target: "steps", message: "Add at least one thing for this to do." });
+    problems.push({ target: "steps", message: tr("model.addAtLeastOneThingFor") });
   }
 
   const named = new Set<string>();
@@ -716,7 +871,7 @@ export function validateAutomation(automation: Automation): Problem[] {
         if (entity && entity !== automation.trigger.entity && !(step.props.target ?? "").trim()) {
           problems.push({
             target: step.id,
-            message: `Step ${i + 1} writes a ${entity} but does not say which one. Set Which record.`,
+            message: tr("model.stepWritesAButDoesNot", { i: i + 1, entity: entity }),
           });
         }
         continue;
@@ -742,14 +897,14 @@ export function validateAutomation(automation: Automation): Problem[] {
         if (left && op === "set" && isReference) {
           problems.push({
             target: step.id,
-            message: `Step ${i + 1} sets a value from ${left}. "set" stores text as written — choose "copy" to take a value from the run.`,
+            message: tr("model.stepSetsAValueFromSet", { i: i + 1, left: left }),
           });
           continue;
         }
         if (left && op === "copy" && !isReference) {
           problems.push({
             target: step.id,
-            message: `Step ${i + 1} copies "${left}", which is not a value from the run. Use a reference such as {{record.field}}, or choose "set" to store the text as written.`,
+            message: tr("model.stepCopiesWhichIsNotA", { i: i + 1, left: left }),
           });
           continue;
         }
@@ -757,7 +912,7 @@ export function validateAutomation(automation: Automation): Problem[] {
       if (!(step.props[field] ?? "").trim()) {
         problems.push({
           target: step.id,
-          message: `Step ${i + 1} is missing ${humanField(field)}.`,
+          message: tr("model.stepIsMissing", { i: i + 1, field: humanField(field) }),
         });
       }
     }
@@ -765,7 +920,7 @@ export function validateAutomation(automation: Automation): Problem[] {
       if (named.has(step.resultName)) {
         problems.push({
           target: step.id,
-          message: `Two steps both save their answer as "${step.resultName}". Rename one.`,
+          message: tr("model.twoStepsBothSaveTheirAnswer", { resultName: step.resultName }),
         });
       }
       named.add(step.resultName);
@@ -777,7 +932,7 @@ export function validateAutomation(automation: Automation): Problem[] {
     if (members.length === 0) {
       problems.push({
         target: loop.id,
-        message: `Repeat ${loop.id} has no steps in it. Add one, or remove the repeat.`,
+        message: tr("model.repeatHasNoStepsInIt", { id: loop.id }),
       });
       continue;
     }
@@ -785,7 +940,7 @@ export function validateAutomation(automation: Automation): Problem[] {
     if (!loopIsContiguous(automation, loop.id)) {
       problems.push({
         target: loop.id,
-        message: `The steps in repeat ${loop.id} have something else between them. Move them together.`,
+        message: tr("model.theStepsInRepeatHaveSomething", { id: loop.id }),
       });
     }
 
@@ -793,12 +948,15 @@ export function validateAutomation(automation: Automation): Problem[] {
     if (!check.field.trim()) {
       problems.push({
         target: loop.id,
-        message: `Repeat ${loop.id} does not say what to check, so it would never stop.`,
+        message: tr("model.repeatDoesNotSayWhatTo", { id: loop.id }),
       });
     } else if (operatorArity(check.operator) === 1 && !check.value.trim()) {
       problems.push({
         target: loop.id,
-        message: `"${check.field} ${operatorLabel(check.operator)}" needs a value to compare against.`,
+        message: tr("model.needsAValueToCompareAgainst", {
+          field: check.field,
+          operator: operatorLabel(check.operator),
+        }),
       });
     }
 
@@ -806,19 +964,22 @@ export function validateAutomation(automation: Automation): Problem[] {
     if (!max) {
       problems.push({
         target: loop.id,
-        message: `Say how many passes ${loop.id} may run before it gives up. There is no default.`,
+        message: tr("model.sayHowManyPassesMayRun", { id: loop.id }),
       });
     } else {
       const n = Number(max);
       if (!Number.isInteger(n)) {
         problems.push({
           target: loop.id,
-          message: `"${max}" is not a whole number of passes for repeat ${loop.id}.`,
+          message: tr("model.isNotAWholeNumberOf", { max: max, id: loop.id }),
         });
       } else if (n < LOOP_MIN_PASSES) {
         problems.push({
           target: loop.id,
-          message: `Repeat ${loop.id} must be allowed at least ${LOOP_MIN_PASSES} pass.`,
+          message: tr("model.repeatMustBeAllowedAtLeast", {
+            id: loop.id,
+            LOOP_MIN_PASSES: LOOP_MIN_PASSES,
+          }),
         });
       }
     }
@@ -829,10 +990,11 @@ export function validateAutomation(automation: Automation): Problem[] {
     if (check.field.trim() && !membersCanChange(members, check.field)) {
       problems.push({
         target: loop.id,
-        message:
-          `Nothing inside repeat ${loop.id} changes "${check.field}", so the check will ` +
-          `read the same every pass. Add a step that updates it, or the repeat will run ` +
-          `until it is cut off at its limit of ${loop.maxPasses || "?"} passes.`,
+        message: tr("model.nothingInsideRepeatChanges", {
+          id: loop.id,
+          field: check.field,
+          maxPasses: loop.maxPasses || "?",
+        }),
       });
     }
   }
@@ -860,23 +1022,23 @@ function membersCanChange(members: AutomationStep[], field: string): boolean {
 function humanField(field: string): string {
   switch (field) {
     case "ruleTable":
-      return "a rule table to look up";
+      return tr("model.aRuleTableToLookUp");
     case "entity":
-      return "a record type";
+      return tr("model.aRecordType");
     case "field":
-      return "a field to write";
+      return tr("model.aFieldToWrite");
     case "value":
-      return "a value to write";
+      return tr("model.aValueToWrite");
     case "operation":
-      return "an operation";
+      return tr("model.anOperation");
     case "left":
-      return "a value to work from";
+      return tr("model.aValueToWorkFrom");
     case "url":
-      return "a URL";
+      return tr("model.aUrl");
     case "method":
-      return "a method";
+      return tr("model.aMethod");
     case "target":
-      return "a record to delete";
+      return tr("model.aRecordToDelete");
     default:
       return field;
   }
@@ -1056,7 +1218,7 @@ function serializeHookWorkflow(a: Automation): string {
 /** The `%%workflow` directive names an identifier, not a title. */
 function pascalName(value: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9]+/g, " ").trim();
-  if (!cleaned) return "Workflow";
+  if (!cleaned) return tr("model.workflow");
   return cleaned
     .split(" ")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -1124,7 +1286,7 @@ export function serializeAutomation(a: Automation, options: SerializeOptions = {
   const startLabel =
     a.kind === "saga"
       ? a.sagaTrigger === "rule"
-        ? `${a.trigger.entity} — a rule decides`
+        ? tr("model.aRuleDecides", { entity: a.trigger.entity })
         : `${a.trigger.entity} ${SAGA_OPERATION_LABELS[a.sagaOperation ?? "CREATE"]}`
       : `${a.trigger.entity} ${TRIGGER_LABELS[a.trigger.event]}`;
   lines.push(`  start([${startLabel}])`);
@@ -1151,7 +1313,7 @@ export function serializeAutomation(a: Automation, options: SerializeOptions = {
         const loop = loopsOf(a).find((l) => l.id === openLoop);
         // A `subgraph` is real Mermaid, so the repeat is visible to any
         // renderer rather than being knowable only from the directives.
-        lines.push(`  subgraph ${openLoop}[${loop ? describeLoop(loop) : "Repeat"}]`);
+        lines.push(`  subgraph ${openLoop}[${loop ? describeLoop(loop) : tr("model.repeat")}]`);
         ids.push(openLoop);
       }
     }
@@ -1189,10 +1351,18 @@ export function serializeAutomation(a: Automation, options: SerializeOptions = {
  */
 /** How each operation reads on a saga's start node. */
 const SAGA_OPERATION_LABELS: Record<string, string> = {
-  CREATE: "is created",
-  UPDATE: "is updated",
-  DELETE: "is deleted",
-  ALL: "is written",
+  get CREATE() {
+    return tr("model.isCreated");
+  },
+  get UPDATE() {
+    return tr("model.isUpdated");
+  },
+  get DELETE() {
+    return tr("model.isDeleted");
+  },
+  get ALL() {
+    return tr("model.isWritten");
+  },
 };
 
 const SAGA_OPERATION_EVENTS: Record<string, TriggerEvent> = {

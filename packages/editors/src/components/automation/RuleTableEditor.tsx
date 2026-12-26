@@ -24,6 +24,7 @@ import {
   KNOWN_OUTPUT_FIELDS,
   newRowId,
 } from "../../lib/workflow/bpmn-model";
+import { tr, trRich } from "../../i18n/translate";
 
 const cellClass =
   "w-full min-w-[80px] rounded-md border border-input bg-card px-2 py-1.5 text-[13px] focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/10";
@@ -146,12 +147,11 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
       blank >= 0
         ? {
             level: "warn",
-            message: `Row ${blank + 1} has no check, so its action runs on every record.`,
+            message: tr("ruleTableEditor.rowHasNoCheckSoIts", { blank: blank + 1 }),
           }
         : {
             level: "ok",
-            message:
-              "Each row runs on its own when its check fits. A record that no row fits passes untouched.",
+            message: tr("ruleTableEditor.eachRowRunsOnItsOwn"),
           },
     ];
   }
@@ -161,11 +161,10 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
 
   notes.push(
     hasCatchAll
-      ? { level: "ok", message: "Every combination of inputs reaches a row. No gaps." }
+      ? { level: "ok", message: tr("ruleTableEditor.everyCombinationOfInputsReachesA") }
       : {
           level: "warn",
-          message:
-            "No catch-all row. If nothing fits, this table returns no answer and the step produces nothing. Add a row with every check left blank.",
+          message: tr("ruleTableEditor.noCatchAllRowIfNothing"),
         }
   );
 
@@ -182,7 +181,11 @@ export function checkCoverage(table: DecisionTable): CoverageNote[] {
       if (shadowed) {
         notes.push({
           level: "warn",
-          message: `Row ${i + 1} already covers everything row ${j + 1} does, so row ${j + 1} can never fire. Reorder if that is not what you meant.`,
+          message: tr("ruleTableEditor.rowAlreadyCoversEverythingRowDoes", {
+            i: i + 1,
+            j: j + 1,
+            j2: j + 1,
+          }),
         });
         return notes;
       }
@@ -269,7 +272,7 @@ export function RuleTableEditor({
     const prefix = side === "inputs" ? "i" : "o";
     const col: DecisionColumn = {
       id: `${prefix}${Date.now().toString(36)}`,
-      name: side === "inputs" ? "New input" : "New outcome",
+      name: side === "inputs" ? tr("ruleTableEditor.newInput") : tr("ruleTableEditor.newOutcome"),
       field: "",
     };
     onChange({ ...table, [side]: [...table[side], col] });
@@ -299,34 +302,34 @@ export function RuleTableEditor({
         <h1 className="text-xl font-bold tracking-tight">{name}</h1>
         {usedBy.length > 0 ? (
           <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-            Used by {usedBy.length} automation{usedBy.length === 1 ? "" : "s"}
+            {tr("ruleTableEditor.usedBy", { count: usedBy.length })}
           </span>
         ) : null}
       </div>
       <p className="mb-4 mt-1 text-[13px] text-muted-foreground">
         {collect
-          ? "Every row whose check fits runs its action. Rows are not alternatives, and their order does not change which ones run."
-          : "Rows are read top to bottom. The first row where every check fits is the answer."}
+          ? tr("ruleTableEditor.everyRowWhoseCheckFitsRuns")
+          : tr("ruleTableEditor.rowsAreReadTopToBottom")}
       </p>
 
       {/* the table's declaration, as a sentence */}
       <div className="mb-4 rounded-xl border border-border bg-card px-4 py-3.5 text-[15px] leading-loose">
-        Given{" "}
+        {tr("ruleTableEditor.given")}{" "}
         {table.inputs.map((c, i) => (
           <span key={c.id}>
             {i > 0 ? " and " : ""}
             {collect && !c.field ? (
               // Its cells are whole-record checks; giving it a field would
               // turn each into an equality test against that one field.
-              <b className="mx-0.5">the record</b>
+              <b className="mx-0.5">{tr("ruleTableEditor.theRecord")}</b>
             ) : entityFields.length > 0 ? (
               <select
-                aria-label={`Input ${i + 1} field`}
+                aria-label={tr("ruleTableEditor.inputField", { i: i + 1 })}
                 value={c.field}
                 onChange={(e) => setColumn("inputs", c.id, { field: e.target.value })}
                 className="mx-0.5 w-[9.5rem] rounded-md border border-border bg-muted px-2 py-1 text-sm font-semibold focus-visible:outline-none focus-visible:border-primary"
               >
-                <option value="">— pick field —</option>
+                <option value="">{tr("ruleTableEditor.pickField")}</option>
                 {fieldOptions.map((f) => (
                   <option key={f.value} value={f.value}>
                     {f.label}
@@ -335,7 +338,7 @@ export function RuleTableEditor({
               </select>
             ) : (
               <input
-                aria-label={`Input ${i + 1} field`}
+                aria-label={tr("ruleTableEditor.inputField", { i: i + 1 })}
                 value={c.field}
                 onChange={(e) => setColumn("inputs", c.id, { field: e.target.value })}
                 placeholder="Customer.tier"
@@ -344,17 +347,17 @@ export function RuleTableEditor({
             )}
           </span>
         ))}
-        , decide{" "}
+        {tr("ruleTableEditor.decide")}{" "}
         {table.outputs.map((c, i) => (
           <span key={c.id}>
             {i > 0 ? " and " : ""}
             <select
-              aria-label={`Outcome ${i + 1} field`}
+              aria-label={tr("ruleTableEditor.outcomeField", { i: i + 1 })}
               value={c.field}
               onChange={(e) => setColumn("outputs", c.id, { field: e.target.value })}
               className="mx-0.5 w-[9.5rem] rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:border-primary"
             >
-              <option value="">— pick output —</option>
+              <option value="">{tr("ruleTableEditor.pickOutput")}</option>
               {KNOWN_OUTPUT_FIELDS.map((f) => (
                 <option key={f.field} value={f.field}>
                   {f.label}
@@ -371,7 +374,7 @@ export function RuleTableEditor({
             onClick={() => addColumn("inputs")}
             className="ml-3 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            ＋ input
+            {tr("ruleTableEditor.input")}
           </button>
         )}
         <button
@@ -379,7 +382,7 @@ export function RuleTableEditor({
           onClick={() => addColumn("outputs")}
           className="ml-2 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          ＋ outcome
+          {tr("ruleTableEditor.outcome")}
         </button>
       </div>
 
@@ -392,13 +395,13 @@ export function RuleTableEditor({
                 colSpan={table.inputs.length}
                 className="border-b border-border bg-muted/40 px-3 py-2 text-center text-[10.5px] font-bold uppercase tracking-[0.1em] text-blue-600 dark:text-blue-400"
               >
-                ◇ When all of these fit
+                {tr("ruleTableEditor.whenAllOfTheseFit")}
               </th>
               <th
                 colSpan={table.outputs.length}
                 className="border-b border-l-2 border-border px-3 py-2 text-center text-[10.5px] font-bold uppercase tracking-[0.1em] text-primary"
               >
-                ▸ The answer is
+                {tr("ruleTableEditor.theAnswerIs")}
               </th>
               <th className="w-10 border-b border-border bg-muted/40" />
             </tr>
@@ -440,13 +443,16 @@ export function RuleTableEditor({
                       colSpan={table.inputs.length}
                       className="border-b border-border px-3 py-2 italic text-muted-foreground"
                     >
-                      Otherwise — nothing above fit
+                      {tr("ruleTableEditor.otherwiseNothingAboveFit")}
                     </td>
                   ) : (
                     table.inputs.map((c) => (
                       <td key={c.id} className="border-b border-border px-2 py-2">
                         <input
-                          aria-label={`Row ${rowIndex + 1}, ${inputLabel(c)}`}
+                          aria-label={tr("ruleTableEditor.row", {
+                            rowIndex: rowIndex + 1,
+                            c: inputLabel(c),
+                          })}
                           className={cellClass}
                           value={row[c.id] ?? ""}
                           onChange={(e) => setCell(rowIndex, c.id, e.target.value)}
@@ -465,7 +471,10 @@ export function RuleTableEditor({
                       >
                         {opts ? (
                           <select
-                            aria-label={`Row ${rowIndex + 1}, ${c.field || c.name} answer`}
+                            aria-label={tr("ruleTableEditor.rowAnswer", {
+                              rowIndex: rowIndex + 1,
+                              field: c.field || c.name,
+                            })}
                             className={cn(
                               cellClass,
                               "border-primary/30 bg-primary/5 font-semibold text-primary"
@@ -473,7 +482,7 @@ export function RuleTableEditor({
                             value={row[c.id] ?? ""}
                             onChange={(e) => setCell(rowIndex, c.id, e.target.value)}
                           >
-                            <option value="">— pick —</option>
+                            <option value="">{tr("ruleTableEditor.pick")}</option>
                             {opts.map((o) => (
                               <option key={o} value={o}>
                                 {o}
@@ -482,7 +491,10 @@ export function RuleTableEditor({
                           </select>
                         ) : (
                           <input
-                            aria-label={`Row ${rowIndex + 1}, ${c.field || c.name} answer`}
+                            aria-label={tr("ruleTableEditor.rowAnswer", {
+                              rowIndex: rowIndex + 1,
+                              field: c.field || c.name,
+                            })}
                             className={cn(
                               cellClass,
                               "border-primary/30 bg-primary/5 font-semibold text-primary"
@@ -499,7 +511,7 @@ export function RuleTableEditor({
                     <div className="flex items-center justify-center gap-1">
                       <button
                         type="button"
-                        aria-label={`Move row ${rowIndex + 1} up`}
+                        aria-label={tr("ruleTableEditor.moveRowUp", { rowIndex: rowIndex + 1 })}
                         onClick={() => moveRow(rowIndex, -1)}
                         disabled={rowIndex === 0}
                         className="inline-flex h-6 w-6 items-center justify-center rounded text-xs leading-none text-muted-foreground hover:bg-muted disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -508,7 +520,7 @@ export function RuleTableEditor({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Move row ${rowIndex + 1} down`}
+                        aria-label={tr("ruleTableEditor.moveRowDown", { rowIndex: rowIndex + 1 })}
                         onClick={() => moveRow(rowIndex, 1)}
                         disabled={rowIndex === table.rules.length - 1}
                         className="inline-flex h-6 w-6 items-center justify-center rounded text-xs leading-none text-muted-foreground hover:bg-muted disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -517,7 +529,7 @@ export function RuleTableEditor({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Remove row ${rowIndex + 1}`}
+                        aria-label={tr("ruleTableEditor.removeRow", { rowIndex: rowIndex + 1 })}
                         onClick={() => removeRow(rowIndex)}
                         className="inline-flex h-6 w-6 items-center justify-center rounded text-xs leading-none text-muted-foreground hover:bg-muted hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:text-red-400"
                       >
@@ -538,19 +550,19 @@ export function RuleTableEditor({
           onClick={addRow}
           className="rounded-lg border border-border bg-card px-3.5 py-2 text-[13px] font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          ＋ Add row
+          {tr("ruleTableEditor.addRow")}
         </button>
         <span className="text-[12.5px] text-muted-foreground">
           {collect
-            ? "A row with its check left blank runs on every record."
-            : "Move rows with ↑ ↓. A row with every check left blank is the catch-all — keep it last."}
+            ? tr("ruleTableEditor.aRowWithItsCheckLeft")
+            : tr("ruleTableEditor.moveRowsWithARowWith")}
         </span>
       </div>
 
       <div className="mt-5 grid gap-3.5 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-4">
           <h2 className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Test with values
+            {tr("ruleTableEditor.testWithValues")}
           </h2>
           <div className="mb-3 grid gap-2.5 sm:grid-cols-2">
             {testFields.map((f) => (
@@ -567,31 +579,35 @@ export function RuleTableEditor({
           {result.rowIndex === null ? (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               {collect
-                ? "No row fits these values, so the record passes and nothing runs."
-                : "No row fits these values, so this table would return nothing."}
+                ? tr("ruleTableEditor.noRowFitsTheseValuesSo")
+                : tr("ruleTableEditor.noRowFitsTheseValuesSo2")}
             </p>
           ) : collect ? (
             <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
               <p>
                 <b>
                   {result.matches.length === 1
-                    ? `Row ${result.rowIndex + 1} fits.`
-                    : `Rows ${result.matches.map((m) => m.rowIndex + 1).join(", ")} fit, and each runs.`}
+                    ? tr("ruleTableEditor.rowFits", { rowIndex: result.rowIndex + 1 })
+                    : tr("ruleTableEditor.rowsFitAndEachRuns", {
+                        rowIndex: result.matches.map((m) => m.rowIndex + 1).join(", "),
+                      })}
                 </b>
               </p>
               {result.matches.map((m) => (
                 <p key={m.rowIndex}>
-                  Row {m.rowIndex + 1}:{" "}
-                  {Object.entries(m.outputs)
-                    .filter(([, v]) => v)
-                    .map(([k, v]) => `${k} = ${v}`)
-                    .join(", ")}
+                  {trRich("ruleTableEditor.row2", {
+                    rowIndex: m.rowIndex + 1,
+                    v: Object.entries(m.outputs)
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => `${k} = ${v}`)
+                      .join(", "),
+                  })}
                 </p>
               ))}
             </div>
           ) : (
             <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <b>Row {result.rowIndex + 1} fits.</b>{" "}
+              <b>{trRich("ruleTableEditor.rowFits", { rowIndex: result.rowIndex + 1 })}</b>{" "}
               {/* A message usually ends in its own full stop; do not add a second. */}
               {Object.entries(result.outputs)
                 .map(([k, v]) => `${k} = ${v || "(empty)"}`)
@@ -603,7 +619,7 @@ export function RuleTableEditor({
 
         <section className="rounded-xl border border-border bg-card p-4">
           <h2 className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-            Coverage check
+            {tr("ruleTableEditor.coverageCheck")}
           </h2>
           {coverage.map((note) => (
             <p
@@ -622,7 +638,7 @@ export function RuleTableEditor({
           {usedBy.length > 0 ? (
             <>
               <h2 className="mb-2 mt-4 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                Where this is used
+                {tr("ruleTableEditor.whereThisIsUsed")}
               </h2>
               {usedBy.map((u) => (
                 <p key={`${u.name}-${u.where}`} className="text-[12.5px] leading-relaxed">
@@ -631,7 +647,7 @@ export function RuleTableEditor({
                 </p>
               ))}
               <p className="mt-2 text-[11.5px] text-muted-foreground">
-                Publishing a change affects all of them immediately.
+                {tr("ruleTableEditor.publishingAChangeAffectsAllOf")}
               </p>
             </>
           ) : null}

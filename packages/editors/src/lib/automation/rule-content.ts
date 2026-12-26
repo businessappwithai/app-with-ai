@@ -9,6 +9,7 @@
  */
 
 import { type DecisionRow, type DecisionTable, emptyDecisionTable } from "../workflow/bpmn-model";
+import { tr } from "../../i18n/translate";
 
 /** What the rules API round-trips. Kept loose because older rows vary. */
 export type StoredRuleContent = DecisionTable | Record<string, unknown>;
@@ -124,23 +125,25 @@ export function isJdmGraph(content: unknown): boolean {
  */
 export function validateStoredRuleContent(content: unknown): string[] {
   if (!content || typeof content !== "object") {
-    return ["The rule has no content. Add at least one row."];
+    return [tr("ruleContent.theRuleHasNoContentAdd")];
   }
 
   if (isDecisionTable(content)) {
     const table = content as DecisionTable;
     const problems: string[] = [];
-    if (table.inputs.length === 0) problems.push("Add at least one input column to test against.");
+    if (table.inputs.length === 0) problems.push(tr("ruleContent.addAtLeastOneInputColumn"));
     if (table.outputs.length === 0) {
-      problems.push("Add at least one outcome column — a table that decides nothing does nothing.");
+      problems.push(tr("ruleContent.addAtLeastOneOutcomeColumn"));
     }
-    if (table.rules.length === 0) problems.push("Add at least one row.");
+    if (table.rules.length === 0) problems.push(tr("ruleContent.addAtLeastOneRow"));
     // A `collect` table's field-less input reads the whole record (`%%action`).
     const named =
       table.hitPolicy === "collect" ? table.outputs : [...table.inputs, ...table.outputs];
     for (const column of named) {
       if (!String(column.field ?? "").trim()) {
-        problems.push(`Column "${column.name || column.id}" does not say which field it reads.`);
+        problems.push(
+          tr("ruleContent.columnDoesNotSayWhichField", { name: column.name || column.id })
+        );
       }
     }
     return problems;
@@ -148,9 +151,7 @@ export function validateStoredRuleContent(content: unknown): string[] {
 
   if (isJdmGraph(content)) return [];
 
-  return [
-    "The rule content is neither a decision table nor a decision graph. Build it in the rule table editor.",
-  ];
+  return [tr("ruleContent.theRuleContentIsNeitherA")];
 }
 
 /**

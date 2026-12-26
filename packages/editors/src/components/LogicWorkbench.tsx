@@ -31,6 +31,7 @@ import {
 } from "./eml/WorkflowEditor";
 import { WorkflowRules } from "./eml/WorkflowRules";
 import { HelpLink, HelpPanel } from "./help/HelpPanel";
+import { tr, trRich } from "../i18n/translate";
 
 /**
  * Rules and workflows, on one screen — the modelling tool's Logic step and every
@@ -378,7 +379,7 @@ export function LogicWorkbench({
       setSavedAt(new Date().toLocaleTimeString());
       return true;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save");
+      setError(saveError instanceof Error ? saveError.message : tr("logicWorkbench.couldNotSave"));
       return false;
     } finally {
       setIsSaving(false);
@@ -391,12 +392,12 @@ export function LogicWorkbench({
   /** The help page for whatever the editor is showing, and how to ask for it. */
   const editorHelp: { topic: HelpTopicId; label: string } =
     activeWorkflow?.kind === "state"
-      ? { topic: "status", label: "How status machines work" }
+      ? { topic: "status", label: tr("logicWorkbench.howStatusMachinesWork") }
       : activeWorkflow?.kind === "hook"
-        ? { topic: "lifecycle", label: "How lifecycle processes work" }
+        ? { topic: "lifecycle", label: tr("logicWorkbench.howLifecycleProcessesWork") }
         : activeWorkflow
-          ? { topic: "process", label: "How processes and their steps work" }
-          : { topic: "overview", label: "Which one should I use?" };
+          ? { topic: "process", label: tr("logicWorkbench.howProcessesAndTheirStepsWork") }
+          : { topic: "overview", label: tr("logicWorkbench.whichOneShouldIUse") };
 
   return (
     <div>
@@ -409,7 +410,7 @@ export function LogicWorkbench({
           className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
         >
           <BookOpen className="h-4 w-4" />
-          Help
+          {tr("logicWorkbench.help")}
         </button>
       </div>
 
@@ -430,7 +431,7 @@ export function LogicWorkbench({
       {loading ? (
         <div className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading the model…
+          {tr("logicWorkbench.loadingTheModel")}
         </div>
       ) : (
         // Side by side from md up; stacked on a phone, where a 256px rail left the editor a
@@ -440,7 +441,7 @@ export function LogicWorkbench({
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Rules ({rules.length})
+                  {trRich("logicWorkbench.rules", { rules: rules.length })}
                 </h2>
                 <button
                   type="button"
@@ -448,7 +449,7 @@ export function LogicWorkbench({
                   className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
                 >
                   <Plus className="h-3 w-3" />
-                  New rule
+                  {tr("logicWorkbench.newRule")}
                 </button>
               </div>
               <div className="space-y-1">
@@ -472,13 +473,13 @@ export function LogicWorkbench({
                     >
                       <span className="block truncate font-medium">{rule.title || rule.name}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">
-                        {rule.entity || "no entity"}
+                        {rule.entity || tr("logicWorkbench.noEntity")}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => removeRule(index)}
-                      aria-label={`Delete ${rule.name}`}
+                      aria-label={tr("logicWorkbench.delete", { name: rule.name })}
                       className="opacity-0 transition group-hover:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
@@ -487,7 +488,7 @@ export function LogicWorkbench({
                 ))}
                 {!rules.length && (
                   <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
-                    No rules yet.
+                    {tr("logicWorkbench.noRulesYet")}
                   </p>
                 )}
               </div>
@@ -496,7 +497,7 @@ export function LogicWorkbench({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Workflows ({workflows.length})
+                  {trRich("logicWorkbench.workflows", { workflows: workflows.length })}
                 </h2>
                 <button
                   type="button"
@@ -507,7 +508,7 @@ export function LogicWorkbench({
                   className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
                 >
                   <Plus className="h-3 w-3" />
-                  New workflow
+                  {tr("logicWorkbench.newWorkflow")}
                 </button>
               </div>
 
@@ -540,25 +541,25 @@ export function LogicWorkbench({
                             {workflow.title || workflow.name}
                           </span>
                           <span className="block truncate text-[11px] text-muted-foreground">
-                            {workflow.entity || "no entity"} ·{" "}
+                            {workflow.entity || tr("logicWorkbench.noEntity")} ·{" "}
                             {workflow.kind === "hook"
-                              ? `${hookCount} hook${hookCount === 1 ? "" : "s"}`
+                              ? tr("logicWorkbench.hooks", { count: hookCount })
                               : workflow.kind}
                           </span>
                         </span>
                       </button>
                       {lockedWorkflows?.has(workflow.key) ? (
                         <span
-                          title="Declared in the model"
+                          title={tr("logicWorkbench.declaredInTheModel")}
                           className="rounded border border-border px-1 text-[10px] uppercase tracking-wide text-muted-foreground"
                         >
-                          model
+                          {tr("logicWorkbench.model")}
                         </span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => removeWorkflow(index)}
-                          aria-label={`Delete ${workflow.name}`}
+                          aria-label={tr("logicWorkbench.delete", { name: workflow.name })}
                           className="opacity-0 transition group-hover:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
@@ -570,19 +571,19 @@ export function LogicWorkbench({
 
                 {!workflows.length && (
                   <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
-                    No workflows yet.
+                    {tr("logicWorkbench.noWorkflowsYet")}
                   </p>
                 )}
               </div>
 
               <div className="border-t border-border pt-3 text-[11px] text-muted-foreground">
-                Other kinds:{" "}
+                {tr("logicWorkbench.otherKinds")}{" "}
                 <button type="button" className="underline" onClick={() => addWorkflow("state")}>
-                  status machine
+                  {tr("logicWorkbench.statusMachine")}
                 </button>
                 {" · "}
                 <button type="button" className="underline" onClick={() => addWorkflow("saga")}>
-                  process
+                  {tr("logicWorkbench.process")}
                 </button>
               </div>
             </div>
@@ -592,7 +593,9 @@ export function LogicWorkbench({
             {activeRule ? (
               <>
                 <div className="mb-2 flex justify-end">
-                  <HelpLink onClick={() => openHelp("rules")}>How business rules work</HelpLink>
+                  <HelpLink onClick={() => openHelp("rules")}>
+                    {tr("logicWorkbench.howBusinessRulesWork")}
+                  </HelpLink>
                 </div>
                 <RuleEditor
                   key={activeRule.key}
@@ -625,8 +628,7 @@ export function LogicWorkbench({
                     role="note"
                     className="mb-3 rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground"
                   >
-                    {lockedNote ??
-                      "This workflow is declared in the model. Edit the model and generate again to change it."}
+                    {lockedNote ?? tr("logicWorkbench.thisWorkflowIsDeclaredInThe")}
                   </p>
                 )}
                 <div
@@ -699,7 +701,7 @@ export function LogicWorkbench({
           {savedAt && (
             <>
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Saved to the model at {savedAt}
+              {trRich("logicWorkbench.savedToTheModelAt", { savedAt: savedAt })}
             </>
           )}
         </div>
@@ -713,7 +715,7 @@ export function LogicWorkbench({
             className="flex items-center gap-1.5 rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-50"
           >
             {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save
+            {tr("logicWorkbench.save")}
           </button>
           {footerEnd?.({ save, busy: isSaving || loading })}
         </div>

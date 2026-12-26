@@ -17,6 +17,7 @@ import type { RuleDryRun } from "../../lib/eml/dry-run-types";
 import { convertFlowchartToTable } from "../../lib/eml/flowchart-to-table";
 import { sampleRecord, tableToGraph } from "../../lib/eml/rule-templates";
 import { RuleTryIt } from "./RuleTryIt";
+import { tr, trRich } from "../../i18n/translate";
 
 /**
  * One business rule — shown as a decision table, matching the rule editor in
@@ -214,25 +215,25 @@ export function RuleEditor({
     <>
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">Name</span>
+          <span className="mb-1 block text-xs font-medium">{tr("ruleEditor.name")}</span>
           <input
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
             value={rule.title ?? rule.name}
             onChange={(event) =>
               onChange({ title: event.target.value, name: slugifyRuleName(event.target.value) })
             }
-            placeholder="Sample expiry guard"
+            placeholder={tr("ruleEditor.sampleExpiryGuard")}
           />
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">Entity</span>
+          <span className="mb-1 block text-xs font-medium">{tr("ruleEditor.entity")}</span>
           <select
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
             value={rule.entity}
             onChange={(event) => onChange({ entity: event.target.value })}
           >
-            <option value="">Choose…</option>
+            <option value="">{tr("ruleEditor.choose")}</option>
             {entities.map((entity) => (
               <option key={entity.name} value={entity.name}>
                 {entity.name}
@@ -243,7 +244,7 @@ export function RuleEditor({
 
         {showPriority && (
           <label className="block">
-            <span className="mb-1 block text-xs font-medium">Priority</span>
+            <span className="mb-1 block text-xs font-medium">{tr("ruleEditor.priority")}</span>
             <input
               type="number"
               step={1}
@@ -262,11 +263,7 @@ export function RuleEditor({
         <>
           {authoredFlowchart && (
             <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <p>
-                This rule came from your model as a flowchart. It is shown here as the decision
-                table it describes; editing it will save that table. The Mermaid is unchanged until
-                then — open "Show EML" to read it.
-              </p>
+              <p>{tr("ruleEditor.thisRuleCameFromYourModel")}</p>
               {conversion.ok && conversion.notes.length > 0 && (
                 <ul className="mt-1 list-disc pl-4">
                   {conversion.notes.map((note) => (
@@ -278,7 +275,9 @@ export function RuleEditor({
           )}
           <Suspense
             fallback={
-              <div className="py-8 text-center text-sm text-muted-foreground">Loading editor…</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                {tr("ruleEditor.loadingEditor")}
+              </div>
             }
           >
             <GoRulesEditorPanel
@@ -307,7 +306,7 @@ export function RuleEditor({
           <div
             role="separator"
             tabIndex={0}
-            aria-label="Resize simulator panel"
+            aria-label={tr("ruleEditor.resizeSimulatorPanel")}
             aria-orientation="horizontal"
             aria-valuemin={MIN_GRAPH}
             aria-valuemax={MAX_GRAPH}
@@ -338,18 +337,17 @@ export function RuleEditor({
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {conversion.ok ? (
               <p>
-                This rule came from your model as a flowchart. It is saved exactly as it is here. It
-                can also be read as a table of{" "}
-                <strong>
-                  {conversion.table.rules.length} row
-                  {conversion.table.rules.length === 1 ? "" : "s"}
-                </strong>{" "}
-                that decides the same thing — convert it to edit it here.
+                {trRich("ruleEditor.thisRuleCameFromYourModel2", {
+                  strong: (
+                    <strong>
+                      {tr("ruleEditor.rows", { count: conversion.table.rules.length })}
+                    </strong>
+                  ),
+                })}
               </p>
             ) : (
               <p>
-                This rule came from your model as a flowchart, and it is saved exactly as it is
-                here. It cannot be read as a table: {conversion.reason}
+                {trRich("ruleEditor.thisRuleCameFromYourModel3", { reason: conversion.reason })}
               </p>
             )}
           </div>
@@ -370,10 +368,10 @@ export function RuleEditor({
                 onClick={() => onChange({ sourceFlowchart: undefined, table: conversion.table })}
                 className="mt-2 rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-medium text-amber-900"
               >
-                Convert to a decision table
+                {tr("ruleEditor.convertToADecisionTable")}
               </button>
               <p className="mt-1.5 text-[11.5px] text-amber-900/80">
-                Nothing is written until you save, and the table is shown before then.
+                {tr("ruleEditor.nothingIsWrittenUntilYouSave")}
               </p>
             </>
           ) : (
@@ -385,10 +383,10 @@ export function RuleEditor({
                 }
                 className="mt-2 rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-medium text-amber-900"
               >
-                Start an empty table instead
+                {tr("ruleEditor.startAnEmptyTableInstead")}
               </button>
               <p className="mt-1.5 text-[11.5px] text-amber-900/80">
-                This discards the flowchart above, so you would re-enter the logic by hand.
+                {tr("ruleEditor.thisDiscardsTheFlowchartAboveSo")}
               </p>
             </>
           )}
@@ -412,7 +410,9 @@ export function RuleEditor({
         className="mt-3 flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium"
       >
         <Code2 className="h-3.5 w-3.5" />
-        {showSource ? "Hide" : "Show"} EML
+        {trRich("ruleEditor.eml", {
+          Show: showSource ? tr("ruleEditor.hide") : tr("ruleEditor.show"),
+        })}
       </button>
 
       {showSource && (

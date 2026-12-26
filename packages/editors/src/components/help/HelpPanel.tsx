@@ -14,6 +14,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { HELP_TOPICS, type HelpTopicId, helpTopic } from "../../content/help";
 import { cn } from "../../lib/utils";
+import { tr } from "../../i18n/translate";
 
 /** Markdown elements, in this application's type and colour. */
 const MARKDOWN: Components = {
@@ -96,17 +97,17 @@ export function HelpPanel({ open, topic, onTopicChange, onClose }: HelpPanelProp
       {/* Backdrop — clicking outside closes the panel */}
       <div className="fixed inset-0 z-40 bg-black/20" aria-hidden="true" onClick={onClose} />
       <aside
-        aria-label="Help"
+        aria-label={tr("helpPanel.help")}
         className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-border bg-card shadow-2xl"
       >
         <header className="flex items-center gap-2 border-b border-border px-4 py-3">
           <BookOpen className="h-4 w-4 text-primary" />
-          <span className="text-sm font-semibold">Help</span>
+          <span className="text-sm font-semibold">{tr("helpPanel.help")}</span>
           <div className="flex-1" />
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close help"
+            aria-label={tr("helpPanel.closeHelp")}
             className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
@@ -115,7 +116,7 @@ export function HelpPanel({ open, topic, onTopicChange, onClose }: HelpPanelProp
 
         <div
           role="tablist"
-          aria-label="Help topics"
+          aria-label={tr("helpPanel.helpTopics")}
           className="flex flex-wrap gap-1 border-b border-border px-3 py-2"
         >
           {HELP_TOPICS.map((entry) => (

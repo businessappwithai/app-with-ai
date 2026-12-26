@@ -806,8 +806,8 @@ function NewWorkflowPage() {
                         onChange={(e) => setName(e.target.value)}
                         placeholder={
                           isState
-                            ? "e.g. Patient Admission Flow"
-                            : "e.g. Auto-assign Department"
+                            ? t("workflowNew.namePlaceholderStateFlow")
+                            : t("workflowNew.namePlaceholderWorkflow")
                         }
                         className="mt-1 border-2 border-border rounded-none"
                       />

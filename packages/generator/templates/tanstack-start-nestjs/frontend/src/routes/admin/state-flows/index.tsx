@@ -6,6 +6,7 @@
  * flow to the shared workflow-definition page and its StateFlowEditor.
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -40,7 +41,7 @@ import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { LIFECYCLES_QUERY_KEY } from "@/lib/use-lifecycles";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
-import { rich, t } from "@/lib/translate";
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/state-flows/")({
   component: StateFlowsListPage,
@@ -74,6 +75,7 @@ interface PaginatedWorkflows {
 const PAGE_SIZE = 25;
 
 function StateFlowsListPage() {
+  const operations = useOperationLabels();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -280,7 +282,7 @@ function StateFlowsListPage() {
                         )}
                         {item.description && (
                           <div className="text-xs text-muted-foreground/70 mt-0.5 truncate max-w-xs">
-                            {item.description}
+                            {operations.summary(item)}
                           </div>
                         )}
                       </td>
@@ -303,7 +305,7 @@ function StateFlowsListPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(item.updated_at ?? item.created_at).toLocaleDateString()}
+                        {new Date(item.updated_at ?? item.created_at).toLocaleDateString(formatLocale())}
                       </td>
                       <td className="px-4 py-3 text-end">
                         <div className="flex gap-1 justify-end">

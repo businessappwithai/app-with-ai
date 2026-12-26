@@ -506,9 +506,17 @@ async function writeI18n(
     ui: await source("frontend/src/i18n/ui.en.json"),
     api: module && module.slice(module.indexOf("{"), module.lastIndexOf("}") + 1),
   };
+  // The rule and workflow editors bring their own words, served with the screens'.
+  const editors = english.ui && (await source("frontend/src/editors/i18n/en.json"));
+
   for (const [name, text] of Object.entries(english)) {
     if (!text) continue;
     const words = parseMessages(text);
+    if (name === "ui" && editors) {
+      for (const [key, word] of Object.entries(parseMessages(editors))) {
+        words[`editors.${key}`] = word;
+      }
+    }
     const target = path.join(outputDir, "i18n", DEFAULT_LOCALE, `${name}.json`);
     const generated = path.join(outputDir, "model", "i18n", DEFAULT_LOCALE, `${name}.json`);
     const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);

@@ -10,6 +10,7 @@
 
 import { stateToken } from "./workflow-hooks";
 import { parseStateFlow } from "./workflow-flow";
+import { tr } from "../../i18n/translate";
 
 export interface SectionProblem {
   kind: "rule" | "workflow";
@@ -54,20 +55,27 @@ function statusProblems(workflows: readonly Named[]): SectionProblem[] {
       problems.push({
         kind: "workflow",
         index,
-        message: `Process "${label}" is bound to a status, but ${entity} has no status flow. Draw one, or remove the status.`,
+        message: tr("sectionProblems.processIsBoundToAStatus", { label: label, entity: entity }),
       });
     } else if (!entered.includes(wanted)) {
       problems.push({
         kind: "workflow",
         index,
-        message: `Process "${label}" is bound to "${status}", which no arrow in ${entity}'s status flow enters.`,
+        message: tr("sectionProblems.processIsBoundToWhichNo", {
+          label: label,
+          status: status,
+          entity: entity,
+        }),
       });
     }
-    if (workflow.kind === "saga" && (text(workflow.operation) !== "UPDATE" || workflow.trigger === "rule")) {
+    if (
+      workflow.kind === "saga" &&
+      (text(workflow.operation) !== "UPDATE" || workflow.trigger === "rule")
+    ) {
       problems.push({
         kind: "workflow",
         index,
-        message: `Process "${label}" is bound to a status, so it must start on "Updated" — a move is an update.`,
+        message: tr("sectionProblems.processIsBoundToAStatus2", { label: label }),
       });
     }
   });
@@ -80,17 +88,24 @@ export function sectionProblems(
 ): SectionProblem[] {
   const problems: SectionProblem[] = [];
   const check = (kind: SectionProblem["kind"], items: readonly Named[]) => {
-    const noun = kind === "rule" ? "Rule" : "Process";
+    const noun = kind === "rule" ? tr("sectionProblems.rule") : tr("sectionProblems.process");
     items.forEach((item, index) => {
       const label = text(item.title) || text(item.name);
       if (!label) {
-        problems.push({ kind, index, message: `${noun} ${index + 1} has no name.` });
+        problems.push({
+          kind,
+          index,
+          message: tr("sectionProblems.hasNoName", { noun: noun, index: index + 1 }),
+        });
       }
       if (!text(item.entity)) {
         problems.push({
           kind,
           index,
-          message: `${noun} "${label || index + 1}" has no entity. Choose the entity it runs on.`,
+          message: tr("sectionProblems.hasNoEntityChooseTheEntity", {
+            noun: noun,
+            label: label || index + 1,
+          }),
         });
       }
     });

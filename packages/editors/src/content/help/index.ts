@@ -17,6 +17,7 @@ import lifecycle from "./lifecycle.md?raw";
 import overview from "./overview.md?raw";
 import processSteps from "./process.md?raw";
 import status from "./status.md?raw";
+import { tr } from "../../i18n/translate";
 
 export type HelpTopicId = "overview" | "rules" | "lifecycle" | "status" | "process";
 
@@ -28,11 +29,41 @@ export interface HelpTopic {
 }
 
 export const HELP_TOPICS: readonly HelpTopic[] = [
-  { id: "overview", label: "Overview", markdown: overview },
-  { id: "rules", label: "Business rules", markdown: businessRules },
-  { id: "lifecycle", label: "Lifecycle", markdown: lifecycle },
-  { id: "status", label: "Status", markdown: status },
-  { id: "process", label: "Process", markdown: processSteps },
+  {
+    id: "overview",
+    get label() {
+      return tr("index.overview");
+    },
+    markdown: overview,
+  },
+  {
+    id: "rules",
+    get label() {
+      return tr("index.businessRules");
+    },
+    markdown: businessRules,
+  },
+  {
+    id: "lifecycle",
+    get label() {
+      return tr("index.lifecycle");
+    },
+    markdown: lifecycle,
+  },
+  {
+    id: "status",
+    get label() {
+      return tr("index.status");
+    },
+    markdown: status,
+  },
+  {
+    id: "process",
+    get label() {
+      return tr("index.process");
+    },
+    markdown: processSteps,
+  },
 ];
 
 export function helpTopic(id: HelpTopicId): HelpTopic {

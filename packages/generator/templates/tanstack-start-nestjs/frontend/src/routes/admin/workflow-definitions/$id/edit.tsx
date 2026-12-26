@@ -4,6 +4,8 @@
  * mermaid editor instead of the BPMN step view.
  */
 
+import { operationSentenceKey, useOperationLabels } from "@/lib/operation-label";
+import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -45,7 +47,7 @@ import {
 } from '@/components/ui/select';
 import { apiClient } from '@/lib/api-client';
 import { LIFECYCLES_QUERY_KEY } from '@/lib/use-lifecycles';
-import { rich, t } from '@/lib/translate';
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute('/admin/workflow-definitions/$id/edit')({
   component: WorkflowDefinitionDetail,
@@ -758,6 +760,7 @@ function StepConnector({ onAddRule }: { onAddRule?: () => void }) {
 
 /** Rule gate card — amber, links to the rule editor */
 function RuleGateCard({ rule }: { rule: LinkedRule }) {
+  const operations = useOperationLabels();
   const rowCount = countRuleRows(rule.jdmContent);
   // "Fee Invoice validation" now; "bus_fee_invoice_validation" in older databases.
   const isValidation = /[_ ]validation$/i.test(rule.ruleName);
@@ -773,7 +776,7 @@ function RuleGateCard({ rule }: { rule: LinkedRule }) {
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-sm">
               <span>{isValidation ? t('workflowEdit.validationCheck') : t('workflowEdit.ruleGate')}</span>
               <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
-                {rule.operation}
+                {operations.name(rule.operation, rule.entityName)}
               </Badge>
               {!rule.isActive && (
                 <Badge className="text-[10px] px-1.5 py-0 bg-muted text-muted-foreground border-border">
@@ -902,6 +905,8 @@ function StepCard({ step, index }: { step: BpmnStep; index: number }) {
 }
 
 function WorkflowDefinitionDetail() {
+  const operations = useOperationLabels();
+  const { data: ruleEntities } = useRuleEntities();
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1040,6 +1045,7 @@ function WorkflowDefinitionDetail() {
     );
   }
 
+  const entityName = ruleEntityLabel(ruleEntities, wf.entity_name);
   const steps = parseBpmn(wf.bpmn_xml);
   const recentRuns: any[] = runsData ?? [];
 
@@ -1082,7 +1088,7 @@ function WorkflowDefinitionDetail() {
                 )}
               </div>
               {wf.description && (
-                <p className="text-muted-foreground text-sm ms-8">{wf.description}</p>
+                <p className="text-muted-foreground text-sm ms-8">{operations.summary(wf)}</p>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -1235,11 +1241,11 @@ function WorkflowDefinitionDetail() {
               <Play className="h-5 w-5 text-yellow-400 shrink-0" />
               <div>
                 <div className="font-semibold text-background text-base">
-                  {rich('workflowEdit.whenRecordIs', {
-                    entity: <span className="text-yellow-300">{fmt(wf.entity_name)}</span>,
-                    operation: (
+                  {rich(operationSentenceKey(wf.operation), {
+                    entity: <span className="text-yellow-300">{entityName}</span>,
+                    status: (
                       <span className={`inline px-1.5 py-0.5 rounded text-xs font-bold ${opColor}`}>
-                        {wf.operation}D
+                        {operations.status(wf.operation, wf.entity_name)}
                       </span>
                     ),
                   })}
@@ -1258,7 +1264,7 @@ function WorkflowDefinitionDetail() {
             <div className="border border-amber-200/60 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/40 rounded-lg p-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-3">
                 <Shield className="h-3.5 w-3.5" />
-                {t('workflowEdit.ruleGatesFor', { entity: fmt(wf.entity_name), operation: wf.operation })}
+                {t('workflowEdit.ruleGatesFor', { entity: entityName, operation: operations.name(wf.operation, wf.entity_name) })}
                 <Link
                   to="/admin/rules"
                   className="ms-auto text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 hover:underline normal-case tracking-normal font-normal"
@@ -1325,7 +1331,7 @@ function WorkflowDefinitionDetail() {
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.entity')}</dt>
-                <dd className="font-medium text-foreground">{fmt(wf.entity_name)}</dd>
+                <dd className="font-medium text-foreground">{entityName}</dd>
               </div>
               {isStateFlow ? (
                 <>
@@ -1355,7 +1361,7 @@ function WorkflowDefinitionDetail() {
                     <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.triggerOperation')}</dt>
                     <dd>
                       <span className={`inline px-2 py-0.5 text-xs font-semibold border rounded ${opColor}`}>
-                        {wf.operation}
+                        {operations.name(wf.operation, wf.entity_name)}
                       </span>
                     </dd>
                   </div>
@@ -1378,16 +1384,16 @@ function WorkflowDefinitionDetail() {
               {wf.description && (
                 <div>
                   <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.description')}</dt>
-                  <dd className="text-foreground/80">{wf.description}</dd>
+                  <dd className="text-foreground/80">{operations.summary(wf)}</dd>
                 </div>
               )}
               <div>
                 <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.created2')}</dt>
-                <dd className="text-foreground/80">{new Date(wf.created_at).toLocaleDateString()}</dd>
+                <dd className="text-foreground/80">{new Date(wf.created_at).toLocaleDateString(formatLocale())}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.lastUpdated')}</dt>
-                <dd className="text-foreground/80">{new Date(wf.updated_at).toLocaleDateString()}</dd>
+                <dd className="text-foreground/80">{new Date(wf.updated_at).toLocaleDateString(formatLocale())}</dd>
               </div>
             </dl>
           </div>
@@ -1441,7 +1447,7 @@ function WorkflowDefinitionDetail() {
                         : <AlertCircle className="h-3.5 w-3.5 text-red-400" />}
                       <span className="font-mono text-muted-foreground">{run.entity_id?.slice(0, 8)}…</span>
                     </div>
-                    <span className="text-muted-foreground/70">{new Date(run.created_at).toLocaleDateString()}</span>
+                    <span className="text-muted-foreground/70">{new Date(run.created_at).toLocaleDateString(formatLocale())}</span>
                   </div>
                 ))}
               </div>

@@ -51,7 +51,7 @@ import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 import { CSV_EXPORT_LIMIT, csvFileName, downloadCsv, toCsv } from "@/lib/csv";
 import { computeValues } from "@/lib/field-compute";
 import { obscureValue } from "@/lib/field-values";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 import { referenceLabel } from "@/lib/utils";
 
 // ============================================================================
@@ -163,7 +163,7 @@ export function formatCellValue(value: unknown, referenceId: number): string {
       const numAmt = typeof value === "number" ? value : parseFloat(String(value));
       return isNaN(numAmt)
         ? String(value)
-        : numAmt.toLocaleString(undefined, {
+        : numAmt.toLocaleString(formatLocale(), {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           });
@@ -171,7 +171,7 @@ export function formatCellValue(value: unknown, referenceId: number): string {
 
     case REFERENCE_TYPE.INTEGER: {
       const numInt = typeof value === "number" ? value : parseInt(String(value), 10);
-      return isNaN(numInt) ? String(value) : numInt.toLocaleString();
+      return isNaN(numInt) ? String(value) : numInt.toLocaleString(formatLocale());
     }
 
     case REFERENCE_TYPE.TEXT: {

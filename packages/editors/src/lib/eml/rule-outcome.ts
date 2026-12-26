@@ -8,14 +8,10 @@
  * a rule that works and simply did not match — so the Try-it panel says which.
  */
 
+import { tr } from "../../i18n/translate";
+
 export type OutcomeKind =
-  | "blocks"
-  | "workflow"
-  | "changes"
-  | "notifies"
-  | "cascade"
-  | "nothing"
-  | "problem";
+  "blocks" | "workflow" | "changes" | "notifies" | "cascade" | "nothing" | "problem";
 
 export interface Outcome {
   kind: OutcomeKind;
@@ -50,50 +46,63 @@ function describeRow(row: Row): Outcome {
     case "prevent":
       return {
         kind: "blocks",
-        text: message ? `Blocks the write: “${message}”` : "Blocks the write (no message given).",
+        text: message
+          ? tr("ruleOutcome.blocksTheWrite", { message: message })
+          : tr("ruleOutcome.blocksTheWriteNoMessageGiven"),
       };
     case "trigger-workflow": {
       const name = typeof row.workflowName === "string" ? row.workflowName.trim() : "";
       return name
-        ? { kind: "workflow", text: `Starts the workflow “${name}” once the write is saved.` }
+        ? {
+            kind: "workflow",
+            text: tr("ruleOutcome.startsTheWorkflowOnceTheWrite", { name: name }),
+          }
         : {
             kind: "problem",
-            text: "Says trigger-workflow but names no Workflow Name, so nothing will start.",
+            text: tr("ruleOutcome.saysTriggerWorkflowButNamesNo"),
           };
     }
     case "transform": {
       const data = asRecord(row.transformData);
       const keys = data ? Object.keys(data) : [];
       return keys.length
-        ? { kind: "changes", text: `Changes ${keys.join(", ")} on the record.` }
+        ? { kind: "changes", text: tr("ruleOutcome.changesOnTheRecord", { keys: keys.join(", ") }) }
         : {
             kind: "problem",
-            text: "Says transform but carries no Transform Data (or Field and Value), so nothing will change.",
+            text: tr("ruleOutcome.saysTransformButCarriesNoTransform"),
           };
     }
     case "notify":
     case "validate":
-      return { kind: "notifies", text: message ? `Notes: “${message}”` : "Raises a note." };
+      return {
+        kind: "notifies",
+        text: message
+          ? tr("ruleOutcome.notes", { message: message })
+          : tr("ruleOutcome.raisesANote"),
+      };
     case "cascade-update":
     case "cascade-create":
     case "cascade-delete":
       return {
         kind: "cascade",
-        text: `Runs ${action} on ${String(row.targetEntity ?? "a related record")}.`,
+        text: tr("ruleOutcome.runsOn", {
+          action: action,
+          targetEntity: String(row.targetEntity ?? tr("ruleOutcome.aRelatedRecord")),
+        }),
       };
     case "":
       return Object.keys(row).length
         ? {
             kind: "problem",
-            text: "The rule returned values but no action, so the application does nothing with them. Add an output named action.",
+            text: tr("ruleOutcome.theRuleReturnedValuesButNo"),
           }
-        : { kind: "nothing", text: "No row matched, so the write goes ahead." };
+        : { kind: "nothing", text: tr("ruleOutcome.noRowMatchedSoTheWrite") };
     case "allow":
-      return { kind: "nothing", text: "Lets the write through." };
+      return { kind: "nothing", text: tr("ruleOutcome.letsTheWriteThrough") };
     default:
       return {
         kind: "problem",
-        text: `The action “${action}” is not one the application knows (use validation-error, trigger-workflow or transform).`,
+        text: tr("ruleOutcome.theActionIsNotOneThe", { action: action }),
       };
   }
 }
@@ -101,6 +110,6 @@ function describeRow(row: Row): Outcome {
 /** One line per row the rule returned; a single "nothing happens" line when none did. */
 export function describeOutcome(result: unknown): Outcome[] {
   const rows = Array.isArray(result) ? result.filter(isRow) : isRow(result) ? [result] : [];
-  if (!rows.length) return [{ kind: "nothing", text: "No row matched, so the write goes ahead." }];
+  if (!rows.length) return [{ kind: "nothing", text: tr("ruleOutcome.noRowMatchedSoTheWrite") }];
   return rows.map(describeRow);
 }

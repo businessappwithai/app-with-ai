@@ -8,6 +8,7 @@
  * added without a word of help fails here.
  */
 
+import words from "../../../i18n/en.json";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -70,7 +71,9 @@ describe("the process page", () => {
   });
 
   it("names every field the step inspector shows", () => {
-    const labels = [...INSPECTOR.matchAll(/label="([^"]+)"/g)].map((m) => m[1] as string);
+    const labels = [...INSPECTOR.matchAll(/label=\{tr\("([^"]+)"\)\}/g)].map(
+      (m) => words[m[1] as keyof typeof words]
+    );
     expect(labels.length).toBeGreaterThan(10);
     expect(missingFrom(text, [...new Set(labels)])).toEqual([]);
   });

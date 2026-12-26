@@ -22,7 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Bell, CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 export type TransactionOutcome = "pending" | "succeeded" | "failed";
 
@@ -59,7 +59,7 @@ function relativeTime(iso: string): string {
   if (hours < 24) return t("notifications.hAgo", { hours });
   const days = Math.round(hours / 24);
   if (days < 7) return t("notifications.dAgo", { days });
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(formatLocale());
 }
 
 function OutcomeIcon({ outcome }: { outcome: TransactionOutcome }) {

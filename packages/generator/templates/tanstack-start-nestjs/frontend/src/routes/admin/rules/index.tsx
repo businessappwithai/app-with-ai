@@ -7,6 +7,7 @@
  * Project: simple-crm
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -37,7 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
-import { rich, t } from "@/lib/translate";
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules/")({
   component: AdminRulesPage,
@@ -55,6 +56,7 @@ interface Rule {
 }
 
 function AdminRulesPage() {
+  const operationLabels = useOperationLabels();
   const [searchQuery, setSearchQuery] = useState("");
   const [entityFilter, setEntityFilter] = useState<string>("");
   const [operationFilter, setOperationFilter] = useState<string>("");
@@ -238,7 +240,7 @@ function AdminRulesPage() {
               <option value="">{t("common.allOperations")}</option>
               {operations.map((op) => (
                 <option key={op} value={op}>
-                  {op}
+                  {operationLabels.name(op)}
                 </option>
               ))}
             </select>
@@ -300,7 +302,7 @@ function AdminRulesPage() {
                 </div>
 
                 <div className="col-span-2">
-                  <span className="text-sm font-medium">{rule.operation}</span>
+                  <span className="text-sm font-medium">{operationLabels.name(rule.operation, rule.entityName)}</span>
                 </div>
 
                 <div className="col-span-1">
@@ -323,10 +325,10 @@ function AdminRulesPage() {
 
                 <div className="col-span-2">
                   <div className="text-sm text-muted-foreground">
-                    {new Date(rule.updatedAt).toLocaleDateString()}
+                    {new Date(rule.updatedAt).toLocaleDateString(formatLocale())}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(rule.updatedAt).toLocaleTimeString()}
+                    {new Date(rule.updatedAt).toLocaleTimeString(formatLocale())}
                   </div>
                 </div>
 

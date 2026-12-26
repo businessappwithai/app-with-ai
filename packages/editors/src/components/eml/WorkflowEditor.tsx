@@ -23,6 +23,7 @@ import {
 import { LadderCard, LadderRung } from "../automation/LadderCard";
 import { SagaLadder } from "./SagaLadder";
 import { emptyStateFlow, StateFlowCanvas } from "./StateFlowCanvas";
+import { tr, trRich } from "../../i18n/translate";
 
 /**
  * One workflow.
@@ -57,7 +58,7 @@ export interface EditableWorkflow {
 
 export function pascalWorkflowName(value: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9]+/g, " ").trim();
-  if (!cleaned) return "Workflow";
+  if (!cleaned) return tr("workflowEditor.workflow");
   return cleaned
     .split(" ")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -169,7 +170,7 @@ export function WorkflowEditor({
     <>
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">Name</span>
+          <span className="mb-1 block text-xs font-medium">{tr("workflowEditor.name")}</span>
           <input
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
             value={workflow.title ?? workflow.name}
@@ -183,13 +184,13 @@ export function WorkflowEditor({
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium">Entity</span>
+          <span className="mb-1 block text-xs font-medium">{tr("workflowEditor.entity")}</span>
           <select
             className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
             value={workflow.entity}
             onChange={(event) => onChange({ entity: event.target.value })}
           >
-            <option value="">Choose…</option>
+            <option value="">{tr("workflowEditor.choose")}</option>
             {entityNames.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -199,13 +200,13 @@ export function WorkflowEditor({
         </label>
 
         <div>
-          <span className="mb-1 block text-xs font-medium">Kind</span>
+          <span className="mb-1 block text-xs font-medium">{tr("workflowEditor.kind")}</span>
           <p className="rounded-md border border-border bg-muted/40 px-2 py-1.5 text-sm">
             {workflow.kind === "hook"
-              ? "Lifecycle handlers"
+              ? tr("workflowEditor.lifecycleHandlers")
               : workflow.kind === "saga"
                 ? "Multi-step process"
-                : "Status state machine"}
+                : tr("workflowEditor.statusStateMachine")}
           </p>
         </div>
       </div>
@@ -217,7 +218,7 @@ export function WorkflowEditor({
             <div className="w-full max-w-[520px]">
               {workflow.hooks.length === 0 && (
                 <p className="rounded-md border border-dashed border-border bg-card px-3 py-6 text-center text-xs text-muted-foreground">
-                  No steps yet. Add one to run a handler on this entity&apos;s lifecycle.
+                  {tr("workflowEditor.noStepsYetAddOneTo")}
                 </p>
               )}
 
@@ -247,11 +248,13 @@ export function WorkflowEditor({
             {selectedHook ? (
               <>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Step
+                  {tr("workflowEditor.step")}
                 </p>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium">When</span>
+                  <span className="mb-1 block text-xs font-medium">
+                    {tr("workflowEditor.when")}
+                  </span>
                   <select
                     className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
                     value={selectedHook.type}
@@ -266,7 +269,9 @@ export function WorkflowEditor({
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium">Handler</span>
+                  <span className="mb-1 block text-xs font-medium">
+                    {tr("workflowEditor.handler")}
+                  </span>
                   <input
                     className="w-full rounded-md border border-border px-2 py-1.5 font-mono text-sm"
                     value={selectedHook.handler}
@@ -281,7 +286,9 @@ export function WorkflowEditor({
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium">Field (optional)</span>
+                  <span className="mb-1 block text-xs font-medium">
+                    {tr("workflowEditor.fieldOptional")}
+                  </span>
                   <input
                     className="w-full rounded-md border border-border px-2 py-1.5 font-mono text-sm"
                     value={selectedHook.field ?? ""}
@@ -298,14 +305,14 @@ export function WorkflowEditor({
                   onClick={() => removeHook(selectedHook.id)}
                 >
                   <Trash2 className="h-3 w-3" />
-                  Remove step
+                  {tr("workflowEditor.removeStep")}
                 </button>
               </>
             ) : (
               <p className="text-center text-xs text-muted-foreground">
                 {workflow.hooks.length > 0
-                  ? "Select a step to edit it"
-                  : "Add a step to get started"}
+                  ? tr("workflowEditor.selectAStepToEditIt")
+                  : tr("workflowEditor.addAStepToGetStarted")}
               </p>
             )}
           </div>
@@ -322,16 +329,20 @@ export function WorkflowEditor({
         />
       ) : (
         <div className="h-[460px]">
-          <StateFlowCanvas flow={workflow.states} onChange={(states) => onChange({ states })} boundWorkflows={boundWorkflows} />
+          <StateFlowCanvas
+            flow={workflow.states}
+            onChange={(states) => onChange({ states })}
+            boundWorkflows={boundWorkflows}
+          />
         </div>
       )}
 
       {workflow.kind === "state" && boundWorkflows && Object.keys(boundWorkflows).length > 0 && (
         <section
-          aria-label="Runs when a state is entered"
+          aria-label={tr("workflowEditor.runsWhenAStateIsEntered")}
           className="mt-3 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
         >
-          <h4 className="mb-1 font-semibold">Runs when a state is entered</h4>
+          <h4 className="mb-1 font-semibold">{tr("workflowEditor.runsWhenAStateIsEntered")}</h4>
           <ul className="space-y-0.5">
             {Object.entries(boundWorkflows).map(([state, names]) => (
               <li key={state}>
@@ -341,8 +352,7 @@ export function WorkflowEditor({
             ))}
           </ul>
           <p className="mt-1 text-muted-foreground">
-            The button saves the form, then these run in another transaction. The status moves only
-            if they all succeed.
+            {tr("workflowEditor.theButtonSavesTheFormThen")}
           </p>
         </section>
       )}
@@ -364,7 +374,9 @@ export function WorkflowEditor({
         className="mt-3 flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium"
       >
         <Code2 className="h-3.5 w-3.5" />
-        {showSource ? "Hide" : "Show"} EML
+        {trRich("workflowEditor.eml", {
+          Show: showSource ? tr("workflowEditor.hide") : tr("workflowEditor.show"),
+        })}
       </button>
 
       {showSource && (

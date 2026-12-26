@@ -31,6 +31,7 @@ import "@xyflow/react/dist/style.css";
 import { Flag, Play, Plus, Settings2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StateFlow } from "../../lib/eml/workflow-flow";
+import { tr, trRich } from "../../i18n/translate";
 
 type StateData = { name: string; isInitial: boolean; isTerminal: boolean; workflows?: string[] };
 
@@ -49,7 +50,13 @@ function StateNode({ data, selected }: NodeProps) {
       <Handle
         type="target"
         position={Position.Left}
-        style={{ width: 14, height: 14, background: "#94a3b8", border: "2px solid white", cursor: "crosshair" }}
+        style={{
+          width: 14,
+          height: 14,
+          background: "#94a3b8",
+          border: "2px solid white",
+          cursor: "crosshair",
+        }}
       />
       <div className="flex items-center justify-center gap-1.5">
         {stateData.isInitial && <Play className="h-3 w-3 text-emerald-700" />}
@@ -62,7 +69,7 @@ function StateNode({ data, selected }: NodeProps) {
             <span
               key={name}
               className="inline-flex items-center gap-0.5 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700"
-              title={`Workflow runs when entering this state: ${name}`}
+              title={tr("stateFlowCanvas.workflowRunsWhenEnteringThisState", { name: name })}
             >
               <Settings2 className="h-2.5 w-2.5" />
               {name}
@@ -73,7 +80,13 @@ function StateNode({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Right}
-        style={{ width: 14, height: 14, background: "#64748b", border: "2px solid white", cursor: "crosshair" }}
+        style={{
+          width: 14,
+          height: 14,
+          background: "#64748b",
+          border: "2px solid white",
+          cursor: "crosshair",
+        }}
       />
     </div>
   );
@@ -236,7 +249,7 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
             className="flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium shadow-sm hover:bg-muted"
           >
             <Plus className="h-3 w-3" />
-            Add state
+            {tr("stateFlowCanvas.addState")}
           </button>
         </div>
 
@@ -267,20 +280,25 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
       <aside className="w-72 shrink-0 overflow-y-auto rounded-lg border border-border bg-card p-3">
         <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
           <Settings2 className="h-3.5 w-3.5" />
-          {selectedState ? "State" : selectedTransition ? "Transition" : "Nothing selected"}
+          {selectedState
+            ? tr("stateFlowCanvas.state")
+            : selectedTransition
+              ? tr("stateFlowCanvas.transition")
+              : tr("stateFlowCanvas.nothingSelected")}
         </div>
 
         {!selectedState && !selectedTransition && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Add the statuses this record moves through, then drag from the right of one to the left
-            of another to allow that move. Each state becomes a value of the entity's status.
+            {tr("stateFlowCanvas.addTheStatusesThisRecordMoves")}
           </p>
         )}
 
         {selectedState && (
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium">Status value</span>
+              <span className="mb-1 block text-xs font-medium">
+                {tr("stateFlowCanvas.statusValue")}
+              </span>
               <input
                 className="w-full rounded-md border border-border px-2 py-1.5 font-mono text-sm"
                 value={selectedState.name}
@@ -295,7 +313,7 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
                 checked={flow.initial === selectedState.id}
                 onChange={() => onChange({ ...flow, initial: selectedState.id })}
               />
-              Records start here
+              {tr("stateFlowCanvas.recordsStartHere")}
             </label>
 
             <label className="flex items-center gap-2 text-sm">
@@ -311,14 +329,16 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
                   })
                 }
               />
-              The process finishes here
+              {tr("stateFlowCanvas.theProcessFinishesHere")}
             </label>
           </div>
         )}
 
         {selectedTransition && (
           <label className="block">
-            <span className="mb-1 block text-xs font-medium">Trigger (optional)</span>
+            <span className="mb-1 block text-xs font-medium">
+              {tr("stateFlowCanvas.triggerOptional")}
+            </span>
             <input
               className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
               value={selectedTransition.label ?? ""}
@@ -333,12 +353,14 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
               placeholder="submit"
             />
             <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
-              Names the action that moves a record along this arrow — the button's label.
+              {tr("stateFlowCanvas.namesTheActionThatMovesA")}
             </span>
-            <span className="mb-1 mt-3 block text-xs font-medium">Who may press it</span>
+            <span className="mb-1 mt-3 block text-xs font-medium">
+              {tr("stateFlowCanvas.whoMayPressIt")}
+            </span>
             <input
               className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
-              aria-label="Roles that may press this move"
+              aria-label={tr("stateFlowCanvas.rolesThatMayPressThisMove")}
               value={(selectedTransition.roles ?? []).join(", ")}
               onChange={(event) =>
                 onChange({
@@ -358,7 +380,7 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
               placeholder="sales_manager"
             />
             <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
-              Roles, separated by commas. Empty: anyone who may edit the record.
+              {tr("stateFlowCanvas.rolesSeparatedByCommasEmptyAnyone")}
             </span>
           </label>
         )}
@@ -370,7 +392,9 @@ export function StateFlowCanvas({ flow, onChange, boundWorkflows }: StateFlowCan
             className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Delete {selectedState ? "state" : "transition"}
+            {trRich("stateFlowCanvas.delete", {
+              transition: selectedState ? "state" : "transition",
+            })}
           </button>
         )}
       </aside>

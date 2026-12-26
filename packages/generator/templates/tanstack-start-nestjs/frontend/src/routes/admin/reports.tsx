@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
 import { useDictionaryTabs } from "@/hooks/use-dictionary-windows";
-import { t } from "@/lib/translate";
+import { t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/reports")({
   component: ReportsRoute,
@@ -118,7 +118,7 @@ function ReportsListPage() {
                     )}
                     {design && (
                       <p className="text-xs text-muted-foreground mt-2">
-                        {t("reports.lastUpdated", { updatedAt: new Date(design.updated_at).toLocaleDateString() })}
+                        {t("reports.lastUpdated", { updatedAt: new Date(design.updated_at).toLocaleDateString(formatLocale()) })}
                       </p>
                     )}
                     <div className="mt-4 flex items-center gap-1 text-sm font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">

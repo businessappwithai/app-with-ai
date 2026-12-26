@@ -45,8 +45,16 @@ const PUBLISHED = [
 const read = (file: string): string => readFileSync(file, "utf-8");
 const locales = readdirSync(SHIPPED).sort();
 
+const EDITORS = path.resolve(import.meta.dirname, "../../../../editors/src/i18n/en.json");
+
 const english = {
-  ui: parseMessages(read(path.join(TEMPLATES, "frontend/src/i18n/ui.en.json"))),
+  ui: {
+    ...parseMessages(read(path.join(TEMPLATES, "frontend/src/i18n/ui.en.json"))),
+    // Served with the screens' words, as generate-application.ts writes them.
+    ...Object.fromEntries(
+      Object.entries(parseMessages(read(EDITORS))).map(([key, text]) => [`editors.${key}`, text])
+    ),
+  } as MessageCatalogue,
   api: {
     ...parseMessages(read(path.join(TEMPLATES, "backend/src/common/api.en.json"))),
     ...generatedErrorMessages(),

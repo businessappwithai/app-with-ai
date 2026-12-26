@@ -7,6 +7,7 @@
  * Workflows list page.
  */
 
+import { useOperationLabels } from "@/lib/operation-label";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -40,7 +41,7 @@ import { Input } from "@/components/ui/input";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
-import { rich, t } from "@/lib/translate";
+import { rich, t, formatLocale } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/workflows-list")({
   component: WorkflowsListPage,
@@ -75,6 +76,7 @@ interface PaginatedWorkflows {
 const PAGE_SIZE = 25;
 
 function WorkflowsListPage() {
+  const operations = useOperationLabels();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -280,7 +282,7 @@ function WorkflowsListPage() {
                         )}
                         {item.description && (
                           <div className="text-xs text-muted-foreground/70 mt-0.5 truncate max-w-xs">
-                            {item.description}
+                            {operations.summary(item)}
                           </div>
                         )}
                       </td>
@@ -290,7 +292,7 @@ function WorkflowsListPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-xs font-medium">{item.operation}</span>
+                        <span className="text-xs font-medium">{operations.name(item.operation, item.entity_name)}</span>
                       </td>
                       <td className="px-4 py-3">
                         {item.trigger_type === "rule" ? (
@@ -313,7 +315,7 @@ function WorkflowsListPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(item.updated_at ?? item.created_at).toLocaleDateString()}
+                        {new Date(item.updated_at ?? item.created_at).toLocaleDateString(formatLocale())}
                       </td>
                       <td className="px-4 py-3 text-end">
                         <div className="flex gap-1 justify-end">

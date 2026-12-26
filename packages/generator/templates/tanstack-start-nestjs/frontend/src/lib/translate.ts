@@ -67,6 +67,14 @@ let messages: UiMessages = english;
 let language = DEFAULT_LANGUAGE;
 
 /**
+ * The locale to write dates and numbers in: the chosen language's. In the
+ * default language it is left to the browser, which knows the reader's region.
+ */
+export function formatLocale(): string | undefined {
+  return language === DEFAULT_LANGUAGE ? undefined : language;
+}
+
+/**
  * A language's name to put inside the sentence of `key`, in the words that
  * sentence is shown in: English for one nobody has translated, so that a German
  * reader is not shown "in Englisch".

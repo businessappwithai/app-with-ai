@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
-import { t } from "@/lib/translate";
+import { t, formatLocale, type UiKey } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/audit")({
   component: AuditLogPage,
@@ -78,9 +78,34 @@ const ACTION_COLORS: Record<string, string> = {
   AI_SQL_EXECUTED: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300",
 };
 
+const ACTION_WORDS: Record<string, UiKey> = {
+  ENTITY_CREATE: "audit.action_ENTITY_CREATE",
+  ENTITY_UPDATE: "audit.action_ENTITY_UPDATE",
+  ENTITY_DELETE: "audit.action_ENTITY_DELETE",
+  AUTH_LOGIN: "audit.action_AUTH_LOGIN",
+  AUTH_LOGOUT: "audit.action_AUTH_LOGOUT",
+  AUTH_LOGIN_FAILED: "audit.action_AUTH_LOGIN_FAILED",
+  SYS_FIELD_UPDATE: "audit.action_SYS_FIELD_UPDATE",
+  SYS_TABLE_CHANGE: "audit.action_SYS_TABLE_CHANGE",
+  AI_SQL_EXECUTED: "audit.action_AI_SQL_EXECUTED",
+};
+
+const SOURCE_WORDS: Record<string, UiKey> = {
+  WEB_UI: "audit.source_WEB_UI",
+  API: "audit.source_API",
+  AGENT: "audit.source_AGENT",
+  SYSTEM: "audit.source_SYSTEM",
+};
+
+/** An action or source code in the reader's words; one nobody listed is shown as it is stored. */
+function codeName(words: Record<string, UiKey>, code: string): string {
+  const key = words[code];
+  return key ? t(key) : code.replace(/_/g, " ");
+}
+
 function actionBadge(action: string) {
   const cls = ACTION_COLORS[action] ?? "bg-muted text-foreground/80";
-  const label = action.replace(/_/g, " ");
+  const label = codeName(ACTION_WORDS, action);
   return (
     <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>
   );
@@ -96,7 +121,7 @@ function sourceBadge(source?: string) {
   const cls = map[source ?? ""] ?? "bg-muted text-muted-foreground";
   return (
     <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-medium ${cls}`}>
-      {source ?? "—"}
+      {source ? codeName(SOURCE_WORDS, source) : "—"}
     </span>
   );
 }
@@ -410,7 +435,7 @@ function AuditLogPage() {
                 "AI_SQL_EXECUTED",
               ].map((a) => (
                 <option key={a} value={a}>
-                  {a.replace(/_/g, " ")}
+                  {codeName(ACTION_WORDS, a)}
                 </option>
               ))}
             </select>
@@ -507,7 +532,7 @@ function AuditLogPage() {
         <WindowHelpButton windowName="Audit Log" entityLabel={t("audit.auditLog")} />
         {hasFilters && (
           <span className="text-xs text-muted-foreground ms-1">
-            ({t("common.filteredCount", { total: total.toLocaleString() })})
+            ({t("common.filteredCount", { total: total.toLocaleString(formatLocale()) })})
           </span>
         )}
       </div>
@@ -630,9 +655,9 @@ function AuditLogPage() {
           {total === 0
             ? t("audit.noRecords")
             : t("common.showingRange", {
-                from: firstRow.toLocaleString(),
-                to: lastRow.toLocaleString(),
-                total: total.toLocaleString(),
+                from: firstRow.toLocaleString(formatLocale()),
+                to: lastRow.toLocaleString(formatLocale()),
+                total: total.toLocaleString(formatLocale()),
               })}
         </span>
 

@@ -26,6 +26,7 @@ import {
 } from "../../lib/eml/rule-graph-constraints";
 import { withNodePositions } from "../../lib/eml/graph-layout";
 import { tableToGraph } from "../../lib/eml/rule-templates";
+import { tr } from "../../i18n/translate";
 
 interface GoRulesEditorPanelProps {
   /** Serialised DecisionGraphType JSON, if the rule was already saved as a graph. */
@@ -58,9 +59,24 @@ interface GoRulesEditorPanelProps {
  */
 const ACTION_CHOICES: DictionaryMap = {
   action: [
-    { label: "Validation Error (block write)", value: "validation-error" },
-    { label: "Transform Field Value", value: "transform" },
-    { label: "Allow (no action)", value: "" },
+    {
+      get label() {
+        return tr("goRulesEditorPanel.validationErrorBlockWrite");
+      },
+      value: "validation-error",
+    },
+    {
+      get label() {
+        return tr("goRulesEditorPanel.transformFieldValue");
+      },
+      value: "transform",
+    },
+    {
+      get label() {
+        return tr("goRulesEditorPanel.allowNoAction");
+      },
+      value: "",
+    },
   ],
 };
 
@@ -130,8 +146,18 @@ if (inputSpec.displayName !== "Record") {
 }
 
 const MODES: ReadonlyArray<{ id: JdmUiMode; label: string }> = [
-  { id: "dev", label: "Developer" },
-  { id: "business", label: "Business" },
+  {
+    id: "dev",
+    get label() {
+      return tr("goRulesEditorPanel.developer");
+    },
+  },
+  {
+    id: "business",
+    get label() {
+      return tr("goRulesEditorPanel.business");
+    },
+  },
 ];
 
 /**
@@ -228,21 +254,25 @@ export function GoRulesEditorPanel({
           <div
             key={nodeId}
             role="group"
-            aria-label={`Inputs of ${mine[0]?.nodeName}`}
+            aria-label={tr("goRulesEditorPanel.inputsOf", { nodeName: mine[0]?.nodeName })}
             className="flex items-center gap-1"
           >
-            <span className="font-medium">Inputs</span>
+            <span className="font-medium">{tr("goRulesEditorPanel.inputs")}</span>
             {mine.map((column) => (
               <select
                 key={column.columnId}
-                aria-label={`Input field ${column.field || "whole record"}`}
+                aria-label={tr("goRulesEditorPanel.inputField", {
+                  field: column.field || tr("goRulesEditorPanel.wholeRecordName"),
+                })}
                 className="max-w-[9rem] rounded border border-border bg-background px-1 py-0.5 text-foreground"
                 value={column.field}
                 onChange={(e) =>
                   commit(setInputField(graphValue, nodeId, column.columnId, e.target.value))
                 }
               >
-                {column.field === "" && <option value="">Whole record (formula)</option>}
+                {column.field === "" && (
+                  <option value="">{tr("goRulesEditorPanel.wholeRecordFormula")}</option>
+                )}
                 {entityFields.map((field) => (
                   <option key={field} value={field}>
                     {field}
@@ -251,14 +281,14 @@ export function GoRulesEditorPanel({
               </select>
             ))}
             <select
-              aria-label="Add an input field"
+              aria-label={tr("goRulesEditorPanel.addAnInputField")}
               className="max-w-[9rem] rounded border border-dashed border-border bg-background px-1 py-0.5 text-foreground"
               value=""
               onChange={(e) => {
                 if (e.target.value) commit(setInputField(graphValue, nodeId, null, e.target.value));
               }}
             >
-              <option value="">+ field…</option>
+              <option value="">{tr("goRulesEditorPanel.field")}</option>
               {entityFields
                 .filter((field) => !used.has(field))
                 .map((field) => (
@@ -272,7 +302,7 @@ export function GoRulesEditorPanel({
       })}
       <div
         role="group"
-        aria-label="Editor view"
+        aria-label={tr("goRulesEditorPanel.editorView")}
         className="flex shrink-0 overflow-hidden rounded border border-border font-medium"
       >
         {MODES.map(({ id, label }) => (
@@ -296,7 +326,11 @@ export function GoRulesEditorPanel({
       const data = await dryRun({ graph, record: context as Record<string, unknown>, entity });
       if (!data.ok) {
         setSimulate({
-          error: { title: "The rule did not run", message: data.problems.join(" "), data: {} },
+          error: {
+            title: tr("goRulesEditorPanel.theRuleDidNotRun"),
+            message: data.problems.join(" "),
+            data: {},
+          },
         });
         return;
       }
@@ -337,8 +371,9 @@ export function GoRulesEditorPanel({
     } catch (caught) {
       setSimulate({
         error: {
-          title: "The rule did not run",
-          message: caught instanceof Error ? caught.message : "Could not run the rule.",
+          title: tr("goRulesEditorPanel.theRuleDidNotRun"),
+          message:
+            caught instanceof Error ? caught.message : tr("goRulesEditorPanel.couldNotRunTheRule"),
           data: {},
         },
       });
@@ -380,7 +415,7 @@ export function GoRulesEditorPanel({
             panels={[
               {
                 id: "simulator",
-                title: "Simulator",
+                title: tr("goRulesEditorPanel.simulator"),
                 icon: <Play className="h-4 w-4" />,
                 renderPanel: () => (
                   <GraphSimulator
@@ -397,7 +432,7 @@ export function GoRulesEditorPanel({
         </div>
         {problems.length > 0 && (
           <ul
-            aria-label="Names that do not exist"
+            aria-label={tr("goRulesEditorPanel.namesThatDoNotExist")}
             className="mt-2 space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
           >
             {problems.map((problem) => (
