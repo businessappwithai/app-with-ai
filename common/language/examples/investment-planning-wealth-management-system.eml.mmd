@@ -571,7 +571,7 @@ erDiagram
         string quantity
         money average_cost
         money market_value
-        money cost_value
+        money cost_value OPTIONAL
         money unrealized_gain OPTIONAL
         money weight OPTIONAL
     }
@@ -1893,6 +1893,7 @@ erDiagram
 %%field Holding.average_cost help: The average acquisition cost per unit in the holding's currency, distinguished from the current market price.
 %%field Holding.market_value help: The priced value of investments at the relevant valuation date in the portfolio's reporting currency.
 %%field Holding.cost_value help: The retained acquisition value in the portfolio's reporting currency, used as the basis for unrealized gain comparison.
+%%field Holding.cost_value rollup: sum(HoldingLot.cost_basis)
 %%field Holding.unrealized_gain help: The difference between current market value and retained cost for units still held; it is not a realized cash receipt.
 %%field Holding.unrealized_gain calculated: @market_value@ - @cost_value@
 %%field Holding.weight help: The holding's proportion of portfolio value expressed as percent on a 0 to 100 scale.

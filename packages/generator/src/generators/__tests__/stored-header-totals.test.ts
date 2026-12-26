@@ -65,3 +65,25 @@ describe("a stored header total (EML198)", () => {
     expect(check(source).issues.filter((i) => i.code === "EML198")).toEqual([]);
   });
 });
+
+describe("a report over a rolled-up total (EML197)", () => {
+  const rolled = "%%field Invoice.total_amount rollup: sum(InvoiceLine.total_amount)";
+  const source = (sql: string) =>
+    model(`${rolled}\n%%report totals title: Invoice totals entity: Invoice sql: ${sql}`).replace(
+      "decimal line_total",
+      "decimal total_amount"
+    );
+  const reads = (sql: string) => check(source(sql)).issues.filter((i) => i.code === "EML197");
+
+  it("may add up the line column of the same name", () => {
+    expect(
+      reads(
+        "SELECT i.invoice_number, (SELECT SUM(l.total_amount) FROM bus_invoice_line l WHERE l.invoice_id = i.id) AS rolled FROM bus_invoice i"
+      )
+    ).toEqual([]);
+  });
+
+  it("may not read the header's computed column", () => {
+    expect(reads("SELECT i.total_amount FROM bus_invoice i")).toHaveLength(1);
+  });
+});

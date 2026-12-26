@@ -92,7 +92,7 @@ erDiagram
   phone phone OPTIONAL
   boolean marketing_consent
   decimal credit_limit OPTIONAL
-  integer loyalty_balance
+  integer loyalty_balance OPTIONAL
     }
     Vehicle {
   string id PK
@@ -841,6 +841,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Customer.marketing_consent help: Whether promotional communication is permitted; operational messages remain separate.
 %%field Customer.credit_limit help: Maximum approved unpaid exposure for fleet or corporate billing.
 %%field Customer.loyalty_balance help: Current usable points; detailed changes are retained in loyalty entries.
+%%field Customer.loyalty_balance rollup: sum(LoyaltyEntry.points)
 %%section entity: Customer; name: Customer identity; help: How staff identify and contact the buyer during service.; rows: customer_number,full_name | customer_type,email | phone
 %%section entity: Customer; name: Commercial relationship; help: Consent, approved credit, and the current loyalty position.; rows: marketing_consent,credit_limit | loyalty_balance
 %%entity Vehicle help: A customer vehicle that receives services. The registration and physical profile prevent package mismatches, damage disputes, and duplicate service history.

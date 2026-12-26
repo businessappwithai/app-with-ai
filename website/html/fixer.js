@@ -2787,6 +2787,21 @@ var init_state_field = __esm(() => {
 function hasFlag(name) {
   return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
 }
+function withoutOtherTables(sql, table, column) {
+  const own = new Set;
+  const others = new Set;
+  const sources = /\b(?:FROM|JOIN)\s+((?:bus_)?\w+)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|ON|GROUP|ORDER|LIMIT|HAVING|UNION)\b)([A-Za-z_]\w*))?/gi;
+  for (const [, source = "", alias] of sql.matchAll(sources)) {
+    const name = source.toLowerCase();
+    (name === table || name === `bus_${table}` ? own : others).add(alias ?? source);
+  }
+  let rest = sql;
+  for (const alias of others) {
+    if (!own.has(alias))
+      rest = rest.replace(new RegExp(`\\b${alias}\\.${column}\\b`, "g"), "");
+  }
+  return rest;
+}
 
 class SourceIndex {
   lines;
@@ -3495,7 +3510,7 @@ class CheckEngine {
         }
       }
       for (const report of this.model.reports) {
-        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(report.sql)) {
+        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(withoutOtherTables(report.sql, entity.tableName, d.column))) {
           this.error("EML197", `%%report ${report.name} reads ${d.column}, a computed field with no database column.`, {
             line: d.lineNo,
             hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead."

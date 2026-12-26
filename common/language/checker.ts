@@ -147,6 +147,28 @@ function hasFlag(name: string): boolean {
 // Source line tracking (for accurate line numbers in checks that re-parse raw)
 // ---------------------------------------------------------------------------
 
+/**
+ * A report's SQL without the references to `column` that another table's alias
+ * qualifies. A header adds up a line column of the same name (`l.claimed_amount`
+ * over `bus_claim_line l`), and that reads the line's stored column, not the
+ * header's computed one.
+ */
+function withoutOtherTables(sql: string, table: string, column: string): string {
+  const own = new Set<string>();
+  const others = new Set<string>();
+  const sources =
+    /\b(?:FROM|JOIN)\s+((?:bus_)?\w+)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|ON|GROUP|ORDER|LIMIT|HAVING|UNION)\b)([A-Za-z_]\w*))?/gi;
+  for (const [, source = "", alias] of sql.matchAll(sources)) {
+    const name = source.toLowerCase();
+    (name === table || name === `bus_${table}` ? own : others).add(alias ?? source);
+  }
+  let rest = sql;
+  for (const alias of others) {
+    if (!own.has(alias)) rest = rest.replace(new RegExp(`\\b${alias}\\.${column}\\b`, "g"), "");
+  }
+  return rest;
+}
+
 class SourceIndex {
   private lines: string[];
 
@@ -1382,7 +1404,7 @@ class CheckEngine {
       for (const report of this.model.reports) {
         if (
           new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) &&
-          pattern.test(report.sql)
+          pattern.test(withoutOtherTables(report.sql, entity.tableName, d.column))
         ) {
           this.error(
             "EML197",
