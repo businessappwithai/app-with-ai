@@ -221,6 +221,11 @@ the next generation, and the fix is lost. The template is the source of truth.
 3. **Regenerate** the active generated project (the command is in "Regenerate After Design Changes" below)
 4. **Test the change works** — start the generated app, open a browser, verify the fix or feature is correct
 
+**The database is part of the output.** Regeneration must bring the database up to date through the seeders
+(`appwithai generate` runs migrations and seeds against the project's `DATABASE_URL`). Never patch a row by
+hand. A change to anything seeded (dictionary, help, labels, translations, settings) is changed in the
+template, CLI or seed first, then tested by regenerating over an existing database and querying it.
+
 A change that skips any step is incomplete: a template left behind a running app fix is overwritten on the next generation; a regeneration left untested may not compile; a CLI left behind a template produces the wrong output for every future user. **Do not report a task as done until step 4 passes.**
 
 ## Regenerate After Design Changes
