@@ -1266,102 +1266,108 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRelatedMaterial.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRelatedMaterial.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductRelatedMaterial.update
-%%entity RebateProgram help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment.
+%%entity RebateProgram help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. Review the accrued liability during the year.
+%%tab RebateProgram help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. Check the dates and budget before members are enrolled.
 %%entity RebateProgram icon: BadgePercent
 %%entity RebateProgram identifier: name, rebate_type
-%%field RebateProgram.id help: System identifier for this rebate program; use the business name or number in searches.
-%%field RebateProgram.name help: Programme name shown to partners and finance reviewers.
+%%field RebateProgram.id help: The application assigns this value to identify the Rebate Program record and never changes it. Find and quote the record by its business name or number instead.
+%%field RebateProgram.name help: Programme name shown to partners and finance reviewers. Include the period or campaign in it.
 %%field RebateProgram.rebate_type enum: RebateType
-%%field RebateProgram.rebate_type help: Commercial behaviour rewarded by this programme.
-%%field RebateProgram.start_date help: First eligible transaction date.
-%%field RebateProgram.end_date help: Last eligible transaction date.
-%%field RebateProgram.rate_percent help: Default payout percentage before tier-specific rules.
-%%field RebateProgram.budget_amount help: Maximum approved programme liability.
+%%field RebateProgram.rebate_type help: Commercial behaviour rewarded by this programme. Choose the one that matches the agreed terms.
+%%field RebateProgram.start_date help: First eligible transaction date. Earlier transactions earn nothing. Set it before partners begin selling.
+%%field RebateProgram.end_date help: Last eligible transaction date. Claims for later sales are refused. Choose a date after the start date.
+%%field RebateProgram.rate_percent help: Default payout percentage before tier-specific rules. Members with a negotiated rate replace it.
+%%field RebateProgram.budget_amount help: Maximum approved programme liability. Watch accrued liability against it during the period.
 %%field RebateProgram.currency enum: Currency
-%%field RebateProgram.currency help: Currency used for accruals and payouts.
-%%section entity: RebateProgram; name: Rebate Program; help: Record the business facts employees need to create, review, and act on this rebate program.; rows: name, rebate_type | start_date, end_date | rate_percent, budget_amount | currency
+%%field RebateProgram.currency help: Currency used for accruals and payouts. Choose the currency partners are paid in.
+%%section entity: RebateProgram; name: Rebate Program; help: What is rewarded, when, at what rate and up to what total cost.; rows: name, rebate_type | start_date, end_date | rate_percent, budget_amount | currency
 %%index RebateProgram(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgram.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgram.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgram.update
-%%entity RebateClaim help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules.
+%%entity RebateClaim help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. Partners ask for money here. Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. The claim's buttons move it through review to payment, and a finished claim is locked.
+%%tab RebateClaim help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step.
 %%entity RebateClaim icon: ReceiptIndianRupee
 %%entity RebateClaim identifier: rebate_program_id, channel_partner_id
-%%field RebateClaim.id help: System identifier for this rebate claim; use the business name or number in searches.
-%%field RebateClaim.rebate_program_id help: Incentive programme under which payment is requested.
-%%field RebateClaim.channel_partner_id help: Partner submitting the claim.
-%%field RebateClaim.claim_number help: Unique partner-facing reference for investigation and payment.
+%%field RebateClaim.id help: The application assigns this value to identify the Rebate Claim record and never changes it. Find and quote the record by its business name or number instead.
+%%field RebateClaim.rebate_program_id help: Incentive programme under which payment is requested. Its dates and rate decide what is eligible.
+%%field RebateClaim.channel_partner_id help: Partner submitting the claim. The partner should be a member of the programme.
+%%field RebateClaim.claim_number help: Unique partner-facing reference for investigation and payment. It is quoted in every enquiry and cannot repeat.
 %%field RebateClaim.status enum: ClaimStatus
-%%field RebateClaim.status help: Lifecycle position controlled by claim action buttons.
-%%field RebateClaim.claimed_amount help: Amount requested by the partner.
-%%field RebateClaim.approved_amount help: Amount accepted after eligibility and duplicate checks.
+%%field RebateClaim.status help: Lifecycle position controlled by claim action buttons. The buttons on the claim change it.
+%%field RebateClaim.claimed_amount help: Amount requested by the partner. Record what the partner submitted, unaltered. It is compared with the approved amount.
+%%field RebateClaim.approved_amount help: Amount accepted after eligibility and duplicate checks. It can never exceed the claimed amount.
 %%field RebateClaim.currency enum: Currency
-%%field RebateClaim.currency help: Currency in which the claim is settled.
-%%field RebateClaim.exception_reason help: Explanation required when the approved amount differs or the claim is rejected.
-%%section entity: RebateClaim; name: Rebate Claim; help: Record the business facts employees need to create, review, and act on this rebate claim.; rows: rebate_program_id, channel_partner_id | claim_number, claimed_amount | approved_amount, currency | exception_reason
+%%field RebateClaim.currency help: Currency in which the claim is settled. It should match the programme.
+%%field RebateClaim.exception_reason help: Explanation required when the approved amount differs or the claim is rejected. The partner will rely on this explanation.
+%%section entity: RebateClaim; name: Rebate Claim; help: Which partner asks for how much under which programme, and what was accepted and why.; rows: rebate_program_id, channel_partner_id | claim_number, claimed_amount | approved_amount, currency | exception_reason
 %%index RebateClaim(rebate_program_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateClaim.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateClaim.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateClaim.update
-%%entity RebateProgramMember help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment.
+%%entity RebateProgramMember help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. Accruals and payouts hang from this membership, so end it with a date instead of removing it.
+%%tab RebateProgramMember help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. Check first that the partner is not already enrolled for the same period.
 %%entity RebateProgramMember icon: UsersRound
 %%entity RebateProgramMember identifier: rebate_program_id, channel_partner_id
 %%entity RebateProgramMember parent: RebateProgram
-%%field RebateProgramMember.id help: System identifier for this rebate programme member; use the business name or number in searches.
-%%field RebateProgramMember.rebate_program_id help: Incentive programme in which the partner participates.
-%%field RebateProgramMember.channel_partner_id help: Enrolled distributor, dealer, or reseller.
-%%field RebateProgramMember.effective_from help: First transaction date eligible for this membership.
-%%field RebateProgramMember.effective_to help: Last transaction date eligible for this membership.
-%%field RebateProgramMember.negotiated_rate help: Partner-specific rate replacing the programme default when present.
-%%field RebateProgramMember.eligible help: Whether the member currently satisfies programme participation rules.
-%%section entity: RebateProgramMember; name: Rebate Program Member; help: Record the business facts employees need to create, review, and act on this rebate program member.; rows: rebate_program_id, channel_partner_id | effective_from, effective_to | negotiated_rate, eligible
+%%field RebateProgramMember.id help: The application assigns this value to identify the Rebate Program Member record and never changes it. Find and quote the record by its business name or number instead.
+%%field RebateProgramMember.rebate_program_id help: Incentive programme in which the partner participates. Membership is listed on the programme.
+%%field RebateProgramMember.channel_partner_id help: Enrolled distributor, dealer, or reseller. A partner is enrolled once per programme and period.
+%%field RebateProgramMember.effective_from help: First transaction date eligible for this membership. It may be later than the programme start.
+%%field RebateProgramMember.effective_to help: Last transaction date eligible for this membership. Leave it empty while membership continues.
+%%field RebateProgramMember.negotiated_rate help: Partner-specific rate replacing the programme default when present. Leave it empty to use the programme rate.
+%%field RebateProgramMember.eligible help: Whether the member currently satisfies programme participation rules. Switch it off if conditions lapse, keeping the history.
+%%section entity: RebateProgramMember; name: Rebate Program Member; help: Which partner is enrolled, for which dates and on what terms.; rows: rebate_program_id, channel_partner_id | effective_from, effective_to | negotiated_rate, eligible
 %%index RebateProgramMember(rebate_program_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgramMember.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgramMember.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateProgramMember.update
-%%entity RebateAccrual help: A calculated incentive liability accumulated from eligible partner transactions before payout.
+%%entity RebateAccrual help: A calculated incentive liability accumulated from eligible partner transactions before payout. These entries accumulate what the company owes as partners sell, usually from a calculation run. Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. Review them before each settlement run.
+%%tab RebateAccrual help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited.
 %%entity RebateAccrual icon: PiggyBank
 %%entity RebateAccrual identifier: rebate_program_member_id, product_id
-%%field RebateAccrual.id help: System identifier for this rebate accrual; use the business name or number in searches.
-%%field RebateAccrual.rebate_program_member_id help: Programme membership whose transactions generated the liability.
-%%field RebateAccrual.product_id help: Eligible product that generated the accrual.
-%%field RebateAccrual.period_start help: First date represented by this accrual bucket.
-%%field RebateAccrual.eligible_amount help: Transaction value accepted by programme rules.
-%%field RebateAccrual.accrued_amount help: Incentive liability calculated for the bucket.
-%%field RebateAccrual.source_reference help: Transaction batch or calculation run supporting the accrual.
-%%section entity: RebateAccrual; name: Rebate Accrual; help: Record the business facts employees need to create, review, and act on this rebate accrual.; rows: rebate_program_member_id, product_id | period_start, eligible_amount | accrued_amount, source_reference
+%%field RebateAccrual.id help: The application assigns this value to identify the Rebate Accrual record and never changes it. Find and quote the record by its business name or number instead.
+%%field RebateAccrual.rebate_program_member_id help: Programme membership whose transactions generated the liability. The amount is owed to that member.
+%%field RebateAccrual.product_id help: Eligible product that generated the accrual. It must be covered by the programme.
+%%field RebateAccrual.period_start help: First date represented by this accrual bucket. It places the accrual in a finance period.
+%%field RebateAccrual.eligible_amount help: Transaction value accepted by programme rules. Ineligible sales are excluded from it.
+%%field RebateAccrual.accrued_amount help: Incentive liability calculated for the bucket. It reflects the rate that applies to the member.
+%%field RebateAccrual.source_reference help: Transaction batch or calculation run supporting the accrual. Without it the figure cannot be checked.
+%%section entity: RebateAccrual; name: Rebate Accrual; help: Who earned it, on what product and period, how much and from which source.; rows: rebate_program_member_id, product_id | period_start, eligible_amount | accrued_amount, source_reference
 %%index RebateAccrual(rebate_program_member_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateAccrual.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateAccrual.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebateAccrual.update
-%%entity RebatePayout help: A finance-approved settlement of earned incentive liability to a programme member.
+%%entity RebatePayout help: A finance-approved settlement of earned incentive liability to a programme member. Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. Payments are never edited to correct them; record the correction separately.
+%%tab RebatePayout help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. Compare the amount with what the membership has accrued.
 %%entity RebatePayout icon: BanknoteArrowUp
 %%entity RebatePayout identifier: rebate_program_member_id, rebate_claim_id
-%%field RebatePayout.id help: System identifier for this rebate payout; use the business name or number in searches.
-%%field RebatePayout.rebate_program_member_id help: Programme membership receiving settlement.
-%%field RebatePayout.rebate_claim_id help: Partner claim reconciled by this payout when claims are used.
-%%field RebatePayout.payout_date help: Date finance released or scheduled the settlement.
-%%field RebatePayout.payout_amount help: Approved amount settled with the partner.
+%%field RebatePayout.id help: The application assigns this value to identify the Rebate Payout record and never changes it. Find and quote the record by its business name or number instead.
+%%field RebatePayout.rebate_program_member_id help: Programme membership receiving settlement. It identifies who is settled. Choose it first.
+%%field RebatePayout.rebate_claim_id help: Partner claim reconciled by this payout when claims are used. Leave it empty for accrual-based settlements.
+%%field RebatePayout.payout_date help: Date finance released or scheduled the settlement. It determines the accounting period.
+%%field RebatePayout.payout_amount help: Approved amount settled with the partner. Enter the amount actually settled. Check it against the payment advice.
 %%field RebatePayout.currency enum: Currency
-%%field RebatePayout.currency help: Currency used for settlement.
-%%field RebatePayout.payment_reference help: Finance-system reference used to trace the payment.
-%%section entity: RebatePayout; name: Rebate Payout; help: Record the business facts employees need to create, review, and act on this rebate payout.; rows: rebate_program_member_id, rebate_claim_id | payout_date, payout_amount | currency, payment_reference
+%%field RebatePayout.currency help: Currency used for settlement. It must match the bank instruction. Do not convert it here.
+%%field RebatePayout.payment_reference help: Finance-system reference used to trace the payment. It is the link to the finance system.
+%%section entity: RebatePayout; name: Rebate Payout; help: What was paid to whom, when, for which claim and how to trace it.; rows: rebate_program_member_id, rebate_claim_id | payout_date, payout_amount | currency, payment_reference
 %%index RebatePayout(rebate_program_member_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebatePayout.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebatePayout.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RebatePayout.update
-%%entity ChannelInventory help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities.
+%%entity ChannelInventory help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. Partners report what they hold, what is on the way and what they have sold through. These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from.
+%%tab ChannelInventory help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. Do not overwrite an earlier report.
 %%entity ChannelInventory icon: Warehouse
 %%entity ChannelInventory identifier: channel_partner_id, product_id
-%%field ChannelInventory.id help: System identifier for this channel inventory; use the business name or number in searches.
-%%field ChannelInventory.channel_partner_id help: Partner reporting the inventory position.
-%%field ChannelInventory.product_id help: Product whose channel position is reported.
+%%field ChannelInventory.id help: The application assigns this value to identify the Channel Inventory record and never changes it. Find and quote the record by its business name or number instead.
+%%field ChannelInventory.channel_partner_id help: Partner reporting the inventory position. The figures are reviewed partner by partner.
+%%field ChannelInventory.product_id help: Product whose channel position is reported. Report each product separately. Use one row for each product and stage.
 %%field ChannelInventory.inventory_type enum: InventoryType
-%%field ChannelInventory.inventory_type help: Stage of channel inventory represented by the quantity.
-%%field ChannelInventory.as_of_date help: Business date for which the quantity is true.
-%%field ChannelInventory.quantity help: Reported units at the selected inventory stage.
-%%field ChannelInventory.source_reference help: Partner file, API batch, or transaction reference supporting the figure.
-%%section entity: ChannelInventory; name: Channel Inventory; help: Record the business facts employees need to create, review, and act on this channel inventory.; rows: channel_partner_id, product_id | inventory_type, as_of_date | quantity, source_reference
+%%field ChannelInventory.inventory_type help: Stage of channel inventory represented by the quantity. Never add stages together without knowing which they are.
+%%field ChannelInventory.as_of_date help: Business date for which the quantity is true. Later reports supersede earlier ones for planning.
+%%field ChannelInventory.quantity help: Reported units at the selected inventory stage. State it in the unit of measure of the product.
+%%field ChannelInventory.source_reference help: Partner file, API batch, or transaction reference supporting the figure. It lets a disputed figure be traced.
+%%section entity: ChannelInventory; name: Channel Inventory; help: Whose stock, of which product, at which stage, on which date and how much.; rows: channel_partner_id, product_id | inventory_type, as_of_date | quantity, source_reference
 %%index ChannelInventory(channel_partner_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelInventory.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelInventory.create
@@ -5713,15 +5719,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Product whose planned and actual performance is measured. => المنتج الذي يُقاس أداؤه المخطط والفعلي.
 %%translate ar help: Choose an active product from the catalogue. => اختر منتجاً نشطاً من الدليل.
 %%translate es help: Quantity the customer committed to take during the line period. => Cantidad que el cliente se comprometió a retirar durante el periodo de la línea.
-%%translate es help: State it in the unit of measure of the product. => Indíquela en la unidad de medida del producto.
 %%translate fr help: Quantity the customer committed to take during the line period. => Quantité que le client s’est engagé à prendre sur la période de la ligne.
-%%translate fr help: State it in the unit of measure of the product. => Exprimez-la dans l’unité de mesure du produit.
 %%translate zh help: Quantity the customer committed to take during the line period. => 客户承诺在该行期间提取的数量。
-%%translate zh help: State it in the unit of measure of the product. => 请使用产品的计量单位。
 %%translate hi help: Quantity the customer committed to take during the line period. => ग्राहक द्वारा पंक्ति की अवधि में लेने के लिए प्रतिबद्ध मात्रा।
-%%translate hi help: State it in the unit of measure of the product. => इसे उत्पाद की माप इकाई में लिखें।
 %%translate ar help: Quantity the customer committed to take during the line period. => الكمية التي التزم العميل بأخذها خلال فترة السطر.
-%%translate ar help: State it in the unit of measure of the product. => اذكرها بوحدة قياس المنتج.
 %%translate es help: Quantity fulfilled from integrated orders and shipments. => Cantidad servida según los pedidos y envíos integrados.
 %%translate es help: Compare it with the planned quantity at each review. => Compárela con la prevista en cada revisión.
 %%translate fr help: Quantity fulfilled from integrated orders and shipments. => Quantité livrée d’après les commandes et expéditions intégrées.
@@ -6888,15 +6889,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Last date on which the mapping applies. => آخر تاريخ يسري فيه الربط.
 %%translate ar help: Leave it empty while the mapping is current. => اتركه فارغاً ما دام الربط سارياً.
 %%translate es help: The application assigns this value to identify the Program Product record and never changes it. => La aplicación asigna este valor para identificar el registro de «Producto del programa» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Program Product record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Produit du programme » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Program Product record and never changes it. => 应用分配此值用于标识“项目产品”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Program Product record and never changes it. => एप्लिकेशन “कार्यक्रम उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Program Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج البرنامج» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Partida de objetivo del gestor» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne d’objectif du gestionnaire de compte » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Account Manager Target Item record and never changes it. => 应用分配此值用于标识“客户经理目标项”记录，且永不更改。
@@ -6922,3 +6918,648 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Program record and never changes it. => 应用分配此值用于标识“项目”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Program record and never changes it. => एप्लिकेशन “कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج» ولا يغيّرها أبداً.
+%%translate es help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. => Plan de incentivos que define socios, productos, periodos, umbrales y pago admisibles.
+%%translate es help: Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. => Defínalo antes de que abra el periodo admisible, con sus fechas, tasa y presupuesto, e inscriba a los socios como miembros.
+%%translate es help: Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. => Devengos, reclamaciones y pagos se miden contra estas condiciones, y el presupuesto limita lo que puede costar el programa.
+%%translate es help: Review the accrued liability during the year. => Revise durante el año el devengo acumulado.
+%%translate fr help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. => Plan de primes qui définit partenaires, produits, périodes, seuils et modalités de versement éligibles.
+%%translate fr help: Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. => Définissez-le avant l’ouverture de la période éligible, avec ses dates, son taux et son budget, et inscrivez les partenaires comme membres.
+%%translate fr help: Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. => Provisions, demandes et versements se mesurent à ces conditions, et le budget plafonne le coût du programme.
+%%translate fr help: Review the accrued liability during the year. => Examinez les provisions cumulées en cours d’année.
+%%translate zh help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. => 定义合格伙伴、产品、期间、门槛和支付方式的激励方案。
+%%translate zh help: Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. => 应在合格期开始前建立，写明日期、费率和预算，并将伙伴登记为成员。
+%%translate zh help: Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. => 计提、索赔和支付都以这些条款衡量，预算则限定方案的成本上限。
+%%translate zh help: Review the accrued liability during the year. => 年内请审查累计计提负债。
+%%translate hi help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. => पात्र भागीदार, उत्पाद, अवधि, सीमा और भुगतान तय करने वाली प्रोत्साहन योजना।
+%%translate hi help: Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. => पात्र अवधि शुरू होने से पहले इसे तिथियों, दर और बजट सहित बनाएँ और भागीदारों को सदस्य बनाएँ।
+%%translate hi help: Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. => उपार्जन, दावे और भुगतान इन्हीं शर्तों से मापे जाते हैं, और बजट योजना की लागत की सीमा तय करता है।
+%%translate hi help: Review the accrued liability during the year. => वर्ष के दौरान उपार्जित देनदारी की समीक्षा करें।
+%%translate ar help: An incentive plan defining eligible partners, products, periods, thresholds, and payout treatment. => خطة حوافز تحدد الشركاء والمنتجات والفترات والحدود وطريقة الصرف المؤهلة.
+%%translate ar help: Define it before the eligible period opens, with its dates, rate and budget, and enrol partners as members. => عرّفها قبل بدء الفترة المؤهلة بتواريخها ومعدلها وميزانيتها، وسجّل الشركاء أعضاء فيها.
+%%translate ar help: Accruals, claims and payouts are all measured against these terms, and the budget caps what the programme may cost. => تُقاس المستحقات والمطالبات والمدفوعات بهذه الشروط، وتحدّ الميزانية من تكلفة البرنامج.
+%%translate ar help: Review the accrued liability during the year. => راجع المستحقات المتراكمة خلال السنة.
+%%translate es help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. => Nombre el programa, elija el comportamiento que premia, fije las fechas admisibles, la tasa, el presupuesto y la moneda, guarde y añada después los miembros que pueden devengar.
+%%translate es help: Check the dates and budget before members are enrolled. => Compruebe las fechas y el presupuesto antes de inscribir miembros.
+%%translate fr help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. => Nommez le programme, choisissez le comportement récompensé, fixez dates éligibles, taux par défaut, budget et devise, enregistrez puis ajoutez les membres admis.
+%%translate fr help: Check the dates and budget before members are enrolled. => Vérifiez les dates et le budget avant d’inscrire des membres.
+%%translate zh help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. => 为方案命名，选择奖励的行为，设定合格日期、默认费率、预算和币种，保存后添加可参与的成员。
+%%translate zh help: Check the dates and budget before members are enrolled. => 登记成员前请核对日期和预算。
+%%translate hi help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. => योजना का नाम दें, पुरस्कृत व्यवहार चुनें, पात्र तिथियाँ, डिफ़ॉल्ट दर, बजट और मुद्रा तय करें, सहेजें और फिर कमाने वाले सदस्य जोड़ें।
+%%translate hi help: Check the dates and budget before members are enrolled. => सदस्य जोड़ने से पहले तिथियाँ और बजट जाँचें।
+%%translate ar help: Name the programme, choose the behaviour it rewards, set the eligible dates, default rate, budget and currency, save and then add the members that may earn under it. => سمِّ البرنامج، واختر السلوك الذي يكافئه، وحدّد التواريخ المؤهلة والمعدل الافتراضي والميزانية والعملة، واحفظ ثم أضف الأعضاء.
+%%translate ar help: Check the dates and budget before members are enrolled. => تحقق من التواريخ والميزانية قبل تسجيل الأعضاء.
+%%translate es help: What is rewarded, when, at what rate and up to what total cost. => Qué se premia, cuándo, a qué tasa y hasta qué coste total.
+%%translate fr help: What is rewarded, when, at what rate and up to what total cost. => Ce qui est récompensé, quand, à quel taux et dans la limite de quel coût.
+%%translate zh help: What is rewarded, when, at what rate and up to what total cost. => 奖励什么、何时、按何费率以及总成本上限。
+%%translate hi help: What is rewarded, when, at what rate and up to what total cost. => क्या पुरस्कृत होता है, कब, किस दर पर और कुल कितनी लागत तक।
+%%translate ar help: What is rewarded, when, at what rate and up to what total cost. => ما يُكافأ عليه ومتى وبأي معدل وبأي سقف للتكلفة.
+%%translate es help: Programme name shown to partners and finance reviewers. => Nombre del programa mostrado a socios y revisores financieros.
+%%translate es help: Include the period or campaign in it. => Incluya en él el periodo o la campaña.
+%%translate fr help: Programme name shown to partners and finance reviewers. => Nom du programme présenté aux partenaires et aux contrôleurs financiers.
+%%translate fr help: Include the period or campaign in it. => Indiquez-y la période ou la campagne.
+%%translate zh help: Programme name shown to partners and finance reviewers. => 向伙伴和财务复核人员展示的方案名称。
+%%translate zh help: Include the period or campaign in it. => 名称中请写明期间或活动。
+%%translate hi help: Programme name shown to partners and finance reviewers. => भागीदारों और वित्त समीक्षकों को दिखने वाला योजना नाम।
+%%translate hi help: Include the period or campaign in it. => नाम में अवधि या अभियान शामिल करें।
+%%translate ar help: Programme name shown to partners and finance reviewers. => اسم البرنامج الظاهر للشركاء ومراجعي المالية.
+%%translate ar help: Include the period or campaign in it. => ضمّنه الفترة أو الحملة.
+%%translate es help: Commercial behaviour rewarded by this programme. => Comportamiento comercial que premia este programa.
+%%translate es help: Choose the one that matches the agreed terms. => Elija el que coincida con las condiciones pactadas.
+%%translate fr help: Commercial behaviour rewarded by this programme. => Comportement commercial récompensé par ce programme.
+%%translate fr help: Choose the one that matches the agreed terms. => Choisissez celui qui correspond aux conditions convenues.
+%%translate zh help: Commercial behaviour rewarded by this programme. => 该方案奖励的商业行为。
+%%translate zh help: Choose the one that matches the agreed terms. => 请选择与约定条款一致的类型。
+%%translate hi help: Commercial behaviour rewarded by this programme. => यह योजना जिस वाणिज्यिक व्यवहार को पुरस्कृत करती है।
+%%translate hi help: Choose the one that matches the agreed terms. => तय शर्तों से मेल खाने वाला चुनें।
+%%translate ar help: Commercial behaviour rewarded by this programme. => السلوك التجاري الذي يكافئه هذا البرنامج.
+%%translate ar help: Choose the one that matches the agreed terms. => اختر ما يطابق الشروط المتفق عليها.
+%%translate es help: First eligible transaction date. => Primera fecha de transacción admisible.
+%%translate es help: Earlier transactions earn nothing. => Las transacciones anteriores no devengan nada.
+%%translate es help: Set it before partners begin selling. => Fíjela antes de que los socios empiecen a vender.
+%%translate fr help: First eligible transaction date. => Première date de transaction éligible.
+%%translate fr help: Earlier transactions earn nothing. => Les transactions antérieures ne rapportent rien.
+%%translate fr help: Set it before partners begin selling. => Fixez-la avant que les partenaires ne commencent à vendre.
+%%translate zh help: First eligible transaction date. => 合格交易的首日。
+%%translate zh help: Earlier transactions earn nothing. => 此前的交易不计奖励。
+%%translate zh help: Set it before partners begin selling. => 请在伙伴开始销售前设定。
+%%translate hi help: First eligible transaction date. => पहली पात्र लेन-देन तिथि।
+%%translate hi help: Earlier transactions earn nothing. => इससे पहले के लेन-देन कुछ नहीं कमाते।
+%%translate hi help: Set it before partners begin selling. => भागीदारों की बिक्री शुरू होने से पहले इसे तय करें।
+%%translate ar help: First eligible transaction date. => أول تاريخ معاملة مؤهل.
+%%translate ar help: Earlier transactions earn nothing. => لا تستحق المعاملات السابقة شيئاً.
+%%translate ar help: Set it before partners begin selling. => حدّده قبل أن يبدأ الشركاء البيع.
+%%translate es help: Last eligible transaction date. => Última fecha de transacción admisible.
+%%translate es help: Claims for later sales are refused. => Las reclamaciones de ventas posteriores se rechazan.
+%%translate es help: Choose a date after the start date. => Elija una fecha posterior a la de inicio.
+%%translate fr help: Last eligible transaction date. => Dernière date de transaction éligible.
+%%translate fr help: Claims for later sales are refused. => Les demandes portant sur des ventes ultérieures sont refusées.
+%%translate fr help: Choose a date after the start date. => Choisissez une date postérieure à la date de début.
+%%translate zh help: Last eligible transaction date. => 合格交易的末日。
+%%translate zh help: Claims for later sales are refused. => 此后销售的索赔予以拒绝。
+%%translate zh help: Choose a date after the start date. => 请选择晚于开始日期的日期。
+%%translate hi help: Last eligible transaction date. => अंतिम पात्र लेन-देन तिथि।
+%%translate hi help: Claims for later sales are refused. => बाद की बिक्री के दावे अस्वीकार होते हैं।
+%%translate hi help: Choose a date after the start date. => आरंभ तिथि के बाद की तिथि चुनें।
+%%translate ar help: Last eligible transaction date. => آخر تاريخ معاملة مؤهل.
+%%translate ar help: Claims for later sales are refused. => تُرفض مطالبات المبيعات اللاحقة.
+%%translate ar help: Choose a date after the start date. => اختر تاريخاً بعد تاريخ البدء.
+%%translate es help: Default payout percentage before tier-specific rules. => Porcentaje de pago predeterminado antes de reglas por categoría.
+%%translate es help: Members with a negotiated rate replace it. => Los miembros con tasa negociada la sustituyen.
+%%translate fr help: Default payout percentage before tier-specific rules. => Taux de versement par défaut avant les règles par niveau.
+%%translate fr help: Members with a negotiated rate replace it. => Les membres ayant un taux négocié le remplacent.
+%%translate zh help: Default payout percentage before tier-specific rules. => 分级规则之前的默认支付百分比。
+%%translate zh help: Members with a negotiated rate replace it. => 有协商费率的成员以协商费率替代。
+%%translate hi help: Default payout percentage before tier-specific rules. => स्तरीय नियमों से पहले का डिफ़ॉल्ट भुगतान प्रतिशत।
+%%translate hi help: Members with a negotiated rate replace it. => तय दर वाले सदस्य इसे बदल देते हैं।
+%%translate ar help: Default payout percentage before tier-specific rules. => نسبة الصرف الافتراضية قبل قواعد الفئات.
+%%translate ar help: Members with a negotiated rate replace it. => يحل محلها المعدل المتفاوض عليه للأعضاء.
+%%translate es help: Maximum approved programme liability. => Responsabilidad máxima aprobada del programa.
+%%translate es help: Watch accrued liability against it during the period. => Vigile durante el periodo el devengo acumulado frente a él.
+%%translate fr help: Maximum approved programme liability. => Engagement maximal approuvé du programme.
+%%translate fr help: Watch accrued liability against it during the period. => Surveillez pendant la période les provisions par rapport à ce plafond.
+%%translate zh help: Maximum approved programme liability. => 方案批准的最高支付义务。
+%%translate zh help: Watch accrued liability against it during the period. => 期间内请将累计计提与之对照。
+%%translate hi help: Maximum approved programme liability. => योजना की अधिकतम स्वीकृत देनदारी।
+%%translate hi help: Watch accrued liability against it during the period. => अवधि में उपार्जित देनदारी की तुलना इससे करते रहें।
+%%translate ar help: Maximum approved programme liability. => الحد الأقصى المعتمد لالتزام البرنامج.
+%%translate ar help: Watch accrued liability against it during the period. => راقب خلال الفترة المستحقات المتراكمة مقارنة به.
+%%translate es help: Currency used for accruals and payouts. => Moneda de los devengos y pagos.
+%%translate es help: Choose the currency partners are paid in. => Elija la moneda en la que se paga a los socios.
+%%translate fr help: Currency used for accruals and payouts. => Devise des provisions et des versements.
+%%translate fr help: Choose the currency partners are paid in. => Choisissez la devise dans laquelle les partenaires sont payés.
+%%translate zh help: Currency used for accruals and payouts. => 计提和支付所用币种。
+%%translate zh help: Choose the currency partners are paid in. => 请选择向伙伴付款的币种。
+%%translate hi help: Currency used for accruals and payouts. => उपार्जन और भुगतान की मुद्रा।
+%%translate hi help: Choose the currency partners are paid in. => वह मुद्रा चुनें जिसमें भागीदारों को भुगतान होता है।
+%%translate ar help: Currency used for accruals and payouts. => عملة المستحقات والمدفوعات.
+%%translate ar help: Choose the currency partners are paid in. => اختر العملة التي يُدفع بها للشركاء.
+%%translate es help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. => Solicitud de un socio de un pago de incentivo, respaldada por transacciones admisibles y revisada según las reglas del programa.
+%%translate es help: Partners ask for money here. => Aquí los socios piden dinero.
+%%translate es help: Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. => Compruebe admisibilidad y duplicados antes de aprobar, nunca apruebe más de lo reclamado y explique toda diferencia.
+%%translate es help: The claim's buttons move it through review to payment, and a finished claim is locked. => Los botones de la reclamación la llevan por la revisión hasta el pago, y una reclamación terminada queda bloqueada.
+%%translate fr help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. => Demande d’un partenaire en vue d’une prime, appuyée par des transactions éligibles et contrôlée selon les règles du programme.
+%%translate fr help: Partners ask for money here. => C’est ici que les partenaires demandent leur dû.
+%%translate fr help: Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. => Vérifiez l’éligibilité et les doublons avant d’approuver, n’approuvez jamais plus que demandé et justifiez tout écart.
+%%translate fr help: The claim's buttons move it through review to payment, and a finished claim is locked. => Les boutons de la demande la mènent de la revue au paiement, et une demande terminée est verrouillée.
+%%translate zh help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. => 伙伴依据合格交易申请激励支付、按方案规则审核的请求。
+%%translate zh help: Partners ask for money here. => 伙伴在此申请款项。
+%%translate zh help: Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. => 批准前核查资格和重复申请，批准额绝不超过申请额，并说明任何差异。
+%%translate zh help: The claim's buttons move it through review to payment, and a finished claim is locked. => 通过索赔上的按钮经评审直至支付，完结的索赔会被锁定。
+%%translate hi help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. => पात्र लेन-देन के आधार पर प्रोत्साहन भुगतान का भागीदार अनुरोध, जो योजना नियमों से जाँचा जाता है।
+%%translate hi help: Partners ask for money here. => भागीदार यहाँ धन माँगते हैं।
+%%translate hi help: Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. => स्वीकृति से पहले पात्रता और दोहराव जाँचें, माँगी राशि से अधिक कभी स्वीकृत न करें और हर अंतर का कारण लिखें।
+%%translate hi help: The claim's buttons move it through review to payment, and a finished claim is locked. => दावे के बटन उसे समीक्षा से भुगतान तक ले जाते हैं, और पूरा हुआ दावा लॉक हो जाता है।
+%%translate ar help: A partner request for an incentive payout supported by eligible transactions and reviewed against programme rules. => طلب شريك لصرف حافز، تدعمه معاملات مؤهلة ويُراجع وفق قواعد البرنامج.
+%%translate ar help: Partners ask for money here. => هنا يطلب الشركاء أموالهم.
+%%translate ar help: Check eligibility and duplicates before approving, never approve more than was claimed, and explain any difference. => تحقق من الأهلية والتكرار قبل الاعتماد، ولا تعتمد أكثر من المطالب به أبداً، وبرّر أي فرق.
+%%translate ar help: The claim's buttons move it through review to payment, and a finished claim is locked. => تنقل أزرار المطالبة إياها من المراجعة إلى الدفع، وتُقفل المطالبة المنتهية.
+%%translate es help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step. => Elija el programa y el socio, introduzca el número y el importe solicitado, refleje sus comprobaciones en el importe aprobado y el motivo de la excepción, y pulse después el botón del paso siguiente.
+%%translate fr help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step. => Choisissez le programme et le partenaire, saisissez le numéro et le montant demandé, traduisez vos vérifications dans le montant approuvé et le motif d’exception, puis actionnez le bouton de l’étape suivante.
+%%translate zh help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step. => 选择方案和伙伴，填写索赔编号和申请金额，将资格审查结论体现在批准金额和例外原因中，然后按下一步按钮。
+%%translate hi help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step. => योजना और भागीदार चुनें, दावा संख्या और माँगी राशि भरें, पात्रता जाँच के निष्कर्ष स्वीकृत राशि और अपवाद कारण में दर्ज करें, फिर अगले चरण का बटन दबाएँ।
+%%translate ar help: Choose the programme and partner, enter the claim number and the amount requested, attach your eligibility findings in the approved amount and exception reason, and then press the button for the next step. => اختر البرنامج والشريك، وأدخل رقم المطالبة والمبلغ المطلوب، وأثبت نتائج فحص الأهلية في المبلغ المعتمد وسبب الاستثناء، ثم اضغط زر الخطوة التالية.
+%%translate es help: Which partner asks for how much under which programme, and what was accepted and why. => Qué socio pide cuánto en qué programa, y qué se aceptó y por qué.
+%%translate fr help: Which partner asks for how much under which programme, and what was accepted and why. => Quel partenaire demande combien au titre de quel programme, ce qui a été retenu et pourquoi.
+%%translate zh help: Which partner asks for how much under which programme, and what was accepted and why. => 哪位伙伴依据哪个方案申请多少、认可多少及原因。
+%%translate hi help: Which partner asks for how much under which programme, and what was accepted and why. => कौन भागीदार किस योजना में कितना माँगता है, और क्या स्वीकार हुआ और क्यों।
+%%translate ar help: Which partner asks for how much under which programme, and what was accepted and why. => أي شريك يطالب بكم وفي أي برنامج، وما قُبل ولماذا.
+%%translate es help: Incentive programme under which payment is requested. => Programa de incentivos en virtud del cual se pide el pago.
+%%translate es help: Its dates and rate decide what is eligible. => Sus fechas y tasa deciden qué es admisible.
+%%translate fr help: Incentive programme under which payment is requested. => Programme de primes au titre duquel le paiement est demandé.
+%%translate fr help: Its dates and rate decide what is eligible. => Ses dates et son taux déterminent ce qui est éligible.
+%%translate zh help: Incentive programme under which payment is requested. => 据以申请付款的激励方案。
+%%translate zh help: Its dates and rate decide what is eligible. => 方案的日期和费率决定哪些合格。
+%%translate hi help: Incentive programme under which payment is requested. => वह प्रोत्साहन योजना जिसके तहत भुगतान माँगा गया है।
+%%translate hi help: Its dates and rate decide what is eligible. => उसकी तिथियाँ और दर तय करती हैं कि क्या पात्र है।
+%%translate ar help: Incentive programme under which payment is requested. => برنامج الحوافز الذي يُطلب الدفع بموجبه.
+%%translate ar help: Its dates and rate decide what is eligible. => تواريخه ومعدله تحدد المؤهل.
+%%translate es help: Partner submitting the claim. => Socio que presenta la reclamación.
+%%translate es help: The partner should be a member of the programme. => El socio debe ser miembro del programa.
+%%translate fr help: Partner submitting the claim. => Partenaire qui présente la demande.
+%%translate fr help: The partner should be a member of the programme. => Le partenaire doit être membre du programme.
+%%translate zh help: Partner submitting the claim. => 提交索赔的伙伴。
+%%translate zh help: The partner should be a member of the programme. => 该伙伴应为方案成员。
+%%translate hi help: Partner submitting the claim. => दावा प्रस्तुत करने वाला भागीदार।
+%%translate hi help: The partner should be a member of the programme. => भागीदार योजना का सदस्य होना चाहिए।
+%%translate ar help: Partner submitting the claim. => الشريك مقدّم المطالبة.
+%%translate ar help: The partner should be a member of the programme. => ينبغي أن يكون الشريك عضواً في البرنامج.
+%%translate es help: Unique partner-facing reference for investigation and payment. => Referencia única ante el socio para investigar y pagar.
+%%translate es help: It is quoted in every enquiry and cannot repeat. => Se cita en toda consulta y no puede repetirse.
+%%translate fr help: Unique partner-facing reference for investigation and payment. => Référence unique communiquée au partenaire pour l’enquête et le paiement.
+%%translate fr help: It is quoted in every enquiry and cannot repeat. => Elle est citée dans toute demande et ne peut être répétée.
+%%translate zh help: Unique partner-facing reference for investigation and payment. => 面向伙伴的唯一查询和付款编号。
+%%translate zh help: It is quoted in every enquiry and cannot repeat. => 每次咨询都引用它，且不得重复。
+%%translate hi help: Unique partner-facing reference for investigation and payment. => जाँच और भुगतान के लिए भागीदार को बताया जाने वाला अनूठा संदर्भ।
+%%translate hi help: It is quoted in every enquiry and cannot repeat. => हर पूछताछ में यही बताया जाता है और यह दोहराया नहीं जा सकता।
+%%translate ar help: Unique partner-facing reference for investigation and payment. => مرجع فريد يُعطى للشريك للتحقيق والدفع.
+%%translate ar help: It is quoted in every enquiry and cannot repeat. => يُذكر في كل استفسار ولا يجوز تكراره.
+%%translate es help: Lifecycle position controlled by claim action buttons. => Posición del ciclo de vida que controlan los botones de la reclamación.
+%%translate es help: The buttons on the claim change it. => Los botones de la reclamación la cambian.
+%%translate fr help: Lifecycle position controlled by claim action buttons. => Étape du cycle de vie commandée par les boutons de la demande.
+%%translate fr help: The buttons on the claim change it. => Les boutons de la demande la font évoluer.
+%%translate zh help: Lifecycle position controlled by claim action buttons. => 由索赔操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons on the claim change it. => 由索赔上的按钮改变。
+%%translate hi help: Lifecycle position controlled by claim action buttons. => दावे के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons on the claim change it. => दावे के बटन इसे बदलते हैं।
+%%translate ar help: Lifecycle position controlled by claim action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار المطالبة.
+%%translate ar help: The buttons on the claim change it. => تغيّره أزرار المطالبة.
+%%translate es help: Amount requested by the partner. => Importe solicitado por el socio.
+%%translate es help: Record what the partner submitted, unaltered. => Registre lo que presentó el socio, sin alterarlo.
+%%translate es help: It is compared with the approved amount. => Se compara con el importe aprobado.
+%%translate fr help: Amount requested by the partner. => Montant demandé par le partenaire.
+%%translate fr help: Record what the partner submitted, unaltered. => Consignez ce que le partenaire a soumis, sans le modifier.
+%%translate fr help: It is compared with the approved amount. => Il est comparé au montant approuvé.
+%%translate zh help: Amount requested by the partner. => 伙伴申请的金额。
+%%translate zh help: Record what the partner submitted, unaltered. => 请按伙伴提交原样记录。
+%%translate zh help: It is compared with the approved amount. => 它将与批准金额对比。
+%%translate hi help: Amount requested by the partner. => भागीदार द्वारा माँगी गई राशि।
+%%translate hi help: Record what the partner submitted, unaltered. => भागीदार ने जो भेजा वही बिना बदले दर्ज करें।
+%%translate hi help: It is compared with the approved amount. => इसकी तुलना स्वीकृत राशि से होती है।
+%%translate ar help: Amount requested by the partner. => المبلغ الذي طلبه الشريك.
+%%translate ar help: Record what the partner submitted, unaltered. => سجّل ما قدمه الشريك دون تغيير.
+%%translate ar help: It is compared with the approved amount. => يُقارن بالمبلغ المعتمد.
+%%translate es help: Amount accepted after eligibility and duplicate checks. => Importe aceptado tras las comprobaciones de admisibilidad y duplicados.
+%%translate es help: It can never exceed the claimed amount. => Nunca puede superar el importe reclamado.
+%%translate fr help: Amount accepted after eligibility and duplicate checks. => Montant retenu après contrôle de l’éligibilité et des doublons.
+%%translate fr help: It can never exceed the claimed amount. => Il ne peut jamais dépasser le montant demandé.
+%%translate zh help: Amount accepted after eligibility and duplicate checks. => 资格和重复核查后认可的金额。
+%%translate zh help: It can never exceed the claimed amount. => 绝不可超过申请金额。
+%%translate hi help: Amount accepted after eligibility and duplicate checks. => पात्रता और दोहराव जाँच के बाद स्वीकृत राशि।
+%%translate hi help: It can never exceed the claimed amount. => यह माँगी राशि से कभी अधिक नहीं हो सकती।
+%%translate ar help: Amount accepted after eligibility and duplicate checks. => المبلغ المقبول بعد فحوص الأهلية والتكرار.
+%%translate ar help: It can never exceed the claimed amount. => لا يجوز أن يتجاوز المبلغ المطالب به أبداً.
+%%translate es help: Currency in which the claim is settled. => Moneda en la que se liquida la reclamación.
+%%translate es help: It should match the programme. => Debe coincidir con la del programa.
+%%translate fr help: Currency in which the claim is settled. => Devise dans laquelle la demande est réglée.
+%%translate fr help: It should match the programme. => Elle doit concorder avec celle du programme.
+%%translate zh help: Currency in which the claim is settled. => 索赔结算币种。
+%%translate zh help: It should match the programme. => 应与方案币种一致。
+%%translate hi help: Currency in which the claim is settled. => जिस मुद्रा में दावा निपटता है।
+%%translate hi help: It should match the programme. => यह योजना की मुद्रा से मेल खानी चाहिए।
+%%translate ar help: Currency in which the claim is settled. => العملة التي تُسوى بها المطالبة.
+%%translate ar help: It should match the programme. => ينبغي أن تطابق عملة البرنامج.
+%%translate es help: Explanation required when the approved amount differs or the claim is rejected. => Explicación exigida cuando el importe aprobado difiere o se rechaza la reclamación.
+%%translate es help: The partner will rely on this explanation. => El socio se basará en esta explicación.
+%%translate fr help: Explanation required when the approved amount differs or the claim is rejected. => Explication exigée lorsque le montant approuvé diffère ou que la demande est rejetée.
+%%translate fr help: The partner will rely on this explanation. => Le partenaire s’appuiera sur cette explication.
+%%translate zh help: Explanation required when the approved amount differs or the claim is rejected. => 批准金额不同或索赔被拒时必须提供的说明。
+%%translate zh help: The partner will rely on this explanation. => 伙伴将依据此说明。
+%%translate hi help: Explanation required when the approved amount differs or the claim is rejected. => स्वीकृत राशि भिन्न हो या दावा अस्वीकार हो तो आवश्यक स्पष्टीकरण।
+%%translate hi help: The partner will rely on this explanation. => भागीदार इसी स्पष्टीकरण पर निर्भर रहेगा।
+%%translate ar help: Explanation required when the approved amount differs or the claim is rejected. => التوضيح المطلوب عند اختلاف المبلغ المعتمد أو رفض المطالبة.
+%%translate ar help: The partner will rely on this explanation. => سيعتمد الشريك على هذا التوضيح.
+%%translate es help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. => Socio inscrito en un programa de incentivos, con fechas de vigencia, admisibilidad y trato negociado.
+%%translate es help: Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. => Inscriba a cada socio que pueda devengar en el programa, con sus fechas y la tasa negociada.
+%%translate es help: Accruals and payouts hang from this membership, so end it with a date instead of removing it. => De esta adhesión cuelgan devengos y pagos, así que finalícela con una fecha en lugar de eliminarla.
+%%translate fr help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. => Partenaire inscrit à un programme de primes, avec dates d’effet, éligibilité et conditions négociées.
+%%translate fr help: Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. => Inscrivez chaque partenaire susceptible de percevoir au titre du programme, avec ses dates et le taux négocié.
+%%translate fr help: Accruals and payouts hang from this membership, so end it with a date instead of removing it. => Les provisions et versements s’y rattachent : clôturez l’adhésion par une date au lieu de la supprimer.
+%%translate zh help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. => 参加激励方案的伙伴，含生效日期、资格和协商待遇。
+%%translate zh help: Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. => 为每个可在方案下获得奖励的伙伴登记适用日期和协商费率。
+%%translate zh help: Accruals and payouts hang from this membership, so end it with a date instead of removing it. => 计提和支付都挂在此成员记录下，应以日期结束成员资格而非删除。
+%%translate hi help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. => प्रभावी तिथियों, पात्रता और तय शर्तों सहित प्रोत्साहन योजना में नामांकित भागीदार।
+%%translate hi help: Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. => योजना में कमा सकने वाले हर भागीदार को लागू तिथियों और तय दर सहित नामांकित करें।
+%%translate hi help: Accruals and payouts hang from this membership, so end it with a date instead of removing it. => उपार्जन और भुगतान इसी सदस्यता से जुड़े होते हैं, इसलिए हटाने के बजाय तिथि देकर समाप्त करें।
+%%translate ar help: A partner enrolled in an incentive programme with effective dates, eligibility, and negotiated treatment. => شريك مسجل في برنامج حوافز مع تواريخ السريان والأهلية والمعاملة المتفاوض عليها.
+%%translate ar help: Enrol each partner that may earn under the programme, with the dates it applies and any rate negotiated for them. => سجّل كل شريك يمكنه الاستحقاق ضمن البرنامج مع تواريخه وأي معدل متفاوض عليه.
+%%translate ar help: Accruals and payouts hang from this membership, so end it with a date instead of removing it. => تتعلق المستحقات والمدفوعات بهذه العضوية، فأنهِها بتاريخ بدلاً من حذفها.
+%%translate es help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. => Abra el programa, añada el socio, fije la primera fecha admisible y la final si la hay, introduzca una tasa negociada solo si se pactó y confirme la admisibilidad.
+%%translate es help: Check first that the partner is not already enrolled for the same period. => Compruebe antes que el socio no esté ya inscrito en el mismo periodo.
+%%translate fr help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. => Ouvrez le programme, ajoutez le partenaire, fixez la première date éligible et la fin éventuelle, ne saisissez un taux négocié que s’il a été convenu et confirmez l’éligibilité.
+%%translate fr help: Check first that the partner is not already enrolled for the same period. => Vérifiez d’abord que le partenaire n’est pas déjà inscrit sur la même période.
+%%translate zh help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. => 打开方案，添加伙伴，设定首个合格日期和结束日期（如有），仅在约定时填写协商费率，并确认资格。
+%%translate zh help: Check first that the partner is not already enrolled for the same period. => 请先确认该伙伴在同一期间尚未登记。
+%%translate hi help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. => योजना खोलें, भागीदार जोड़ें, पहली पात्र तिथि और समाप्ति तिथि तय करें, तय दर केवल समझौता होने पर भरें और पात्रता की पुष्टि करें।
+%%translate hi help: Check first that the partner is not already enrolled for the same period. => पहले जाँचें कि भागीदार उसी अवधि के लिए पहले से नामांकित न हो।
+%%translate ar help: Open the programme, add the partner, set the first eligible date and any end date, enter a negotiated rate only where one was agreed and confirm eligibility. => افتح البرنامج وأضف الشريك وحدّد أول تاريخ مؤهل وأي تاريخ انتهاء، ولا تُدخل معدلاً متفاوضاً عليه إلا إذا اتُّفق عليه، وأكد الأهلية.
+%%translate ar help: Check first that the partner is not already enrolled for the same period. => تأكد أولاً من أن الشريك غير مسجل للفترة نفسها.
+%%translate es help: Which partner is enrolled, for which dates and on what terms. => Qué socio está inscrito, en qué fechas y con qué condiciones.
+%%translate fr help: Which partner is enrolled, for which dates and on what terms. => Quel partenaire est inscrit, pour quelles dates et à quelles conditions.
+%%translate zh help: Which partner is enrolled, for which dates and on what terms. => 哪个伙伴已登记、适用日期及条件。
+%%translate hi help: Which partner is enrolled, for which dates and on what terms. => कौन भागीदार किन तिथियों के लिए और किन शर्तों पर नामांकित है।
+%%translate ar help: Which partner is enrolled, for which dates and on what terms. => أي شريك مسجل ولأي تواريخ وبأي شروط.
+%%translate es help: Incentive programme in which the partner participates. => Programa de incentivos en el que participa el socio.
+%%translate es help: Membership is listed on the programme. => La adhesión se lista en el programa.
+%%translate fr help: Incentive programme in which the partner participates. => Programme de primes auquel participe le partenaire.
+%%translate fr help: Membership is listed on the programme. => L’adhésion est listée sur le programme.
+%%translate zh help: Incentive programme in which the partner participates. => 伙伴参与的激励方案。
+%%translate zh help: Membership is listed on the programme. => 成员资格列在方案下。
+%%translate hi help: Incentive programme in which the partner participates. => वह प्रोत्साहन योजना जिसमें भागीदार शामिल है।
+%%translate hi help: Membership is listed on the programme. => सदस्यता योजना पर सूचीबद्ध होती है।
+%%translate ar help: Incentive programme in which the partner participates. => برنامج الحوافز الذي يشارك فيه الشريك.
+%%translate ar help: Membership is listed on the programme. => تُدرج العضوية في البرنامج.
+%%translate es help: Enrolled distributor, dealer, or reseller. => Distribuidor, concesionario o revendedor inscrito.
+%%translate es help: A partner is enrolled once per programme and period. => Un socio se inscribe una vez por programa y periodo.
+%%translate fr help: Enrolled distributor, dealer, or reseller. => Distributeur, concessionnaire ou revendeur inscrit.
+%%translate fr help: A partner is enrolled once per programme and period. => Un partenaire est inscrit une fois par programme et par période.
+%%translate zh help: Enrolled distributor, dealer, or reseller. => 已登记的分销商、经销商或转售商。
+%%translate zh help: A partner is enrolled once per programme and period. => 每个伙伴在每个方案和期间只登记一次。
+%%translate hi help: Enrolled distributor, dealer, or reseller. => नामांकित वितरक, डीलर या पुनर्विक्रेता।
+%%translate hi help: A partner is enrolled once per programme and period. => भागीदार हर योजना और अवधि में एक बार नामांकित होता है।
+%%translate ar help: Enrolled distributor, dealer, or reseller. => الموزّع أو الوكيل أو معيد البيع المسجل.
+%%translate ar help: A partner is enrolled once per programme and period. => يُسجل الشريك مرة واحدة لكل برنامج وفترة.
+%%translate es help: First transaction date eligible for this membership. => Primera fecha de transacción admisible para esta adhesión.
+%%translate es help: It may be later than the programme start. => Puede ser posterior al inicio del programa.
+%%translate fr help: First transaction date eligible for this membership. => Première date de transaction éligible pour cette adhésion.
+%%translate fr help: It may be later than the programme start. => Elle peut être postérieure au début du programme.
+%%translate zh help: First transaction date eligible for this membership. => 此成员资格下合格交易的首日。
+%%translate zh help: It may be later than the programme start. => 可以晚于方案开始日期。
+%%translate hi help: First transaction date eligible for this membership. => इस सदस्यता की पहली पात्र लेन-देन तिथि।
+%%translate hi help: It may be later than the programme start. => यह योजना आरंभ के बाद हो सकती है।
+%%translate ar help: First transaction date eligible for this membership. => أول تاريخ معاملة مؤهل لهذه العضوية.
+%%translate ar help: It may be later than the programme start. => قد يكون لاحقاً لبدء البرنامج.
+%%translate es help: Last transaction date eligible for this membership. => Última fecha de transacción admisible para esta adhesión.
+%%translate es help: Leave it empty while membership continues. => Déjela vacía mientras la adhesión continúe.
+%%translate fr help: Last transaction date eligible for this membership. => Dernière date de transaction éligible pour cette adhésion.
+%%translate fr help: Leave it empty while membership continues. => Laissez-la vide tant que l’adhésion se poursuit.
+%%translate zh help: Last transaction date eligible for this membership. => 此成员资格下合格交易的末日。
+%%translate zh help: Leave it empty while membership continues. => 成员资格持续期间请留空。
+%%translate hi help: Last transaction date eligible for this membership. => इस सदस्यता की अंतिम पात्र लेन-देन तिथि।
+%%translate hi help: Leave it empty while membership continues. => सदस्यता जारी रहते इसे खाली छोड़ें।
+%%translate ar help: Last transaction date eligible for this membership. => آخر تاريخ معاملة مؤهل لهذه العضوية.
+%%translate ar help: Leave it empty while membership continues. => اتركه فارغاً ما دامت العضوية مستمرة.
+%%translate es help: Partner-specific rate replacing the programme default when present. => Tasa específica del socio que sustituye la predeterminada.
+%%translate es help: Leave it empty to use the programme rate. => Déjela vacía para usar la tasa del programa.
+%%translate fr help: Partner-specific rate replacing the programme default when present. => Taux propre au partenaire remplaçant le taux par défaut.
+%%translate fr help: Leave it empty to use the programme rate. => Laissez-le vide pour appliquer le taux du programme.
+%%translate zh help: Partner-specific rate replacing the programme default when present. => 存在时替代方案默认值的伙伴专属费率。
+%%translate zh help: Leave it empty to use the programme rate. => 留空则使用方案费率。
+%%translate hi help: Partner-specific rate replacing the programme default when present. => भागीदार-विशेष दर जो होने पर योजना की डिफ़ॉल्ट दर की जगह लेती है।
+%%translate hi help: Leave it empty to use the programme rate. => योजना दर लागू करनी हो तो खाली छोड़ें।
+%%translate ar help: Partner-specific rate replacing the programme default when present. => معدل خاص بالشريك يحل محل الافتراضي عند وجوده.
+%%translate ar help: Leave it empty to use the programme rate. => اتركه فارغاً لاستخدام معدل البرنامج.
+%%translate es help: Whether the member currently satisfies programme participation rules. => Indica si el miembro cumple hoy las reglas de participación.
+%%translate es help: Switch it off if conditions lapse, keeping the history. => Desmárquelo si dejan de cumplirse las condiciones, conservando el historial.
+%%translate fr help: Whether the member currently satisfies programme participation rules. => Indique si le membre respecte actuellement les règles de participation.
+%%translate fr help: Switch it off if conditions lapse, keeping the history. => Décochez-le si les conditions ne sont plus remplies, en conservant l’historique.
+%%translate zh help: Whether the member currently satisfies programme participation rules. => 表示成员当前是否满足参与规则。
+%%translate zh help: Switch it off if conditions lapse, keeping the history. => 条件失效时取消勾选并保留历史。
+%%translate hi help: Whether the member currently satisfies programme participation rules. => बताता है कि सदस्य अभी भागीदारी नियम पूरे करता है या नहीं।
+%%translate hi help: Switch it off if conditions lapse, keeping the history. => शर्तें टूटने पर इतिहास रखते हुए इसे बंद करें।
+%%translate ar help: Whether the member currently satisfies programme participation rules. => يبيّن هل يستوفي العضو قواعد المشاركة حالياً.
+%%translate ar help: Switch it off if conditions lapse, keeping the history. => أوقفه عند سقوط الشروط مع الاحتفاظ بالسجل.
+%%translate es help: A calculated incentive liability accumulated from eligible partner transactions before payout. => Responsabilidad de incentivo calculada y acumulada a partir de transacciones admisibles antes del pago.
+%%translate es help: These entries accumulate what the company owes as partners sell, usually from a calculation run. => Estas anotaciones acumulan lo que la empresa debe a medida que venden los socios, normalmente desde un cálculo.
+%%translate es help: Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. => Cada una guarda el valor admitido y su origen, para que finanzas rastree un pago hasta las ventas que lo sustentan.
+%%translate es help: Review them before each settlement run. => Revíselas antes de cada ciclo de liquidación.
+%%translate fr help: A calculated incentive liability accumulated from eligible partner transactions before payout. => Engagement de prime calculé et cumulé à partir de transactions éligibles avant versement.
+%%translate fr help: These entries accumulate what the company owes as partners sell, usually from a calculation run. => Ces écritures cumulent ce que l’entreprise doit à mesure que les partenaires vendent, généralement issues d’un calcul.
+%%translate fr help: Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. => Chacune conserve la valeur admise et sa source, afin que la finance retrace un versement jusqu’aux ventes sous-jacentes.
+%%translate fr help: Review them before each settlement run. => Passez-les en revue avant chaque cycle de règlement.
+%%translate zh help: A calculated incentive liability accumulated from eligible partner transactions before payout. => 依据合格伙伴交易计算并在支付前累计的激励负债。
+%%translate zh help: These entries accumulate what the company owes as partners sell, usually from a calculation run. => 这些记录随伙伴销售累计公司应付款项，通常来自计算批次。
+%%translate zh help: Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. => 每条保留认可的交易额和来源，便于财务将支付追溯到对应销售。
+%%translate zh help: Review them before each settlement run. => 每次结算前请复核这些记录。
+%%translate hi help: A calculated incentive liability accumulated from eligible partner transactions before payout. => भुगतान से पहले पात्र भागीदार लेन-देन से गणना होकर जमा होने वाली प्रोत्साहन देनदारी।
+%%translate hi help: These entries accumulate what the company owes as partners sell, usually from a calculation run. => ये प्रविष्टियाँ भागीदारों की बिक्री के साथ कंपनी की देय राशि जोड़ती हैं, सामान्यतः गणना रन से।
+%%translate hi help: Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. => हर प्रविष्टि स्वीकृत लेन-देन मूल्य और उसका स्रोत रखती है, ताकि वित्त भुगतान को उसकी बिक्री तक खोज सके।
+%%translate hi help: Review them before each settlement run. => हर निपटान से पहले इनकी समीक्षा करें।
+%%translate ar help: A calculated incentive liability accumulated from eligible partner transactions before payout. => التزام حافز محسوب ومتراكم من معاملات الشريك المؤهلة قبل الصرف.
+%%translate ar help: These entries accumulate what the company owes as partners sell, usually from a calculation run. => تجمع هذه القيود ما تدين به الشركة مع مبيعات الشركاء، وتأتي عادة من عملية احتساب.
+%%translate ar help: Each keeps the transaction value accepted and its source, so finance can trace a payout back to the sales behind it. => يحتفظ كل قيد بقيمة المعاملة المقبولة ومصدرها لتتبع المالية الدفعة إلى المبيعات التي تقف وراءها.
+%%translate ar help: Review them before each settlement run. => راجعها قبل كل دورة تسوية.
+%%translate es help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited. => Elija la adhesión y el producto, fije el inicio del periodo, registre el valor admisible y el devengo, y rellene siempre la referencia de origen para poder auditar la cifra.
+%%translate fr help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited. => Choisissez l’adhésion et le produit, fixez le début de période, saisissez la valeur éligible et le montant provisionné, et renseignez toujours la référence source pour permettre l’audit.
+%%translate zh help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited. => 选择成员资格和产品，设定期间起始日，记录合格金额和计提金额，并务必填写来源编号以便审计。
+%%translate hi help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited. => सदस्यता और उत्पाद चुनें, अवधि आरंभ तय करें, पात्र मूल्य और उपार्जित राशि दर्ज करें, और ऑडिट हो सके इसलिए स्रोत संदर्भ अवश्य भरें।
+%%translate ar help: Choose the membership and product, set the start of the period, record the eligible value and accrued amount, and always fill the source reference so that the figure can be audited. => اختر العضوية والمنتج، وحدّد بداية الفترة، وسجّل القيمة المؤهلة والمبلغ المستحق، واملأ دائماً مرجع المصدر لإمكان التدقيق.
+%%translate es help: Who earned it, on what product and period, how much and from which source. => Quién lo devengó, en qué producto y periodo, cuánto y de qué origen.
+%%translate fr help: Who earned it, on what product and period, how much and from which source. => Qui l’a acquis, sur quel produit et quelle période, combien et depuis quelle source.
+%%translate zh help: Who earned it, on what product and period, how much and from which source. => 由谁赚取、针对哪个产品和期间、金额多少以及来源。
+%%translate hi help: Who earned it, on what product and period, how much and from which source. => किसने, किस उत्पाद और अवधि पर, कितना और किस स्रोत से कमाया।
+%%translate ar help: Who earned it, on what product and period, how much and from which source. => من استحقه، وعلى أي منتج وفترة، وكم، ومن أي مصدر.
+%%translate es help: Programme membership whose transactions generated the liability. => Adhesión cuyas transacciones generaron la obligación.
+%%translate es help: The amount is owed to that member. => El importe se debe a ese miembro.
+%%translate fr help: Programme membership whose transactions generated the liability. => Adhésion dont les transactions ont généré l’engagement.
+%%translate fr help: The amount is owed to that member. => Le montant est dû à ce membre.
+%%translate zh help: Programme membership whose transactions generated the liability. => 其交易产生该负债的成员资格。
+%%translate zh help: The amount is owed to that member. => 该金额应付给此成员。
+%%translate hi help: Programme membership whose transactions generated the liability. => वह सदस्यता जिसके लेन-देन से देनदारी बनी।
+%%translate hi help: The amount is owed to that member. => राशि उसी सदस्य को देय है।
+%%translate ar help: Programme membership whose transactions generated the liability. => العضوية التي ولّدت معاملاتها الالتزام.
+%%translate ar help: The amount is owed to that member. => المبلغ مستحق لذلك العضو.
+%%translate es help: Eligible product that generated the accrual. => Producto admisible que generó el devengo.
+%%translate es help: It must be covered by the programme. => Debe estar cubierto por el programa.
+%%translate fr help: Eligible product that generated the accrual. => Produit éligible à l’origine de la provision.
+%%translate fr help: It must be covered by the programme. => Il doit être couvert par le programme.
+%%translate zh help: Eligible product that generated the accrual. => 产生计提的合格产品。
+%%translate zh help: It must be covered by the programme. => 该产品须在方案覆盖范围内。
+%%translate hi help: Eligible product that generated the accrual. => उपार्जन करने वाला पात्र उत्पाद।
+%%translate hi help: It must be covered by the programme. => यह योजना के दायरे में होना चाहिए।
+%%translate ar help: Eligible product that generated the accrual. => المنتج المؤهل الذي ولّد المستحق.
+%%translate ar help: It must be covered by the programme. => يجب أن يشمله البرنامج.
+%%translate es help: First date represented by this accrual bucket. => Primera fecha que representa este tramo de devengo.
+%%translate es help: It places the accrual in a finance period. => Sitúa el devengo en un periodo contable.
+%%translate fr help: First date represented by this accrual bucket. => Première date représentée par cette tranche de provision.
+%%translate fr help: It places the accrual in a finance period. => Elle rattache la provision à une période comptable.
+%%translate zh help: First date represented by this accrual bucket. => 该计提区间代表的首日。
+%%translate zh help: It places the accrual in a finance period. => 它将计提归入某个财务期间。
+%%translate hi help: First date represented by this accrual bucket. => इस उपार्जन खंड की पहली तिथि।
+%%translate hi help: It places the accrual in a finance period. => यह उपार्जन को वित्तीय अवधि में रखती है।
+%%translate ar help: First date represented by this accrual bucket. => أول تاريخ تمثله شريحة الاستحقاق.
+%%translate ar help: It places the accrual in a finance period. => يضع المستحق في فترة محاسبية.
+%%translate es help: Transaction value accepted by programme rules. => Valor de las transacciones admitido por las reglas del programa.
+%%translate es help: Ineligible sales are excluded from it. => Las ventas no admisibles quedan excluidas.
+%%translate fr help: Transaction value accepted by programme rules. => Valeur des transactions retenue par les règles du programme.
+%%translate fr help: Ineligible sales are excluded from it. => Les ventes non éligibles en sont exclues.
+%%translate zh help: Transaction value accepted by programme rules. => 方案规则认可的交易金额。
+%%translate zh help: Ineligible sales are excluded from it. => 不合格销售不计入。
+%%translate hi help: Transaction value accepted by programme rules. => योजना नियमों द्वारा स्वीकृत लेन-देन मूल्य।
+%%translate hi help: Ineligible sales are excluded from it. => अपात्र बिक्री इसमें शामिल नहीं होती।
+%%translate ar help: Transaction value accepted by programme rules. => قيمة المعاملات المقبولة وفق قواعد البرنامج.
+%%translate ar help: Ineligible sales are excluded from it. => تُستبعد منها المبيعات غير المؤهلة.
+%%translate es help: Incentive liability calculated for the bucket. => Responsabilidad de incentivo calculada para el tramo.
+%%translate es help: It reflects the rate that applies to the member. => Refleja la tasa aplicable al miembro.
+%%translate fr help: Incentive liability calculated for the bucket. => Engagement de prime calculé pour la tranche.
+%%translate fr help: It reflects the rate that applies to the member. => Il reflète le taux applicable au membre.
+%%translate zh help: Incentive liability calculated for the bucket. => 本区间计算出的激励负债。
+%%translate zh help: It reflects the rate that applies to the member. => 它体现适用于该成员的费率。
+%%translate hi help: Incentive liability calculated for the bucket. => खंड के लिए गणना की गई प्रोत्साहन देनदारी।
+%%translate hi help: It reflects the rate that applies to the member. => यह सदस्य पर लागू दर दर्शाती है।
+%%translate ar help: Incentive liability calculated for the bucket. => التزام الحافز المحسوب للشريحة.
+%%translate ar help: It reflects the rate that applies to the member. => يعكس المعدل المطبق على العضو.
+%%translate es help: Transaction batch or calculation run supporting the accrual. => Lote de transacciones o cálculo que respalda el devengo.
+%%translate es help: Without it the figure cannot be checked. => Sin ella la cifra no puede comprobarse.
+%%translate fr help: Transaction batch or calculation run supporting the accrual. => Lot de transactions ou calcul justifiant la provision.
+%%translate fr help: Without it the figure cannot be checked. => Sans elle, le chiffre ne peut être vérifié.
+%%translate zh help: Transaction batch or calculation run supporting the accrual. => 支撑该计提的交易批次或计算批次。
+%%translate zh help: Without it the figure cannot be checked. => 缺少它将无法核对数字。
+%%translate hi help: Transaction batch or calculation run supporting the accrual. => उपार्जन का समर्थन करने वाला लेन-देन बैच या गणना रन।
+%%translate hi help: Without it the figure cannot be checked. => इसके बिना आँकड़ा जाँचा नहीं जा सकता।
+%%translate ar help: Transaction batch or calculation run supporting the accrual. => دفعة المعاملات أو عملية الاحتساب الداعمة للمستحق.
+%%translate ar help: Without it the figure cannot be checked. => دونها لا يمكن التحقق من الرقم.
+%%translate es help: A finance-approved settlement of earned incentive liability to a programme member. => Liquidación aprobada por finanzas de la obligación de incentivo devengada con un miembro del programa.
+%%translate es help: Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. => Registre cada liquidación que finanzas envíe a un socio, vinculada a la reclamación que cierra cuando se usen, con la referencia de pago que permite rastrearla en contabilidad.
+%%translate es help: Payments are never edited to correct them; record the correction separately. => Los pagos no se editan para corregirlos; registre la corrección aparte.
+%%translate fr help: A finance-approved settlement of earned incentive liability to a programme member. => Règlement approuvé par la finance d’un engagement de prime acquis envers un membre du programme.
+%%translate fr help: Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. => Consignez chaque règlement versé à un partenaire, lié à la demande qu’il solde le cas échéant, avec la référence de paiement permettant de le retracer en comptabilité.
+%%translate fr help: Payments are never edited to correct them; record the correction separately. => Les paiements ne sont pas modifiés pour les corriger ; enregistrez la correction à part.
+%%translate zh help: A finance-approved settlement of earned incentive liability to a programme member. => 财务批准的、向方案成员支付已赚激励的结算。
+%%translate zh help: Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. => 记录财务向伙伴发放的每笔结算，如使用索赔则关联其结清的索赔，并填写便于账务追查的付款编号。
+%%translate zh help: Payments are never edited to correct them; record the correction separately. => 付款记录不得直接修改以更正，应另行记录更正。
+%%translate hi help: A finance-approved settlement of earned incentive liability to a programme member. => योजना सदस्य को अर्जित प्रोत्साहन देनदारी का वित्त-स्वीकृत निपटान।
+%%translate hi help: Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. => वित्त द्वारा भागीदार को जारी हर निपटान दर्ज करें, दावे हों तो संबंधित दावे से जोड़ें, और बही में खोजने योग्य भुगतान संदर्भ दें।
+%%translate hi help: Payments are never edited to correct them; record the correction separately. => भुगतान सुधारने के लिए बदले नहीं जाते; सुधार अलग से दर्ज करें।
+%%translate ar help: A finance-approved settlement of earned incentive liability to a programme member. => تسوية معتمدة من المالية لالتزام حافز مستحق لعضو في البرنامج.
+%%translate ar help: Record each settlement finance releases to a partner, linked to the claim it closes where claims are used, with the payment reference that lets anyone trace it in the ledger. => سجّل كل تسوية تصرفها المالية لشريك، مرتبطة بالمطالبة التي تغلقها عند استخدام المطالبات، مع مرجع الدفع الذي يتيح تتبعها في الدفاتر.
+%%translate ar help: Payments are never edited to correct them; record the correction separately. => لا تُعدّل المدفوعات لتصحيحها؛ سجّل التصحيح منفصلاً.
+%%translate es help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. => Elija la adhesión y, si existe, la reclamación aprobada, introduzca fecha, importe y moneda tal como se enviaron y añada la referencia de pago antes de guardar.
+%%translate es help: Compare the amount with what the membership has accrued. => Compare el importe con lo devengado por la adhesión.
+%%translate fr help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. => Choisissez l’adhésion et, le cas échéant, la demande approuvée, saisissez date, montant et devise tels que versés, et ajoutez la référence de paiement avant d’enregistrer.
+%%translate fr help: Compare the amount with what the membership has accrued. => Comparez le montant à ce que l’adhésion a cumulé.
+%%translate zh help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. => 选择成员资格及已批准的索赔（如有），按实际发放情况填写日期、金额和币种，保存前补充财务付款编号。
+%%translate zh help: Compare the amount with what the membership has accrued. => 请将金额与该成员资格的累计计提进行比较。
+%%translate hi help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. => सदस्यता और यदि हो तो स्वीकृत दावा चुनें, तिथि, राशि और मुद्रा जारी किए अनुसार भरें, और सहेजने से पहले वित्त भुगतान संदर्भ जोड़ें।
+%%translate hi help: Compare the amount with what the membership has accrued. => राशि की तुलना सदस्यता के उपार्जन से करें।
+%%translate ar help: Choose the membership and, if one exists, the approved claim, enter the date, amount and currency exactly as released, and add the finance payment reference before saving. => اختر العضوية والمطالبة المعتمدة إن وجدت، وأدخل التاريخ والمبلغ والعملة كما صُرفت تماماً، وأضف مرجع الدفع المالي قبل الحفظ.
+%%translate ar help: Compare the amount with what the membership has accrued. => قارن المبلغ بما تراكم للعضوية.
+%%translate es help: What was paid to whom, when, for which claim and how to trace it. => Qué se pagó a quién, cuándo, por qué reclamación y cómo rastrearlo.
+%%translate fr help: What was paid to whom, when, for which claim and how to trace it. => Ce qui a été payé, à qui, quand, pour quelle demande et comment le retracer.
+%%translate zh help: What was paid to whom, when, for which claim and how to trace it. => 向谁支付了多少、何时、对应哪项索赔以及如何追溯。
+%%translate hi help: What was paid to whom, when, for which claim and how to trace it. => किसे, कब, किस दावे के लिए कितना भुगतान हुआ और उसे कैसे खोजें।
+%%translate ar help: What was paid to whom, when, for which claim and how to trace it. => ما دُفع ولمن ومتى وعن أي مطالبة وكيف يُتتبع.
+%%translate es help: Programme membership receiving settlement. => Adhesión que recibe la liquidación.
+%%translate es help: It identifies who is settled. => Identifica a quién se liquida.
+%%translate es help: Choose it first. => Elíjala primero.
+%%translate fr help: Programme membership receiving settlement. => Adhésion qui reçoit le règlement.
+%%translate fr help: It identifies who is settled. => Elle identifie le bénéficiaire du règlement.
+%%translate fr help: Choose it first. => Choisissez-la en premier.
+%%translate zh help: Programme membership receiving settlement. => 接收结算的成员资格。
+%%translate zh help: It identifies who is settled. => 它确定结算对象。
+%%translate zh help: Choose it first. => 请先选择它。
+%%translate hi help: Programme membership receiving settlement. => निपटान पाने वाली सदस्यता।
+%%translate hi help: It identifies who is settled. => यह बताती है कि किसका निपटान हो रहा है।
+%%translate hi help: Choose it first. => इसे सबसे पहले चुनें।
+%%translate ar help: Programme membership receiving settlement. => العضوية المستلمة للتسوية.
+%%translate ar help: It identifies who is settled. => تحدد من تُسوى مستحقاته.
+%%translate ar help: Choose it first. => اخترها أولاً.
+%%translate es help: Partner claim reconciled by this payout when claims are used. => Reclamación que concilia este pago cuando se usan reclamaciones.
+%%translate es help: Leave it empty for accrual-based settlements. => Déjela vacía en liquidaciones por devengo.
+%%translate fr help: Partner claim reconciled by this payout when claims are used. => Demande soldée par ce versement lorsque des demandes sont utilisées.
+%%translate fr help: Leave it empty for accrual-based settlements. => Laissez-la vide pour les règlements sur provisions.
+%%translate zh help: Partner claim reconciled by this payout when claims are used. => 使用索赔时由本次支付核销的索赔。
+%%translate zh help: Leave it empty for accrual-based settlements. => 按计提结算时请留空。
+%%translate hi help: Partner claim reconciled by this payout when claims are used. => दावों का उपयोग होने पर इस भुगतान से मिलाया गया दावा।
+%%translate hi help: Leave it empty for accrual-based settlements. => उपार्जन आधारित निपटान में इसे खाली छोड़ें।
+%%translate ar help: Partner claim reconciled by this payout when claims are used. => المطالبة التي تسوّيها هذه الدفعة عند استخدام المطالبات.
+%%translate ar help: Leave it empty for accrual-based settlements. => اتركه فارغاً للتسويات على أساس الاستحقاق.
+%%translate es help: Date finance released or scheduled the settlement. => Fecha en que finanzas envió o programó la liquidación.
+%%translate es help: It determines the accounting period. => Determina el periodo contable.
+%%translate fr help: Date finance released or scheduled the settlement. => Date à laquelle la finance a versé ou programmé le règlement.
+%%translate fr help: It determines the accounting period. => Elle détermine la période comptable.
+%%translate zh help: Date finance released or scheduled the settlement. => 财务发放或安排结算的日期。
+%%translate zh help: It determines the accounting period. => 它决定会计期间。
+%%translate hi help: Date finance released or scheduled the settlement. => वह तिथि जब वित्त ने निपटान जारी या निर्धारित किया।
+%%translate hi help: It determines the accounting period. => यह लेखा अवधि तय करती है।
+%%translate ar help: Date finance released or scheduled the settlement. => التاريخ الذي صرفت فيه المالية التسوية أو جدولتها.
+%%translate ar help: It determines the accounting period. => يحدد الفترة المحاسبية.
+%%translate es help: Approved amount settled with the partner. => Importe aprobado liquidado con el socio.
+%%translate es help: Enter the amount actually settled. => Introduzca el importe realmente liquidado.
+%%translate es help: Check it against the payment advice. => Coteje el importe con el aviso de pago.
+%%translate fr help: Approved amount settled with the partner. => Montant approuvé réglé au partenaire.
+%%translate fr help: Enter the amount actually settled. => Saisissez le montant effectivement réglé.
+%%translate fr help: Check it against the payment advice. => Vérifiez-le par rapport à l’avis de paiement.
+%%translate zh help: Approved amount settled with the partner. => 与伙伴结算的批准金额。
+%%translate zh help: Enter the amount actually settled. => 请填写实际结算金额。
+%%translate zh help: Check it against the payment advice. => 请与付款通知核对。
+%%translate hi help: Approved amount settled with the partner. => भागीदार के साथ निपटाई गई स्वीकृत राशि।
+%%translate hi help: Enter the amount actually settled. => वास्तव में निपटाई राशि भरें।
+%%translate hi help: Check it against the payment advice. => इसे भुगतान सूचना से मिलाएँ।
+%%translate ar help: Approved amount settled with the partner. => المبلغ المعتمد المسدد للشريك.
+%%translate ar help: Enter the amount actually settled. => أدخل المبلغ المسدد فعلياً.
+%%translate ar help: Check it against the payment advice. => طابقه مع إشعار الدفع.
+%%translate es help: Currency used for settlement. => Moneda usada en la liquidación.
+%%translate es help: It must match the bank instruction. => Debe coincidir con la orden bancaria.
+%%translate es help: Do not convert it here. => No la convierta aquí.
+%%translate fr help: Currency used for settlement. => Devise utilisée pour le règlement.
+%%translate fr help: It must match the bank instruction. => Elle doit concorder avec l’ordre bancaire.
+%%translate fr help: Do not convert it here. => Ne la convertissez pas ici.
+%%translate zh help: Currency used for settlement. => 结算所用币种。
+%%translate zh help: It must match the bank instruction. => 须与银行指令一致。
+%%translate zh help: Do not convert it here. => 请勿在此换算。
+%%translate hi help: Currency used for settlement. => निपटान की मुद्रा।
+%%translate hi help: It must match the bank instruction. => यह बैंक निर्देश से मेल खानी चाहिए।
+%%translate hi help: Do not convert it here. => इसे यहाँ न बदलें।
+%%translate ar help: Currency used for settlement. => العملة المستخدمة في التسوية.
+%%translate ar help: It must match the bank instruction. => يجب أن تطابق أمر الدفع المصرفي.
+%%translate ar help: Do not convert it here. => لا تحوّلها هنا.
+%%translate es help: Finance-system reference used to trace the payment. => Referencia del sistema financiero para rastrear el pago.
+%%translate es help: It is the link to the finance system. => Es el enlace con el sistema financiero.
+%%translate fr help: Finance-system reference used to trace the payment. => Référence du système financier permettant de retracer le paiement.
+%%translate fr help: It is the link to the finance system. => C’est le lien avec le système financier.
+%%translate zh help: Finance-system reference used to trace the payment. => 用于追踪付款的财务系统编号。
+%%translate zh help: It is the link to the finance system. => 它是与财务系统的关联。
+%%translate hi help: Finance-system reference used to trace the payment. => भुगतान खोजने के लिए वित्त प्रणाली का संदर्भ।
+%%translate hi help: It is the link to the finance system. => यह वित्त प्रणाली से जोड़ने वाली कड़ी है।
+%%translate ar help: Finance-system reference used to trace the payment. => مرجع النظام المالي لتتبع الدفعة.
+%%translate ar help: It is the link to the finance system. => هو الرابط مع النظام المالي.
+%%translate es help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. => Envío periódico del socio con cantidades en existencia, en tránsito o vendidas al cliente final.
+%%translate es help: Partners report what they hold, what is on the way and what they have sold through. => Los socios informan de lo que tienen, lo que viene en camino y lo que han vendido.
+%%translate es help: These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from. => Estas posiciones muestran a los planificadores si la demanda es real o se acumula inventario, así que registre la fecha de cada cifra y su origen.
+%%translate fr help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. => Déclaration périodique du partenaire sur les quantités en stock, en transit ou écoulées.
+%%translate fr help: Partners report what they hold, what is on the way and what they have sold through. => Les partenaires déclarent ce qu’ils détiennent, ce qui est en route et ce qu’ils ont écoulé.
+%%translate fr help: These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from. => Ces positions indiquent aux planificateurs si la demande est réelle ou si le stock s’accumule : consignez la date de chaque chiffre et sa source.
+%%translate zh help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. => 伙伴定期提交的在库、在途或终端销售产品数量。
+%%translate zh help: Partners report what they hold, what is on the way and what they have sold through. => 伙伴申报其持有、在途和已售出的数量。
+%%translate zh help: These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from. => 这些数据让计划人员判断需求是否真实、库存是否积压，请记录每个数字的基准日期和来源。
+%%translate hi help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. => भागीदार द्वारा समय-समय पर भेजी हाथ में, रास्ते में या बिक चुकी उत्पाद मात्राएँ।
+%%translate hi help: Partners report what they hold, what is on the way and what they have sold through. => भागीदार बताते हैं कि उनके पास क्या है, क्या रास्ते में है और क्या बिक चुका है।
+%%translate hi help: These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from. => ये स्थितियाँ योजनाकारों को बताती हैं कि माँग वास्तविक है या भंडार जमा हो रहा है, इसलिए हर आँकड़े की तिथि और स्रोत दर्ज करें।
+%%translate ar help: A periodic partner submission of on-hand, in-transit, or sell-through product quantities. => تقرير دوري من الشريك بكميات المنتجات المتوفرة أو قيد الشحن أو المبيعة للعملاء.
+%%translate ar help: Partners report what they hold, what is on the way and what they have sold through. => يبلّغ الشركاء بما يحوزونه وما هو في الطريق وما باعوه.
+%%translate ar help: These positions show planners whether demand is real or stock is building up, so record the date each figure was true and where it came from. => تبيّن هذه الأرصدة للمخططين هل الطلب حقيقي أم أن المخزون يتراكم، فسجّل تاريخ كل رقم ومصدره.
+%%translate es help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. => Elija el socio y el producto, seleccione la fase del inventario, introduzca la fecha a la que corresponde la cifra y la cantidad, y cite el archivo o lote del socio del que procede.
+%%translate es help: Do not overwrite an earlier report. => No sobrescriba un informe anterior.
+%%translate fr help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. => Choisissez le partenaire et le produit, sélectionnez le stade du stock, saisissez la date de référence et la quantité, et citez le fichier ou le lot du partenaire d’origine.
+%%translate fr help: Do not overwrite an earlier report. => N’écrasez pas une déclaration antérieure.
+%%translate zh help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. => 选择伙伴和产品，选定库存阶段，填写数字对应的日期和数量，并注明来源的伙伴文件或批次。
+%%translate zh help: Do not overwrite an earlier report. => 请勿覆盖以往的申报。
+%%translate hi help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. => भागीदार और उत्पाद चुनें, भंडार चरण चुनें, आँकड़े की तिथि और मात्रा भरें, और जिस भागीदार फ़ाइल या बैच से आया उसका हवाला दें।
+%%translate hi help: Do not overwrite an earlier report. => पहले का विवरण न मिटाएँ।
+%%translate ar help: Choose the partner and product, select the inventory stage, enter the date the figure applies to and the quantity, and quote the partner file or batch it came from. => اختر الشريك والمنتج ومرحلة المخزون، وأدخل التاريخ الذي ينطبق عليه الرقم والكمية، واذكر ملف الشريك أو الدفعة المصدر.
+%%translate ar help: Do not overwrite an earlier report. => لا تكتب فوق تقرير سابق.
+%%translate es help: Whose stock, of which product, at which stage, on which date and how much. => De quién es el stock, de qué producto, en qué fase, en qué fecha y cuánto.
+%%translate fr help: Whose stock, of which product, at which stage, on which date and how much. => Le stock de qui, de quel produit, à quel stade, à quelle date et en quelle quantité.
+%%translate zh help: Whose stock, of which product, at which stage, on which date and how much. => 谁的库存、哪个产品、处于何阶段、何日、数量多少。
+%%translate hi help: Whose stock, of which product, at which stage, on which date and how much. => किसका भंडार, किस उत्पाद का, किस चरण में, किस तिथि को और कितना।
+%%translate ar help: Whose stock, of which product, at which stage, on which date and how much. => مخزون من، ولأي منتج، وفي أي مرحلة، وبأي تاريخ، وكم.
+%%translate es help: Partner reporting the inventory position. => Socio que informa de la posición de inventario.
+%%translate es help: The figures are reviewed partner by partner. => Las cifras se revisan socio por socio.
+%%translate fr help: Partner reporting the inventory position. => Partenaire qui déclare la position de stock.
+%%translate fr help: The figures are reviewed partner by partner. => Les chiffres sont examinés partenaire par partenaire.
+%%translate zh help: Partner reporting the inventory position. => 申报库存状况的伙伴。
+%%translate zh help: The figures are reviewed partner by partner. => 数据按伙伴逐一评审。
+%%translate hi help: Partner reporting the inventory position. => भंडार स्थिति बताने वाला भागीदार।
+%%translate hi help: The figures are reviewed partner by partner. => आँकड़े भागीदार-दर-भागीदार देखे जाते हैं।
+%%translate ar help: Partner reporting the inventory position. => الشريك المبلِّغ عن وضع المخزون.
+%%translate ar help: The figures are reviewed partner by partner. => تُراجع الأرقام شريكاً شريكاً.
+%%translate es help: Product whose channel position is reported. => Producto cuya posición en el canal se informa.
+%%translate es help: Report each product separately. => Informe cada producto por separado.
+%%translate es help: Use one row for each product and stage. => Use una fila por producto y fase.
+%%translate fr help: Product whose channel position is reported. => Produit dont la position dans le réseau est déclarée.
+%%translate fr help: Report each product separately. => Déclarez chaque produit séparément.
+%%translate fr help: Use one row for each product and stage. => Utilisez une ligne par produit et par stade.
+%%translate zh help: Product whose channel position is reported. => 申报渠道库存状况的产品。
+%%translate zh help: Report each product separately. => 每个产品分别申报。
+%%translate zh help: Use one row for each product and stage. => 每个产品和阶段使用一行。
+%%translate hi help: Product whose channel position is reported. => जिस उत्पाद की चैनल स्थिति बताई जाती है।
+%%translate hi help: Report each product separately. => हर उत्पाद अलग बताएँ।
+%%translate hi help: Use one row for each product and stage. => हर उत्पाद और चरण की एक पंक्ति रखें।
+%%translate ar help: Product whose channel position is reported. => المنتج الذي يُبلَّغ عن وضعه في القناة.
+%%translate ar help: Report each product separately. => أبلغ عن كل منتج على حدة.
+%%translate ar help: Use one row for each product and stage. => استخدم صفاً لكل منتج ومرحلة.
+%%translate es help: Stage of channel inventory represented by the quantity. => Fase del inventario del canal que representa la cantidad.
+%%translate es help: Never add stages together without knowing which they are. => Nunca sume fases sin saber cuáles son.
+%%translate fr help: Stage of channel inventory represented by the quantity. => Stade du stock réseau représenté par la quantité.
+%%translate fr help: Never add stages together without knowing which they are. => N’additionnez jamais des stades sans les distinguer.
+%%translate zh help: Stage of channel inventory represented by the quantity. => 该数量代表的渠道库存阶段。
+%%translate zh help: Never add stages together without knowing which they are. => 在不清楚阶段时切勿合并相加。
+%%translate hi help: Stage of channel inventory represented by the quantity. => मात्रा जिस चैनल भंडार चरण को दर्शाती है।
+%%translate hi help: Never add stages together without knowing which they are. => चरण जाने बिना उन्हें कभी न जोड़ें।
+%%translate ar help: Stage of channel inventory represented by the quantity. => مرحلة مخزون القناة التي تمثلها الكمية.
+%%translate ar help: Never add stages together without knowing which they are. => لا تجمع المراحل معاً دون معرفتها.
+%%translate es help: Business date for which the quantity is true. => Fecha de negocio en la que la cantidad es cierta.
+%%translate es help: Later reports supersede earlier ones for planning. => Los informes posteriores sustituyen a los anteriores al planificar.
+%%translate fr help: Business date for which the quantity is true. => Date de référence à laquelle la quantité est exacte.
+%%translate fr help: Later reports supersede earlier ones for planning. => Les déclarations plus récentes remplacent les précédentes pour la planification.
+%%translate zh help: Business date for which the quantity is true. => 该数量成立的业务日期。
+%%translate zh help: Later reports supersede earlier ones for planning. => 计划时以较新的申报为准。
+%%translate hi help: Business date for which the quantity is true. => वह व्यावसायिक तिथि जिसके लिए मात्रा सही है।
+%%translate hi help: Later reports supersede earlier ones for planning. => नियोजन में बाद का विवरण पहले वाले की जगह लेता है।
+%%translate ar help: Business date for which the quantity is true. => تاريخ العمل الذي تصح فيه الكمية.
+%%translate ar help: Later reports supersede earlier ones for planning. => تحل التقارير الأحدث محل السابقة في التخطيط.
+%%translate es help: Reported units at the selected inventory stage. => Unidades declaradas en la fase de inventario elegida.
+%%translate es help: State it in the unit of measure of the product. => Indíquela en la unidad de medida del producto.
+%%translate fr help: Reported units at the selected inventory stage. => Unités déclarées au stade de stock choisi.
+%%translate fr help: State it in the unit of measure of the product. => Exprimez-la dans l’unité de mesure du produit.
+%%translate zh help: Reported units at the selected inventory stage. => 所选库存阶段申报的数量。
+%%translate zh help: State it in the unit of measure of the product. => 请使用产品的计量单位。
+%%translate hi help: Reported units at the selected inventory stage. => चुने भंडार चरण पर बताई गई इकाइयाँ।
+%%translate hi help: State it in the unit of measure of the product. => इसे उत्पाद की माप इकाई में लिखें।
+%%translate ar help: Reported units at the selected inventory stage. => الوحدات المبلغ عنها في مرحلة المخزون المختارة.
+%%translate ar help: State it in the unit of measure of the product. => اذكرها بوحدة قياس المنتج.
+%%translate es help: Partner file, API batch, or transaction reference supporting the figure. => Archivo, lote de API o transacción del socio que respalda la cifra.
+%%translate es help: It lets a disputed figure be traced. => Permite rastrear una cifra discutida.
+%%translate fr help: Partner file, API batch, or transaction reference supporting the figure. => Fichier, lot d’API ou transaction du partenaire justifiant le chiffre.
+%%translate fr help: It lets a disputed figure be traced. => Il permet de retracer un chiffre contesté.
+%%translate zh help: Partner file, API batch, or transaction reference supporting the figure. => 支撑该数字的伙伴文件、接口批次或交易编号。
+%%translate zh help: It lets a disputed figure be traced. => 便于追查有争议的数字。
+%%translate hi help: Partner file, API batch, or transaction reference supporting the figure. => आँकड़े का समर्थन करने वाली भागीदार फ़ाइल, एपीआई बैच या लेन-देन संदर्भ।
+%%translate hi help: It lets a disputed figure be traced. => इससे विवादित आँकड़े का पता लगता है।
+%%translate ar help: Partner file, API batch, or transaction reference supporting the figure. => ملف الشريك أو دفعة الواجهة البرمجية أو مرجع المعاملة الداعم للرقم.
+%%translate ar help: It lets a disputed figure be traced. => يتيح تتبع رقم متنازع عليه.
+%%translate es help: The application assigns this value to identify the Rebate Program record and never changes it. => La aplicación asigna este valor para identificar el registro de «Programa de rápeles» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Rebate Program record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Programme de ristournes » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Rebate Program record and never changes it. => 应用分配此值用于标识“返利计划”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Rebate Program record and never changes it. => एप्लिकेशन “रिबेट कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Rebate Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج الحسومات» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Rebate Payout record and never changes it. => La aplicación asigna este valor para identificar el registro de «Liquidación de rápel» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Rebate Payout record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Versement de ristourne » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Rebate Payout record and never changes it. => 应用分配此值用于标识“返利支付”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Rebate Payout record and never changes it. => एप्लिकेशन “रिबेट भुगतान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Rebate Payout record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «صرف الحسم» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Rebate Accrual record and never changes it. => La aplicación asigna este valor para identificar el registro de «Devengo de rápel» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Rebate Accrual record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Provision pour ristourne » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Rebate Accrual record and never changes it. => 应用分配此值用于标识“返利计提”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Rebate Accrual record and never changes it. => एप्लिकेशन “रिबेट प्रोद्भवन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Rebate Accrual record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «استحقاق الحسم» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Rebate Claim record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reclamación de rápel» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Rebate Claim record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Demande de ristourne » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Rebate Claim record and never changes it. => 应用分配此值用于标识“返利申领”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Rebate Claim record and never changes it. => एप्लिकेशन “रिबेट दावा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Rebate Claim record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مطالبة بالحسم» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Channel Inventory record and never changes it. => La aplicación asigna este valor para identificar el registro de «Inventario de canal» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Channel Inventory record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Stock par canal » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Channel Inventory record and never changes it. => 应用分配此值用于标识“渠道库存”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Channel Inventory record and never changes it. => एप्लिकेशन “चैनल इन्वेंटरी” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Channel Inventory record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مخزون القناة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Rebate Program Member record and never changes it. => La aplicación asigna este valor para identificar el registro de «Miembro del programa de rápeles» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Rebate Program Member record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Membre du programme de ristournes » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Rebate Program Member record and never changes it. => 应用分配此值用于标识“返利计划成员”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Rebate Program Member record and never changes it. => एप्लिकेशन “रिबेट कार्यक्रम सदस्य” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Rebate Program Member record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «عضو برنامج الحسومات» ولا يغيّرها أبداً.
