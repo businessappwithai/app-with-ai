@@ -708,6 +708,16 @@ EML140–145 — it is `^\s*%%field` now; and the admin detail shell drew a reco
 list endpoint, which for `/sys/fields` returned nine of thirty columns, so Same Line,
 Heading, Obscure Type and the logics showed "—" — it now reads the record by id.
 
+### Roll-ups and calculated fields — computed on screen, never stored
+
+`%%field <E>.<c> rollup: sum(<Child>.<col>)` and `calculated: <formula>`
+(`common/language/field-compute.ts`, the one reading; byte copy in `templates/common/`, JS twin in
+`templates/wasm/server/lib/`). They land on `sys_column.computed_kind` / `computed_expression`, have no
+table column, and only the browser computes them. So nothing the server evaluates may read one:
+`EML197` covers rules and their graphs, `%%action`, saga steps, guards and loops, `%%tab` clauses and
+reports (`serverColumnReads` in `checker.ts`; a new directive the server evaluates is added there).
+Design and limits: `docs/roll-up-and-calculated.md`.
+
 ### The Field window — every property does something, and there is no X/Y
 
 Admin → Windows, Tabs & Fields → **Field** edits `sys_field`, and every column of it is read

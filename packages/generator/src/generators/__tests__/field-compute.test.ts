@@ -89,17 +89,18 @@ describe("common/language/field-compute.ts", () => {
   });
 
   it("reads a rollup's parts, `via` and `where` included", () => {
-    expect(canonical.parseRollup("sum(Opportunity.amount via account_id) where @stage@=won"))
-      .toEqual({
-        ok: true,
-        rollup: {
-          fn: "sum",
-          child: "Opportunity",
-          column: "amount",
-          via: "account_id",
-          where: "@stage@=won",
-        },
-      });
+    expect(
+      canonical.parseRollup("sum(Opportunity.amount via account_id) where @stage@=won")
+    ).toEqual({
+      ok: true,
+      rollup: {
+        fn: "sum",
+        child: "Opportunity",
+        column: "amount",
+        via: "account_id",
+        where: "@stage@=won",
+      },
+    });
   });
 
   it.each([
@@ -138,7 +139,10 @@ describe("common/language/field-compute.ts", () => {
       { column_name: "total", computed_kind: "rollup", computed_expression: "sum(L.a)" },
       { column_name: "net", computed_kind: "calculated", computed_expression: "@grand@ - 1" },
     ];
-    expect(canonical.computeOrder(fields)).toEqual({ order: ["total", "grand", "net"], cycle: null });
+    expect(canonical.computeOrder(fields)).toEqual({
+      order: ["total", "grand", "net"],
+      cycle: null,
+    });
     expect(
       canonical.computeOrder([
         { column_name: "a", computed_kind: "calculated", computed_expression: "@b@" },
@@ -268,8 +272,9 @@ describe("rollupProblems: one judgement for the checker and the Column window", 
 
 describe("the copies the generated applications carry", () => {
   it("NestJS: templates/common/field-compute.ts is common/language/field-compute.ts, byte for byte", () => {
-    expect(readFileSync(join(ROOT, "packages/generator/templates/common/field-compute.ts"), "utf8"))
-      .toBe(readFileSync(join(ROOT, "common/language/field-compute.ts"), "utf8"));
+    expect(
+      readFileSync(join(ROOT, "packages/generator/templates/common/field-compute.ts"), "utf8")
+    ).toBe(readFileSync(join(ROOT, "common/language/field-compute.ts"), "utf8"));
   });
 
   it("browser: the JavaScript twin exports the same functions", () => {
@@ -293,7 +298,10 @@ describe("the checker", () => {
   });
 
   const withLine = (line: string) =>
-    FIXTURE.replace("    %%entity OrderItem parent: Order\n", `    %%entity OrderItem parent: Order\n${line}\n`);
+    FIXTURE.replace(
+      "    %%entity OrderItem parent: Order\n",
+      `    %%entity OrderItem parent: Order\n${line}\n`
+    );
 
   it.each([
     ["EML180", "    %%field Order.discount_amount rollup: sumx(OrderItem.quantity)"],
@@ -318,6 +326,38 @@ describe("the checker", () => {
   it("reports EML197 when a report reads a computed column", () => {
     const report = `%%report order_balance title: Order balance entity: Order sql: SELECT balance_due FROM bus_order`;
     expect(codes(`${FIXTURE}\n${report}\n`)).toContain("EML197");
+  });
+
+  /* `balance_due` is a computed column of Order in the fixture. */
+  const rules = (directive: string) =>
+    `%%meta kind: rules\n%%rule orderGate on Order\nflowchart TD\n    A([Start]) --> B([End])\n    ${directive}`;
+  const saga = (directive: string) =>
+    `%%meta kind: workflow\n%%workflow Settle entity: Order kind: saga trigger: automatic operation: UPDATE\nflowchart TD\n    A([Start]) --> B[Step] --> C([End])\n    ${directive}`;
+
+  it.each([
+    ["an action's when", rules("%%action gate validation-error when: balance_due > 5 message: no")],
+    [
+      "an action's value",
+      rules("%%action gate transform when: true field: note value: balance_due"),
+    ],
+    ["a saga step", saga("%%step B Formula target: owed operation: copy source: balance_due")],
+    ["a saga guard", saga("%%guard balance_due gt 5")],
+    ["a loop", saga("%%loop again while: balance_due > 0")],
+    ["a tab order", "%%tab Order order: balance_due DESC"],
+    ["a tab filter", "%%tab Order where: balance_due=gt:0"],
+  ])("reports EML197 when %s reads a computed column", (_reader, block) => {
+    expect(codes(`${FIXTURE}\n${block}\n`)).toContain("EML197");
+  });
+
+  it("does not take a message or a quoted literal for a read", () => {
+    const block = rules(
+      '%%action gate validation-error when: note == "balance_due" message: the balance_due is open'
+    );
+    expect(codes(`${FIXTURE}\n${block}\n`)).not.toContain("EML197");
+  });
+
+  it("reports EML195 when a computed column carries a list sort", () => {
+    expect(codes(`${FIXTURE}\n%%field Order.balance_due sort: -1\n`)).toContain("EML195");
   });
 });
 
@@ -390,14 +430,19 @@ describe("storage: a computed column is never written anywhere", () => {
   });
 
   it("has no column in the browser stack's schema, and model.json marks it", () => {
-    const { model, schema } = buildModelBundle(parsed, { name: "Store", description: "x" } as never);
+    const { model, schema } = buildModelBundle(parsed, {
+      name: "Store",
+      description: "x",
+    } as never);
     const orderTable = schema.slice(schema.indexOf("CREATE TABLE IF NOT EXISTS bus_order ("));
     const block = orderTable.slice(0, orderTable.indexOf(");"));
     expect(block).toContain("discount_amount");
     expect(block).not.toContain("subtotal");
     expect(block).not.toContain("balance_due");
     expect(
-      model.dictionary.columns.find((c) => c.columnName === "subtotal" && c.tableName === "bus_order")
+      model.dictionary.columns.find(
+        (c) => c.columnName === "subtotal" && c.tableName === "bus_order"
+      )
     ).toMatchObject({ computedKind: "rollup", computedExpression: "sum(OrderItem.line_total)" });
   });
 
@@ -411,7 +456,9 @@ describe("storage: a computed column is never written anywhere", () => {
 });
 
 describe("the dictionary", () => {
-  const dictionary = new DictionaryGenerator({ randomizeFieldOrder: false }).generateDictionaryContext(parsed.entities);
+  const dictionary = new DictionaryGenerator({
+    randomizeFieldOrder: false,
+  }).generateDictionaryContext(parsed.entities);
   const column = (name: string) => dictionary.sysColumns.find((c) => c.column_name === name)!;
   const field = (name: string) =>
     dictionary.sysFields.find((f) => f._columnRef === column(name)._tempId)!;

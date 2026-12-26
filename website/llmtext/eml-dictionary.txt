@@ -488,6 +488,69 @@ and it must be `OPTIONAL` — then make it computed with `%%field`:
 | `+ - * /`, brackets | a formula over `@column@` values, numbers and `'text'` |
 | `round` `abs` `min` `max` `coalesce` `concat` `days(a, b)` `if(<logic>, a, b)` | the formula's functions |
 
+**When to use one.** Ask of every column who types it. If the answer is nobody,
+because it follows from the child records or from other columns of the record,
+declare it computed: a typed total drifts from its lines, a rollup cannot.
+
+| The value | Declare |
+|---|---|
+| a total, count, average, earliest or latest over the child records | `rollup:` on the parent |
+| arithmetic, a difference of dates, joined text or a condition over the record's own columns | `calculated:` |
+| either of those, but a rule, workflow, report, index or tab clause reads it | a stored column, not computed |
+
+A report that needs a total aggregates the child table in its own SQL, so a
+reported total does not have to be stored. A complete model using both:
+
+```mermaid
+%%meta name: Purchase Order Desk
+%%meta version: 1.0.0
+
+erDiagram
+    PurchaseOrder {
+        uuid    id PK
+        string  order_number UK
+        decimal freight_amount OPTIONAL
+        decimal goods_amount OPTIONAL
+        integer line_count OPTIONAL
+        decimal total_amount OPTIONAL
+    }
+    PurchaseOrderLine {
+        uuid    id PK
+        uuid    purchase_order_id FK
+        string  item_name
+        decimal quantity
+        decimal unit_price
+        decimal line_amount OPTIONAL
+    }
+    PurchaseOrder ||--o{ PurchaseOrderLine : "contains"
+
+%%entity PurchaseOrder help: One order placed with a supplier, from which goods are received and against which the supplier's invoice is matched.
+%%entity PurchaseOrder icon: ShoppingCart
+%%entity PurchaseOrder identifier: order_number
+%%field PurchaseOrder.order_number help: The number quoted to the supplier and printed on the delivery note.
+%%field PurchaseOrder.freight_amount help: What the carrier charges for this delivery, as quoted on the supplier's confirmation.
+%%field PurchaseOrder.goods_amount help: The value of the goods on every line, before freight.
+%%field PurchaseOrder.line_count help: How many separate items were ordered, which is what goods-in counts against.
+%%field PurchaseOrder.total_amount help: What the business is committed to paying for this order, freight included.
+
+%%entity PurchaseOrderLine parent: PurchaseOrder
+%%entity PurchaseOrderLine help: One item on an order, with the quantity asked for and the price agreed for it.
+%%entity PurchaseOrderLine icon: ListOrdered
+%%field PurchaseOrderLine.purchase_order_id help: The order this item was asked for on.
+%%field PurchaseOrderLine.item_name help: The item as the supplier catalogues it, so that the delivery can be matched to it.
+%%field PurchaseOrderLine.quantity help: How many units were ordered, in the supplier's own unit of sale.
+%%field PurchaseOrderLine.unit_price help: The price agreed for one unit at the time of ordering.
+%%field PurchaseOrderLine.line_amount help: What this line is worth at the agreed price.
+
+%%field PurchaseOrderLine.line_amount calculated: round(@quantity@ * @unit_price@, 2)
+%%field PurchaseOrder.goods_amount rollup: sum(PurchaseOrderLine.line_amount)
+%%field PurchaseOrder.line_count rollup: count(PurchaseOrderLine)
+%%field PurchaseOrder.total_amount calculated: @goods_amount@ + coalesce(@freight_amount@, 0)
+
+%%section entity: PurchaseOrder; name: Order; help: Which order this is and what it is worth.; rows: order_number | line_count, goods_amount | freight_amount, total_amount
+%%section entity: PurchaseOrderLine; name: Item; help: What was ordered and at what price.; rows: purchase_order_id | item_name, quantity | unit_price, line_amount
+```
+
 **Empty values.** A rollup skips nulls; `sum` and `count` of no rows are 0, and
 `avg`, `min` and `max` of none are empty. In a formula, arithmetic with an empty
 value is empty, and so is a division by zero. A formula may read rollups and other
@@ -495,11 +558,12 @@ formulas, never in a circle.
 
 **Nothing on the server sees it.** There is no table column, no seed value and no
 default; the API drops the value from every write and refuses to filter or sort by
-it. So **no `%%rule`, `%%action`, `%%report` or workflow may read a computed
-column** — they run in the API or the database. A rollup is on the form only, never
+it. So **nothing that runs in the API or the database may read a computed column**
+(`EML197`): a `%%rule` or its graph, a `%%action`, a saga's `%%step`, `%%guard`
+or `%%loop`, a `%%tab` `order:` or `where:`, or a `%%report`. A rollup is on the form only, never
 in a list. A computed column cannot be the key, a foreign key, required, unique,
 the state field, the identifier, in an `%%index`, or carry `enum:`, `default:`,
-`mandatory:` or `readonly:`.
+`min:`, `max:`, `sort:`, `mandatory:` or `readonly:` (`EML195`).
 
 **Changed after generation, held to the same rules.** The definition lives in the
 dictionary, so an administrator edits it in the running application's Column
@@ -525,7 +589,7 @@ unrelated table is refused when it is saved, rather than drawing a wrong number.
 | `EML193` | warning | the formula answers a type the column does not hold |
 | `EML195` | error | the column is also something that needs storage |
 | `EML196` | error | both `rollup:` and `calculated:` on one column |
-| `EML197` | error | a rule or report reads the computed column |
+| `EML197` | error | a rule, action, workflow, tab clause or report reads the computed column |
 
 #### 3.7.11 Field properties — defaults, ranges, masks and the list
 

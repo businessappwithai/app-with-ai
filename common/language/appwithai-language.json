@@ -456,9 +456,9 @@
         "EML191": "error - the formula reads @column@ that the entity does not declare.",
         "EML192": "error - computed fields that read each other in a circle.",
         "EML193": "warning - the formula answers a type the column does not hold.",
-        "EML195": "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, mandatory: or readonly:.",
+        "EML195": "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         "EML196": "error - both rollup: and calculated: on one column.",
-        "EML197": "error - a %%rule on the entity or a %%report reading its table names the computed column, which the server never sees."
+        "EML197": "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },
     "fieldProperties": {
