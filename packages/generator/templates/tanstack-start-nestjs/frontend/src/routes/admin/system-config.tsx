@@ -303,7 +303,7 @@ function SystemConfigPage() {
                               <span className="text-muted-foreground">••••••••••••</span>
                             ) : isBoolean ? (
                               <span className={row.config_value === 'true' ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}>
-                                {row.config_value}
+                                {t(row.config_value === 'true' ? 'systemConfig.true' : 'systemConfig.false')}
                               </span>
                             ) : (
                               <span className="whitespace-pre-wrap break-all">{row.config_value || <em className="text-muted-foreground not-italic">—</em>}</span>
