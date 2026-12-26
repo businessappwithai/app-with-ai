@@ -27004,6 +27004,11 @@ export async function executeCustomValidateHooks(
         slug: "widen_workflow_run_operation",
         template: "src/migrations/031_widen_workflow_run_operation.ts.hbs",
         required: true
+      },
+      {
+        slug: "translations",
+        template: "src/migrations/032_translations.ts.hbs",
+        required: true
       }
     ];
     const scaffoldSlugs = new Set(scaffold.map((m) => m.slug));
@@ -27806,7 +27811,9 @@ ${handlers.join(`
       [join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
       [join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
       [join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
-      [join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"]
+      [join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
+      [join(common, "i18n-translations.ts"), "src/common/i18n-translations.ts"],
+      [join(common, "seeds/i18n-translations.ts"), "seeds/99b_i18n_translations.ts"]
     ];
     for (const file of ["say.ts", "languages.ts"]) {
       files.push([join(backend, "src/common", file), `src/common/${file}`]);

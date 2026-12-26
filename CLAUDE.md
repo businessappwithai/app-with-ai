@@ -784,6 +784,12 @@ languages (`--languages` overrides) and the model's word wins over the shipped
 application is really labelled. `llms.txt` M18 asks the user which languages. The
 published models carry zh, hi, es and ar.
 
+**Every language but English is in the database**: `sys_translation` and `sys_language` (migration `032`). The
+generator writes `i18n/<language>/` from the model and the shipped words, and seed `99b_i18n_translations` loads it on
+every setup (`templates/common/i18n-translations.ts`). The application reads and Admin → Translations writes the tables
+only. `delivered` is what the files said: a row whose text no longer matches it was changed in the application and is
+never overwritten; a removed language stays removed.
+
 **A language can be translated in a spreadsheet**, in both stacks' Translations window: download the listed texts as Excel or CSV,
 fill in the column beside each default text, upload, look at what would change, save. `frontend/src/lib/translation-sheet.ts` reads and
 writes the files with no library and is carried by the browser stack as `ui/sheet.js` (its header says how to make it; held by
@@ -804,7 +810,7 @@ Things to keep true:
 - **The administrator's Window, Tab, Field and layout screens show the dictionary's own names**: they edit the source.
 - **A new controller that changes the dictionary needs `@UseInterceptors(I18nInterceptor)`.**
 - **One direction: dictionary → default file → screen.** Nothing reads a name back from the file into the dictionary.
-  The application writes only the default language's dictionary file and, from Admin → Translations, another language's;
+  The application writes only the default language's dictionary file; another language is written to the database;
   a status's words and a corrected plural, which the dictionary has no place for, are kept from the default one.
 - **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
   `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the

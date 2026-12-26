@@ -12,7 +12,7 @@
  * Project: {{project.name}}
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
 import {
@@ -206,6 +206,22 @@ describe("translations", () => {
   afterAll(async () => {
     await clear();
     await harness.teardown();
+  });
+
+  it("serves the translations the application was generated with", async () => {
+    // The generator writes them beside the suites; the database is loaded from them.
+    const root = fileURLToPath(new URL("../../i18n", import.meta.url));
+    if (!existsSync(root)) return;
+    const { locales } = (await nobody.get<Words>("/i18n/en/ui")).data;
+    for (const locale of readdirSync(root).filter((name) => name !== "en")) {
+      expect(locales).toContain(locale);
+      const file = `${root}/${locale}/dictionary.json`;
+      if (!existsSync(file)) continue;
+      const delivered = JSON.parse(readFileSync(file, "utf-8")) as Record<string, Entry>;
+      const { entries } = await labels(harness.client, locale);
+      const absent = Object.keys(delivered).filter((key) => !entries[key]?.name);
+      expect(absent).toEqual([]);
+    }
   });
 
   it("serves the words of the screens without a session, and nothing else", async () => {
