@@ -9,6 +9,11 @@
  * A translation is filed under the English label, so one line covers every
  * window, field, list value, category, section and status that carries the word.
  * The part after `|` is the plural, for a label that heads a list.
+ *
+ * Help and description text is translated a sentence at a time, one line for
+ * every sentence the model writes (EML693):
+ *
+ *     %%translate es help: A deal in progress. => Una venta en curso.
  */
 
 import { parseSectionDirectives } from "./sections";
@@ -27,6 +32,8 @@ export interface ModelTranslations {
   /** Declared by `%%meta languages:`, `en` left out, in the order written. */
   languages: string[];
   labels: Record<string, LabelTranslations>;
+  /** By language: an English help sentence → its translation. */
+  help: Record<string, Record<string, string>>;
   problems: TranslationProblem[];
 }
 
@@ -34,6 +41,7 @@ export interface ModelTranslations {
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
 
 const DIRECTIVE = /^\s*%%translate\b(.*)$/;
+const HELP = /^\s+([A-Za-z-]+)\s+help\s*:\s*(.+?)\s+=>\s+(.+?)\s*$/;
 const DECLARED = /^\s*%%meta\s+languages\s*:\s*(.*)$/;
 
 /**
@@ -80,7 +88,8 @@ export interface LabelledModel {
   entities: Array<{
     name: string;
     label?: string;
-    attributes: Array<{ name: string; isForeignKey: boolean }>;
+    help?: string;
+    attributes: Array<{ name: string; isForeignKey: boolean; description?: string }>;
   }>;
   enums: Array<{ values: string[]; labels?: Record<string, string> }>;
   workflows: Array<{
@@ -157,6 +166,49 @@ export function modelLabels(source: string, model: LabelledModel): Set<string> {
   return labels;
 }
 
+/** Where one sentence of a help text ends and the next begins. */
+const BOUNDARY = /(?<=[.!?。])(?<!\b(?:e\.g|i\.e|vs|cf|approx)\.)\s+(?=[\p{Lu}\p{Lo}\p{Nd}"“(%])/u;
+
+/**
+ * The sentences a help text is translated by. The running application splits the
+ * same way (`templates/common/i18n-help.ts`); a test holds the two together.
+ */
+export function sentences(text: string): string[] {
+  return text
+    .split(BOUNDARY)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+/**
+ * The sentences of the help this model writes and its application shows: of
+ * entities, columns and sections. A managed column says what the system says,
+ * whatever the model wrote for it.
+ */
+export function modelHelpSentences(source: string, model: LabelledModel): Set<string> {
+  const texts: string[] = [];
+  for (const entity of model.entities) {
+    if (entity.help) texts.push(entity.help);
+    for (const column of entity.attributes) {
+      if (column.description && !MANAGED_COLUMNS.has(column.name)) texts.push(column.description);
+    }
+  }
+  for (const section of parseSectionDirectives(source)) {
+    if (section.help) texts.push(section.help);
+  }
+  return new Set(texts.flatMap(sentences));
+}
+
+/** The model's help sentences with no translation into `language`. */
+export function untranslatedHelp(
+  language: string,
+  required: Set<string>,
+  translations: ModelTranslations
+): string[] {
+  const known = translations.help[language] ?? {};
+  return [...required].filter((sentence) => !Object.hasOwn(known, sentence));
+}
+
 /** The model's labels with no translation into `language`, in the order the model gives them. */
 export function untranslatedLabels(
   language: string,
@@ -171,6 +223,7 @@ export function untranslatedLabels(
 export function readTranslations(source: string): ModelTranslations {
   const languages: string[] = [];
   const labels: Record<string, LabelTranslations> = {};
+  const help: ModelTranslations["help"] = {};
   const problems: TranslationProblem[] = [];
   const written: Array<{ line: number; language: string }> = [];
   const bad = (line: number, message: string) => problems.push({ line, code: "EML690", message });
@@ -187,6 +240,20 @@ export function readTranslations(source: string): ModelTranslations {
     }
     const directive = DIRECTIVE.exec(text);
     if (!directive) continue;
+    const sentence = HELP.exec(directive[1]!);
+    if (sentence) {
+      const [, language = "", english = "", translated = ""] = sentence;
+      if (!LANGUAGE.test(language)) bad(line, `"${language}" is not a language tag.`);
+      else {
+        help[language] ??= {};
+        if (english in help[language]!) {
+          bad(line, `This sentence is translated into ${language} twice.`);
+        }
+        help[language]![english] = translated;
+        written.push({ line, language });
+      }
+      continue;
+    }
     const parts = /^\s+([A-Za-z-]+)\s*:\s*([^=]+?)\s*=\s*(.+?)\s*$/.exec(directive[1]!);
     if (!parts) {
       bad(line, "Syntax: %%translate <language>: <English label> = <translation> | <plural>");
@@ -214,5 +281,5 @@ export function readTranslations(source: string): ModelTranslations {
       });
     }
   }
-  return { languages, labels, problems };
+  return { languages, labels, help, problems };
 }

@@ -338,8 +338,8 @@ const DICTIONARY_COMPLETENESS = new Set([
  */
 const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
 
-/** A label with no translation into a language the model declares. */
-const TRANSLATION_COVERAGE = new Set(["EML692"]);
+/** A label or help sentence with no translation into a language the model declares. */
+const TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
 
 /**
  * A state with no flow, and a workflow on a flow that names no state (§5.2.1). The closing words name

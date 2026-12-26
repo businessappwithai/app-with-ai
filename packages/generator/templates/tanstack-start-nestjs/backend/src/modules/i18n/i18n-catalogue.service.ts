@@ -19,6 +19,7 @@ import {
   serializeCatalogue,
   stateKey,
 } from "../../common/i18n-catalogue";
+import { helpTranslator } from "../../common/i18n-help";
 import { appError } from "../../common/errors/app-error";
 import { giveKeys, readDictionary } from "../../common/i18n-store";
 import {
@@ -43,6 +44,8 @@ const FILE = "dictionary.json";
 /** The files of messages, beside the labels. */
 const MESSAGE_FILES = ["ui", "api"] as const;
 const LONGEST = 4000;
+const HELP_SUFFIXES = ["help", "description", "about"] as const;
+const isHelpKey = (key: string) => /\.(help|description|about)$/.test(key);
 
 export type TranslationFile = "dictionary" | (typeof MESSAGE_FILES)[number];
 const FILES: readonly TranslationFile[] = ["dictionary", ...MESSAGE_FILES];
@@ -406,6 +409,7 @@ export class I18nCatalogueService implements OnModuleInit {
       await this.noteSources().catch((error) => this.failed(error));
       const noted = await this.sources(locale);
       const has = await this.translated(locale);
+      has.dictionary = { ...(await this.composed(locale)), ...has.dictionary };
       const entries = [...(await this.needed(locale))].map(([id, entry]) => {
         const own = has[entry.file][entry.key];
         if (!own) return entry;
@@ -521,17 +525,52 @@ export class I18nCatalogueService implements OnModuleInit {
    * The labels in one language, over the default language's, for the windows
    * this caller may see: a key says what a table and its columns are called.
    */
+  /**
+   * Help and description text in one language, put together from the sentences
+   * and patterns in `i18n/<language>/help.json`. A translation written in Admin →
+   * Translations is read instead.
+   */
+  private async composed(locale: string): Promise<LabelCatalogue> {
+    const memory = await this.readFile(this.file(locale, "help.json"), parseMessages, {});
+    if (Object.keys(memory).length === 0) return {};
+    const base = await this.read(DEFAULT_LOCALE);
+    const chosen = await this.read(locale);
+    const labels = new Map<string, string>();
+    for (const [key, entry] of Object.entries(base)) {
+      const own = chosen[key];
+      if (!own || isHelpKey(key)) continue;
+      labels.set(entry.name.toLowerCase(), own.name);
+      if (entry.plural && own.plural) labels.set(entry.plural.toLowerCase(), own.plural);
+    }
+    const translate = helpTranslator(locale, memory, (word) => labels.get(word.toLowerCase()));
+    const out: LabelCatalogue = {};
+    for (const [key, entry] of Object.entries(base)) {
+      if (!isHelpKey(key)) continue;
+      const name = translate(entry.name);
+      if (name) out[key] = { name };
+    }
+    return out;
+  }
+
   async serve(asked: string, capabilities: Capabilities): Promise<ServedCatalogue> {
     await this.followDictionary().catch((error) => this.failed(error));
     const locales = await this.locales();
     const locale = this.nearest(asked, locales);
     const base = await this.read(DEFAULT_LOCALE);
-    const chosen = locale === DEFAULT_LOCALE ? base : await this.read(locale);
+    const chosen =
+      locale === DEFAULT_LOCALE
+        ? base
+        : { ...(await this.composed(locale)), ...(await this.read(locale)) };
 
     const tables = new Set([...this.audience.values()].flatMap((names) => names ?? []));
     const readable = new Set(await this.access.readable(capabilities, [...tables]));
     const entries: LabelCatalogue = {};
+    // A help text is read by whoever may read the label it belongs to.
+    const audience = new Map(this.audience);
     for (const [key, names] of this.audience) {
+      for (const suffix of HELP_SUFFIXES) audience.set(`${key}.${suffix}`, names);
+    }
+    for (const [key, names] of audience) {
       if (names === null && !capabilities.isMaster) continue;
       if (names?.length && !names.some((name) => readable.has(name))) continue;
       const entry = base[key];

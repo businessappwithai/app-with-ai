@@ -7,7 +7,8 @@
  * written from. This module is the one reading of both: the generator writes the
  * first file with it, and the application keeps that file in step with it.
  *
- * Labels only. Help and description text stays in the dictionary.
+ * A row's help and description stand beside its label, as `<key>.help`,
+ * `<key>.description` and, for a table's, `<key>.about`.
  *
  * `ui.json` (the words of the screens) and `api.json` (the API's messages) stand
  * beside it: key → text, their English written by the generator.
@@ -32,6 +33,8 @@ export type LabelCatalogue = Record<string, LabelEntry>;
 interface Row {
   id: string;
   name: string;
+  help?: string | null;
+  description?: string | null;
   /** `i18n_key`, once it has been given. It never changes afterwards. */
   key?: string | null;
   /** Off: keeps its key, is on no screen and in no file. */
@@ -206,6 +209,16 @@ export function buildCatalogue(
   for (const row of rows.groups) put(row);
   for (const row of rows.categories) put(row);
   for (const row of rows.values) put(row);
+  const text = (key: string | null | undefined, suffix: string, value?: string | null) => {
+    if (key && out[key] && value?.trim()) out[`${key}.${suffix}`] = { name: value };
+  };
+  for (const kind of ["windows", "tabs", "fields", "groups"] as const) {
+    for (const row of rows[kind]) {
+      text(row.key, "help", row.help);
+      text(row.key, "description", row.description);
+    }
+  }
+  for (const table of rows.tables) text(table.key, "about", table.description);
   for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
     if (!lifecycle.hasMachine) continue;
     for (const state of lifecycle.values) {

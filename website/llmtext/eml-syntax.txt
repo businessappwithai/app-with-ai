@@ -101,6 +101,20 @@ languages it is delivered in, as tags separated by commas (`es, ar, fr, hi, zh`)
   of those shared words, which `EML692` lists, and its screens stay English until
   an administrator translates them in Admin → Translations.
 - A wrong line is `EML690`; a translation into an undeclared language is `EML691`.
+- **Help text is translated too, one sentence to a line**, and every sentence of every
+  `help:` and column description needs one in every declared language (`EML693`):
+
+```
+%%entity Team help: A group of users under one manager. Teams are how sales targets roll up.
+%%translate es help: A group of users under one manager. => Un grupo de usuarios a cargo de un responsable.
+%%translate es help: Teams are how sales targets roll up. => Los equipos son la forma en que se consolidan los objetivos de venta.
+```
+
+  The English sentence is copied exactly as the model writes it, up to and including
+  its full stop; a sentence written in two places has one line. Change a `help:` and
+  change its line. The sentences the application writes around them (field rules,
+  lifecycles, system columns) ship translated and are not listed, and a model's help
+  on `is_active`, `created_by`, `created_at`, `updated_by` or `updated_at` is not used.
 - Translate meaning, not letters: the word a person in that business would use.
   Keep product names, codes and abbreviations that are written the same.
 

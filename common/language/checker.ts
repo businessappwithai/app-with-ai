@@ -27,7 +27,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { EmlAttribute, EmlEntity, EmlModel, EmlRule, EmlWorkflow } from "./cli/src/model";
 import { stateToken } from "./composer";
-import { modelLabels, readTranslations, untranslatedLabels } from "./translations";
+import {
+  modelHelpSentences,
+  modelLabels,
+  readTranslations,
+  untranslatedHelp,
+  untranslatedLabels,
+} from "./translations";
 import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
@@ -3267,7 +3273,7 @@ class CheckEngine {
   // EML620-EML624: %%tab and %%entity label: (language/dictionary-directives.ts)
   // -------------------------------------------------------------------------
 
-  // EML690-EML692: %%translate, and the languages %%meta declares.
+  // EML690-EML693: %%translate, and the languages %%meta declares.
   private checkTranslations(): void {
     const translations = readTranslations(this.src.text());
     for (const problem of translations.problems) {
@@ -3276,7 +3282,20 @@ class CheckEngine {
     }
     if (translations.languages.length === 0) return;
     const required = modelLabels(this.src.text(), this.model);
+    const help = modelHelpSentences(this.src.text(), this.model);
     for (const language of translations.languages) {
+      const unsaid = untranslatedHelp(language, help, translations);
+      if (unsaid.length > 0) {
+        const shown = unsaid.slice(0, 10).map((sentence) => `"${sentence}"`);
+        const rest = unsaid.length - shown.length;
+        this.warn(
+          "EML693",
+          `${unsaid.length} help sentence(s) have no translation into "${language}": ${shown.join(" ")}${rest > 0 ? ` and ${rest} more.` : ""}`,
+          {
+            hint: `Add one line for each:  %%translate ${language} help: <English sentence> => <translation>`,
+          }
+        );
+      }
       const missing = untranslatedLabels(language, required, translations);
       if (missing.length === 0) continue;
       this.warn(

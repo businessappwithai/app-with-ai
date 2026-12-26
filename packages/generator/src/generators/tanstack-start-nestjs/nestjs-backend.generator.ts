@@ -3283,6 +3283,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
       ]),
       [path.join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
       [path.join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      [path.join(common, "i18n-help.ts"), "src/common/i18n-help.ts"],
       // Before the seeds that empty the dictionary, and after every one of them.
       [path.join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
       [path.join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],

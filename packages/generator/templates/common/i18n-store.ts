@@ -38,24 +38,26 @@ export async function readDictionary(db: Kysely<any>): Promise<DictionaryRows> {
     (await query.execute(db)).rows;
   const [windows, tables, tabs, fields, groups, categories, values] = await Promise.all([
     read<any>(sql`
-      SELECT sys_window_id AS id, name, i18n_key AS key, is_active AS active,
+      SELECT sys_window_id AS id, name, i18n_key AS key, is_active AS active, help,
+             CASE WHEN COALESCE(description, '') NOT LIKE '/%' THEN description END AS description,
              CASE WHEN entity_type = 'S' AND description LIKE '/%' THEN description END AS route
         FROM sys_window ORDER BY created_at, name, sys_window_id`),
     read<any>(sql`
-      SELECT sys_table_id AS id, name, i18n_key AS key, is_active AS active,
+      SELECT sys_table_id AS id, name, i18n_key AS key, is_active AS active, description,
              table_name AS "tableName", sys_window_id AS "windowId"
         FROM sys_table ORDER BY table_name`),
     read<any>(sql`
-      SELECT sys_tab_id AS id, name, i18n_key AS key, is_active AS active,
+      SELECT sys_tab_id AS id, name, i18n_key AS key, is_active AS active, help, description,
              sys_window_id AS "windowId", sys_table_id AS "tableId", COALESCE(tab_level, 0) AS level
         FROM sys_tab ORDER BY tab_level, seq_no, created_at, name, sys_tab_id`),
     read<any>(sql`
-      SELECT f.sys_field_id AS id, f.name, f.i18n_key AS key, f.is_active AS active,
+      SELECT f.sys_field_id AS id, f.name, f.i18n_key AS key, f.is_active AS active, f.help,
+             COALESCE(NULLIF(f.description, ''), c.description) AS description,
              f.sys_tab_id AS "tabId", c.column_name AS "columnName"
         FROM sys_field f JOIN sys_column c ON c.sys_column_id = f.sys_column_id
        ORDER BY f.seq_no, f.created_at, f.name, f.sys_field_id`),
     read<any>(sql`
-      SELECT sys_field_group_id AS id, name, i18n_key AS key, is_active AS active,
+      SELECT sys_field_group_id AS id, name, i18n_key AS key, is_active AS active, description,
              sys_tab_id AS "tabId"
         FROM sys_field_group ORDER BY seq_no, created_at, name, sys_field_group_id`),
     read<any>(sql`

@@ -1464,11 +1464,11 @@
         "status": "compiled",
         "consumedBy": [
           "language/translations.ts (the one reading)",
-          "language/checker.ts (EML690-EML692)",
+          "language/checker.ts (EML690-EML693)",
           "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
         ],
-        "purpose": "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692).",
-        "examples": ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra"]
+        "purpose": "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692). Help and column description text is translated a sentence at a time with `%%translate <language> help: <English sentence> => <translation>`, one line for every sentence the model writes (EML693); the application shows it in the reader's language.",
+        "examples": ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra", "%%translate es help: A deal in progress. => Una venta en curso."]
       },
       {
         "keyword": "%%index",
@@ -1926,7 +1926,7 @@
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML692), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML693), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     "codes": {

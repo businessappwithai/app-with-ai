@@ -6250,6 +6250,29 @@ function modelLabels(source, model) {
   }
   return labels;
 }
+function sentences(text) {
+  return text.split(BOUNDARY).map((sentence) => sentence.trim()).filter(Boolean);
+}
+function modelHelpSentences(source, model) {
+  const texts = [];
+  for (const entity of model.entities) {
+    if (entity.help)
+      texts.push(entity.help);
+    for (const column of entity.attributes) {
+      if (column.description && !MANAGED_COLUMNS.has(column.name))
+        texts.push(column.description);
+    }
+  }
+  for (const section of parseSectionDirectives(source)) {
+    if (section.help)
+      texts.push(section.help);
+  }
+  return new Set(texts.flatMap(sentences));
+}
+function untranslatedHelp(language, required, translations) {
+  const known = translations.help[language] ?? {};
+  return [...required].filter((sentence) => !Object.hasOwn(known, sentence));
+}
 function untranslatedLabels(language, required, translations) {
   const known = translations.labels[language] ?? {};
   const all = SHIPPED_LANGUAGES.includes(language) ? required : [...required, ...SYSTEM_LABELS];
@@ -6258,6 +6281,7 @@ function untranslatedLabels(language, required, translations) {
 function readTranslations(source) {
   const languages = [];
   const labels = {};
+  const help = {};
   const problems = [];
   const written = [];
   const bad = (line, message) => problems.push({ line, code: "EML690", message });
@@ -6277,6 +6301,21 @@ function readTranslations(source) {
     const directive = DIRECTIVE5.exec(text);
     if (!directive)
       continue;
+    const sentence = HELP.exec(directive[1]);
+    if (sentence) {
+      const [, language = "", english = "", translated = ""] = sentence;
+      if (!LANGUAGE.test(language))
+        bad(line, `"${language}" is not a language tag.`);
+      else {
+        help[language] ??= {};
+        if (english in help[language]) {
+          bad(line, `This sentence is translated into ${language} twice.`);
+        }
+        help[language][english] = translated;
+        written.push({ line, language });
+      }
+      continue;
+    }
     const parts = /^\s+([A-Za-z-]+)\s*:\s*([^=]+?)\s*=\s*(.+?)\s*$/.exec(directive[1]);
     if (!parts) {
       bad(line, "Syntax: %%translate <language>: <English label> = <translation> | <plural>");
@@ -6304,13 +6343,14 @@ function readTranslations(source) {
       });
     }
   }
-  return { languages, labels, problems };
+  return { languages, labels, help, problems };
 }
-var LANGUAGE, DIRECTIVE5, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES;
+var LANGUAGE, DIRECTIVE5, HELP, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES, BOUNDARY;
 var init_translations = __esm(() => {
   init_sections();
   LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
   DIRECTIVE5 = /^\s*%%translate\b(.*)$/;
+  HELP = /^\s+([A-Za-z-]+)\s+help\s*:\s*(.+?)\s+=>\s+(.+?)\s*$/;
   DECLARED = /^\s*%%meta\s+languages\s*:\s*(.*)$/;
   SYSTEM_LABELS = [
     "Automations",
@@ -6341,6 +6381,7 @@ var init_translations = __esm(() => {
     "updated_at"
   ]);
   SHIPPED_LANGUAGES = ["ar", "es", "fr", "hi", "zh"];
+  BOUNDARY = /(?<=[.!?。])(?<!\b(?:e\.g|i\.e|vs|cf|approx)\.)\s+(?=[\p{Lu}\p{Lo}\p{Nd}"“(%])/u;
 });
 
 // common/language/field-properties.ts
@@ -10973,7 +11014,16 @@ class CheckEngine {
     if (translations.languages.length === 0)
       return;
     const required = modelLabels(this.src.text(), this.model);
+    const help = modelHelpSentences(this.src.text(), this.model);
     for (const language of translations.languages) {
+      const unsaid = untranslatedHelp(language, help, translations);
+      if (unsaid.length > 0) {
+        const shown = unsaid.slice(0, 10).map((sentence) => `"${sentence}"`);
+        const rest = unsaid.length - shown.length;
+        this.warn("EML693", `${unsaid.length} help sentence(s) have no translation into "${language}": ${shown.join(" ")}${rest > 0 ? ` and ${rest} more.` : ""}`, {
+          hint: `Add one line for each:  %%translate ${language} help: <English sentence> => <translation>`
+        });
+      }
       const missing = untranslatedLabels(language, required, translations);
       if (missing.length === 0)
         continue;
@@ -14853,11 +14903,11 @@ var appwithai_language_default = {
         status: "compiled",
         consumedBy: [
           "language/translations.ts (the one reading)",
-          "language/checker.ts (EML690-EML692)",
+          "language/checker.ts (EML690-EML693)",
           "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
         ],
-        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692).",
-        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra"]
+        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692). Help and column description text is translated a sentence at a time with `%%translate <language> help: <English sentence> => <translation>`, one line for every sentence the model writes (EML693); the application shows it in the reader's language.",
+        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra", "%%translate es help: A deal in progress. => Una venta en curso."]
       },
       {
         keyword: "%%index",
@@ -15315,7 +15365,7 @@ var appwithai_language_default = {
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML692), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML693), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     codes: {
@@ -21563,6 +21613,18 @@ function buildCatalogue(rows, lifecycles = {}) {
     put(row);
   for (const row of rows.values)
     put(row);
+  const text = (key, suffix, value) => {
+    if (key && out[key] && value?.trim())
+      out[`${key}.${suffix}`] = { name: value };
+  };
+  for (const kind of ["windows", "tabs", "fields", "groups"]) {
+    for (const row of rows[kind]) {
+      text(row.key, "help", row.help);
+      text(row.key, "description", row.description);
+    }
+  }
+  for (const table of rows.tables)
+    text(table.key, "about", table.description);
   for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
     if (!lifecycle.hasMachine)
       continue;
@@ -27810,6 +27872,7 @@ ${handlers.join(`
       ]),
       [join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
       [join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      [join(common, "i18n-help.ts"), "src/common/i18n-help.ts"],
       [join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
       [join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
       [join(common, "i18n-translations.ts"), "src/common/i18n-translations.ts"],
@@ -34295,6 +34358,10 @@ async function writeLanguages(outputDir, templatesDir, asked, model, log) {
     };
     await mkdir(join(outputDir, "i18n", locale), { recursive: true });
     await mkdir(join(outputDir, "model", "i18n", locale), { recursive: true });
+    await writeFile(written("i18n", locale, "help"), serializeMessages({
+      ...await messages(join(from, "help.json")),
+      ...model.help[locale]
+    }), "utf-8");
     const now = { ...next };
     const dictionary = written(join("model", "i18n"), locale, "dictionary");
     now.dictionary = mergeRegenerated(await labels(dictionary), await labels(written("i18n", locale, "dictionary")), next.dictionary);

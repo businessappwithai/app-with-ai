@@ -583,6 +583,15 @@ async function writeLanguages(
     };
     await fs.mkdir(path.join(outputDir, "i18n", locale), { recursive: true });
     await fs.mkdir(path.join(outputDir, "model", "i18n", locale), { recursive: true });
+    // Help text is put together by the application, from these sentences and patterns.
+    await fs.writeFile(
+      written("i18n", locale, "help"),
+      serializeMessages({
+        ...(await messages(path.join(from, "help.json"))),
+        ...model.help[locale],
+      }),
+      "utf-8"
+    );
     const now = { ...next };
     const dictionary = written(path.join("model", "i18n"), locale, "dictionary");
     now.dictionary = mergeRegenerated(

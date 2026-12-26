@@ -363,6 +363,29 @@ function modelLabels(source, model) {
   }
   return labels;
 }
+function sentences(text) {
+  return text.split(BOUNDARY).map((sentence) => sentence.trim()).filter(Boolean);
+}
+function modelHelpSentences(source, model) {
+  const texts = [];
+  for (const entity of model.entities) {
+    if (entity.help)
+      texts.push(entity.help);
+    for (const column of entity.attributes) {
+      if (column.description && !MANAGED_COLUMNS.has(column.name))
+        texts.push(column.description);
+    }
+  }
+  for (const section of parseSectionDirectives(source)) {
+    if (section.help)
+      texts.push(section.help);
+  }
+  return new Set(texts.flatMap(sentences));
+}
+function untranslatedHelp(language, required, translations) {
+  const known = translations.help[language] ?? {};
+  return [...required].filter((sentence) => !Object.hasOwn(known, sentence));
+}
 function untranslatedLabels(language, required, translations) {
   const known = translations.labels[language] ?? {};
   const all = SHIPPED_LANGUAGES.includes(language) ? required : [...required, ...SYSTEM_LABELS];
@@ -371,6 +394,7 @@ function untranslatedLabels(language, required, translations) {
 function readTranslations(source) {
   const languages = [];
   const labels = {};
+  const help = {};
   const problems = [];
   const written = [];
   const bad = (line, message) => problems.push({ line, code: "EML690", message });
@@ -390,6 +414,21 @@ function readTranslations(source) {
     const directive = DIRECTIVE2.exec(text);
     if (!directive)
       continue;
+    const sentence = HELP.exec(directive[1]);
+    if (sentence) {
+      const [, language = "", english = "", translated = ""] = sentence;
+      if (!LANGUAGE.test(language))
+        bad(line, `"${language}" is not a language tag.`);
+      else {
+        help[language] ??= {};
+        if (english in help[language]) {
+          bad(line, `This sentence is translated into ${language} twice.`);
+        }
+        help[language][english] = translated;
+        written.push({ line, language });
+      }
+      continue;
+    }
     const parts = /^\s+([A-Za-z-]+)\s*:\s*([^=]+?)\s*=\s*(.+?)\s*$/.exec(directive[1]);
     if (!parts) {
       bad(line, "Syntax: %%translate <language>: <English label> = <translation> | <plural>");
@@ -417,13 +456,14 @@ function readTranslations(source) {
       });
     }
   }
-  return { languages, labels, problems };
+  return { languages, labels, help, problems };
 }
-var LANGUAGE, DIRECTIVE2, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES;
+var LANGUAGE, DIRECTIVE2, HELP, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES, BOUNDARY;
 var init_translations = __esm(() => {
   init_sections();
   LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
   DIRECTIVE2 = /^\s*%%translate\b(.*)$/;
+  HELP = /^\s+([A-Za-z-]+)\s+help\s*:\s*(.+?)\s+=>\s+(.+?)\s*$/;
   DECLARED = /^\s*%%meta\s+languages\s*:\s*(.*)$/;
   SYSTEM_LABELS = [
     "Automations",
@@ -454,6 +494,7 @@ var init_translations = __esm(() => {
     "updated_at"
   ]);
   SHIPPED_LANGUAGES = ["ar", "es", "fr", "hi", "zh"];
+  BOUNDARY = /(?<=[.!?。])(?<!\b(?:e\.g|i\.e|vs|cf|approx)\.)\s+(?=[\p{Lu}\p{Lo}\p{Nd}"“(%])/u;
 });
 
 // common/language/dictionary-directives.ts
@@ -5119,7 +5160,16 @@ class CheckEngine {
     if (translations.languages.length === 0)
       return;
     const required = modelLabels(this.src.text(), this.model);
+    const help = modelHelpSentences(this.src.text(), this.model);
     for (const language of translations.languages) {
+      const unsaid = untranslatedHelp(language, help, translations);
+      if (unsaid.length > 0) {
+        const shown = unsaid.slice(0, 10).map((sentence) => `"${sentence}"`);
+        const rest = unsaid.length - shown.length;
+        this.warn("EML693", `${unsaid.length} help sentence(s) have no translation into "${language}": ${shown.join(" ")}${rest > 0 ? ` and ${rest} more.` : ""}`, {
+          hint: `Add one line for each:  %%translate ${language} help: <English sentence> => <translation>`
+        });
+      }
       const missing = untranslatedLabels(language, required, translations);
       if (missing.length === 0)
         continue;
@@ -10011,11 +10061,11 @@ var appwithai_language_default = {
         status: "compiled",
         consumedBy: [
           "language/translations.ts (the one reading)",
-          "language/checker.ts (EML690-EML692)",
+          "language/checker.ts (EML690-EML693)",
           "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
         ],
-        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692).",
-        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra"]
+        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692). Help and column description text is translated a sentence at a time with `%%translate <language> help: <English sentence> => <translation>`, one line for every sentence the model writes (EML693); the application shows it in the reader's language.",
+        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra", "%%translate es help: A deal in progress. => Una venta en curso."]
       },
       {
         keyword: "%%index",
@@ -10473,7 +10523,7 @@ var appwithai_language_default = {
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML692), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML693), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     codes: {
@@ -10834,7 +10884,7 @@ var DICTIONARY_COMPLETENESS = new Set([
   "EML179"
 ]);
 var REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
-var TRANSLATION_COVERAGE = new Set(["EML692"]);
+var TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
 var STATE_FLOWS = new Set(["EML246", "EML247"]);
 var STORED_TOTALS = new Set(["EML198"]);
 var KEEP_GOING = `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` + `${MAX_FIX_CYCLES} cycles of fixing and checking.`;
