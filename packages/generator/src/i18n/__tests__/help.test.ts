@@ -63,6 +63,29 @@ erDiagram
   });
 });
 
+describe("help written on several lines", () => {
+  it("asks for a translation of every line, not only the last", () => {
+    const source = [
+      "erDiagram",
+      "    Shelf {",
+      "        string id PK",
+      "        string label",
+      "    }",
+      "    %%entity Shelf help: Where books stand.",
+      "    %%entity Shelf help: One per bay.",
+      "    %%field Shelf.label help: What is painted on it.",
+      "    %%field Shelf.label help: Read it from the left.",
+    ].join("\n");
+
+    expect([...modelHelpSentences(source, parseEml(source))].sort()).toEqual([
+      "One per bay.",
+      "Read it from the left.",
+      "What is painted on it.",
+      "Where books stand.",
+    ]);
+  });
+});
+
 describe("%%translate help", () => {
   const source = `%%meta languages: es
 %%translate es help: A group of users. => Un grupo de usuarios.

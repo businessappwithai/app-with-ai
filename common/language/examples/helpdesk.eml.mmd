@@ -7,6 +7,12 @@
 
 %% ---- Section 1: ERD --------------------------------------------------------
 %%meta name: Helpdesk
+%%meta help: This application is the helpdesk of a team that answers customers' problems: who the customers are, who on the team answers them, the tickets they raise and the conversation on each one.
+%%meta help: A customer is set up once, with the support tier their contract gives them, and agents are the members of the team who can be given work.
+%%meta help: A ticket starts open when a problem arrives, moves to in progress when somebody is working it, to resolved when an answer has been given, and to closed when it is finished; a ticket that should never be worked can be closed straight from open.
+%%meta help: Comments record what was said on each ticket, and an internal comment keeps the team's own reasoning away from the customer.
+%%meta help: When a ticket is raised with an impact of ninety or more, the application leaves an internal note on it asking for an agent to be assigned at once and the team lead to be told.
+%%meta help: Saving keeps what was typed, and a ticket changes status only by its buttons, so set up customers and agents first and then work the open tickets in order of impact.
 %%meta kind: erd
 %%meta version: 1.0.0
 %%enum TicketStatus: open, in_progress, resolved, closed
@@ -62,34 +68,56 @@ erDiagram
     %%entity Ticket audited: true
     %%entity Ticket icon: Ticket
 
-    %%entity Customer help: An organisation or individual entitled to support, and the reason a ticket is answered at all. The tier on this record is what decides how quickly a ticket is picked up, so a customer is set up before their first ticket rather than created alongside it.
+    %%entity Customer help: An organisation or person entitled to support, and the reason a ticket is answered at all.
+    %%entity Customer help: A customer record is made when a support contract is agreed, before the first ticket, so that every ticket can name who it is for and what service they have bought.
+    %%entity Customer help: It changes rarely: the tier when the contract changes, the address when the contact changes, and the active switch when the contract lapses.
+    %%entity Customer help: Tickets hang from the customer, so a lapsed customer is switched off rather than deleted, and their history stays readable.
+    %%entity Customer help: The record describes the account, not one caller: the person who writes a comment may be somebody else at the same organisation.
     %%entity Customer icon: CircleUserRound
-    %%field Customer.email help: The address support correspondence is sent to and the customer's identity in the system. Unique across the helpdesk — two records with the same address mean two histories for one customer, and the agent sees whichever they happen to open.
-    %%field Customer.name help: The organisation as the agent should address it in a reply. Shown wherever a ticket names its customer, so use the trading name rather than the legal entity.
-    %%field Customer.tier help: free — best effort, no target; pro — business-hours response; enterprise — round-the-clock, with an account manager. The tier is the support contract in one column and is set from the contract, never from the ticket.
-    %%field Customer.is_active help: Whether the customer's support entitlement still stands. Cleared when a contract lapses; their ticket history stays readable, and new tickets should not be opened against them.
+    %%field Customer.email help: The address support correspondence is sent to and how this customer is identified. It must be unique across the helpdesk, because two records sharing one address would leave one customer with two separate histories.
+    %%field Customer.name help: The organisation or person as an agent should address them in a reply. It is shown wherever a ticket names its customer, so use the name they trade under rather than the legal entity.
+    %%field Customer.tier help: The support contract in one choice: free gets best effort with no target, pro gets a business-hours response, enterprise gets round-the-clock cover. Set it from the signed contract, never from how urgent a ticket sounds.
+    %%field Customer.is_active help: Whether the customer's support entitlement still stands. Switch it off when a contract lapses; their past tickets remain readable, and agents should check it before opening a new ticket for them.
+    %%tab Customer help: Enter the trading name and the address support correspondence goes to, then choose the tier from the signed contract and leave the active switch on.
+    %%tab Customer help: Before saving, make sure the address is not already on another customer, because a second record would split one history in two and the second is refused.
+    %%tab Customer help: Saving completes the record at once, since a customer has no status, and it stays editable.
 
-    %%entity Agent help: A member of the support team who answers tickets. Agents are the assignable side of a ticket: an unassigned ticket has no agent, and the lifecycle cannot leave `open` until one takes it.
+    %%entity Agent help: A member of the support team who can be given tickets and who answers customers.
+    %%entity Agent help: An agent record is made when somebody joins the team, before they are assigned any work, with the name customers will see and the address they sign in with.
+    %%entity Agent help: It is worked rarely: the name or address is corrected when it changes, and the active switch is cleared when somebody leaves or is away for a long time.
+    %%entity Agent help: Tickets point at their agent, so an agent is switched off rather than deleted, which keeps every closed ticket attributed to the person who handled it.
+    %%entity Agent help: A ticket with no agent is waiting in the queue, which is where the team picks up its work.
     %%entity Agent icon: Headset
-    %%field Agent.email help: The agent's work address — how they sign in, and where assignment notifications go. Unique, because it identifies the person rather than describing them.
-    %%field Agent.name help: The name that appears to the customer on a reply. Keep it the name the team actually uses in correspondence, not an internal handle.
-    %%field Agent.is_active help: Whether the agent is still taking work. Cleared when someone leaves the team or goes on extended absence; their closed tickets stay attributed to them, but they should not appear in the assignment list.
+    %%field Agent.email help: The agent's work address: how they sign in and where messages about assigned tickets should go. It identifies the person, so it must be unique, and changing it changes who the account belongs to.
+    %%field Agent.name help: The name customers see on a reply. Use the name the team actually signs correspondence with, rather than an internal handle or a username, because it is what a customer quotes when they write back.
+    %%field Agent.is_active help: Whether the agent is still taking work. Switch it off when somebody leaves the team or is away for a long time; their closed tickets stay attributed to them, and nobody should assign them new ones.
+    %%tab Agent help: Enter the name as it should appear to customers and the work address the person signs in with, and leave the active switch on while they take work.
+    %%tab Agent help: Before saving, check that the address is not already used by another agent, because a second agent with it is refused.
+    %%tab Agent help: Saving completes the record at once and it stays editable; clear the switch instead of deleting somebody who has handled tickets.
 
-    %%entity Ticket help: One customer problem, from the moment it arrives to the moment it is closed. A ticket is the unit of work the whole helpdesk is organised around: it carries the customer's account of the problem, who is answering it, how urgent it is, and where it has reached in its lifecycle. It is audited, because who changed a ticket and when is the first question asked whenever a response target is missed.
-    %%field Ticket.customer_id help: The customer this problem belongs to. It decides which support contract applies and therefore how quickly the ticket has to be answered, so it is set when the ticket is opened and changed only if the ticket was raised against the wrong account.
-    %%field Ticket.agent_id help: The agent who owns the answer. Empty while the ticket is unassigned, which is exactly the queue the team works from; assigning it is what moves the ticket to `in_progress`.
-    %%field Ticket.subject help: One line saying what is wrong, as the customer put it. This is what the agent reads in the queue before opening anything, so it should be specific enough to triage from.
-    %%field Ticket.description help: The customer's full account of the problem — what they did, what happened, and what they expected instead. Optional because a ticket can arrive as a subject line, but a ticket without it usually costs a round trip before any work starts.
-    %%field Ticket.impact_score help: 0-100, how much of the customer's operation this is blocking. It is the only input to the prioritisation rule: 80 and above becomes urgent, 50 and above high, anything less low. Set it from the business impact the customer describes, not from how loudly they describe it.
-    %%field Ticket.priority help: urgent — work starts now; high — today; low — when the queue allows. Written by the prioritisation rule from impact_score when the ticket is created, so an agent overriding it by hand is making a deliberate exception.
-    %%field Ticket.status help: open — waiting for an agent; in_progress — being worked; resolved — an answer has been given and the customer has not disagreed yet; closed — finished. Only the transitions the lifecycle diagram draws are allowed, which is why a ticket cannot jump from open to resolved without being assigned.
+    %%entity Ticket help: One customer problem, from the moment it arrives until it is closed, and the unit of work the whole helpdesk is organised around.
+    %%entity Ticket help: It is raised when a customer reports something, by the customer's contact or by an agent entering what they were told, and it starts open with no agent.
+    %%entity Ticket help: An agent takes it, presses In progress, works it and presses Resolved when an answer has been given; a resolved ticket goes back to in progress if the customer disagrees, or is pressed Closed when it is finished.
+    %%entity Ticket help: A closed ticket is locked and cannot be edited or deleted.
+    %%entity Ticket help: Comments hang from the ticket, and every change to it is audited, because who changed what and when is the first question when a target is missed.
+    %%field Ticket.customer_id help: The customer this problem belongs to. It decides which support contract applies and so how soon the ticket must be answered; set it when raising the ticket and change it only if the wrong account was chosen.
+    %%field Ticket.agent_id help: The agent who owns the answer. Leave it empty while nobody has taken the ticket, which is how the team finds its queue, and fill it before pressing In progress so the work has a clear owner.
+    %%field Ticket.subject help: One line saying what is wrong, as the customer put it. Agents read it in the queue before opening anything, so make it specific enough to triage from, such as naming the screen or the error.
+    %%field Ticket.description help: The customer's full account: what they did, what happened and what they expected instead. It may be left empty when only a short message arrived, but filling it saves a round of questions before work starts.
+    %%field Ticket.impact_score help: A number from 0 to 100 saying how much of the customer's work is blocked. Judge it from the business effect they describe, not how strongly they describe it; ninety or more on a new ticket writes an escalation note.
+    %%field Ticket.priority help: How soon work should start: urgent now, high today, low when the queue allows. Choose it from the impact, taking eighty and above as urgent and fifty and above as high; the application does not set it for you.
+    %%field Ticket.status help: Where the ticket stands: open waiting for an agent, in progress being worked, resolved answered and not yet disputed, closed finished. Only the status buttons change it, along the steps the lifecycle allows.
 
-    %%entity Comment help: One entry in the conversation on a ticket, from either side. Comments are the ticket's history in the participants' own words — the record of what was asked, tried and concluded — and an internal comment is how the team reasons about a problem without saying it to the customer.
+    %%entity Comment help: One entry in the conversation on a ticket, written by the customer or by the team.
+    %%entity Comment help: A comment is added whenever something is said or learned: a question, a reply, what was tried, or what was decided, and the application itself adds an internal note when a critical ticket is raised.
+    %%entity Comment help: Comments are the history of the ticket in the participants' own words, read months later by somebody who was not there.
+    %%entity Comment help: An internal comment is how the team reasons about a problem without saying it to the customer, so the choice matters as much as the text.
+    %%entity Comment help: A comment belongs to its ticket and has no meaning away from it.
     %%entity Comment icon: MessageSquareText
-    %%field Comment.ticket_id help: The ticket this entry belongs to. A comment has no meaning away from its ticket, which is why the whole conversation is read inside the ticket rather than from a list of comments.
-    %%field Comment.author help: Who wrote it — an agent's name, or the customer's. Recorded as text rather than a reference because a comment can arrive from an address that belongs to neither an agent nor the account's registered contact.
-    %%field Comment.body help: What was said. This is the substance of the ticket's history, so it is written to be read months later by somebody who was not there.
-    %%field Comment.is_internal help: Whether this entry is for the team only. Internal comments are never shown to the customer, which is what makes them safe for diagnosis, escalation notes and anything not yet confirmed — set it before saving, because a comment cannot be unsent.
+    %%field Comment.ticket_id help: The ticket this entry belongs to. Pick the ticket the conversation is about, because a comment filed under another ticket is read in the wrong history and may show one customer another's details.
+    %%field Comment.author help: Who wrote it, as a name: an agent's or the customer's. It is free text rather than a choice from the lists, because messages can arrive from somebody who is neither a registered agent nor the account contact.
+    %%field Comment.body help: What was actually said, the substance of the ticket's history. Write it to be read months later by somebody who was not there: what was asked, what was tried and what was concluded, in order.
+    %%field Comment.is_internal help: Whether this entry is for the team only. Switch it on for diagnosis, escalation notes and anything unconfirmed, and decide before saving, because a reply the customer has seen cannot be taken back.
 
     %% Form layout: headed sections of two-column rows (`|` between rows,
     %% `,` within one; a row of one spans the full width).
@@ -176,9 +204,12 @@ flowchart TD
 %% ---- When each status was reached: stamped by the application ----
 %% A record moves by an action button, along an edge its state diagram draws,
 %% and the application writes the <state>_at time when it does.
-%%field Ticket.in_progress_at help: When this ticket moved to in progress. Stamped by the application when the move is made; nobody types it.
-%%field Ticket.closed_at help: When this ticket moved to closed. Stamped by the application when the move is made; nobody types it.
-%%field Ticket.resolved_at help: When this ticket moved to resolved. Stamped by the application when the move is made; nobody types it.
+%%field Ticket.in_progress_at help: When the ticket was last moved to in progress. The application stamps it when the In progress button is pressed, so nobody types it; compare it with the time raised to see how long it waited.
+%%field Ticket.closed_at help: When the ticket was closed, whether finished or cancelled from open. The application stamps it when the Closed button is pressed; it stays empty while the ticket is still being worked or answered.
+%%field Ticket.resolved_at help: When an answer was last given. The application stamps it when the Resolved button is pressed, so it is empty until then, and it is the time response targets and customer satisfaction are usually measured from.
+%%tab Ticket help: Choose the customer, write a one-line subject in the customer's own words, add the full account if you have it, and set the impact and priority.
+%%tab Ticket help: Before saving, check that the impact reflects how much of the customer's work is blocked, because an impact of ninety or more leaves an escalation note on a new ticket.
+%%tab Ticket help: Saving keeps the ticket open; assign an agent, then use the status buttons, and close it only when nothing more is expected, because a closed ticket cannot be changed.
 %%section entity: Ticket; name: Progress; help: When this ticket reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: in_progress_at, closed_at | resolved_at
 
 %% ---- Section 5: Business rule — a critical ticket is escalated at once -----
@@ -215,6 +246,9 @@ flowchart TD
 
 %% ---- What a comment is called ----
 %%entity Comment identifier: ticket_id, author
+%%tab Comment help: Choose the ticket, give the name of whoever wrote the entry, and write what was said plainly enough to be understood later.
+%%tab Comment help: Before saving, decide whether the customer may see it: mark it internal for diagnosis, escalation and anything not yet confirmed.
+%%tab Comment help: Saving records the comment straight away, since it has no status, so read it once more for tone and for details the customer should not see.
 
 %% ---- Reports ----
 %% Derived from the structure of the model: lifecycles, dates, categories, amounts,

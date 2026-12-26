@@ -192,9 +192,12 @@ export function modelHelpSentences(source: string, model: LabelledModel): Set<st
   if (written.application) texts.push(written.application);
   for (const tab of written.tabs.values()) texts.push(tab.text);
   for (const entity of model.entities) {
-    if (entity.help) texts.push(entity.help);
+    // Every line written, not the parsed model's `help`, which keeps the last.
+    const help = written.entities.get(entity.name)?.text ?? entity.help;
+    if (help) texts.push(help);
     for (const column of entity.attributes) {
-      if (column.description && !MANAGED_COLUMNS.has(column.name)) texts.push(column.description);
+      const text = written.fields.get(`${entity.name}.${column.name}`)?.text ?? column.description;
+      if (text && !MANAGED_COLUMNS.has(column.name)) texts.push(text);
     }
   }
   for (const section of parseSectionDirectives(source)) {

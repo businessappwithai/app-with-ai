@@ -6,6 +6,12 @@
 
 %% ---- Section 1: ERD (structure) -------------------------------------------
 %%meta name: Minimal Blog
+%%meta help: This application runs a small blog: the people who write for it, the articles they publish, and the comments that readers leave under those articles.
+%%meta help: An author account is made when somebody is invited to contribute, and every article carries that author's name as its by-line.
+%%meta help: An article starts as a draft, is corrected until it is ready, and then goes live when the Published button is pressed; it can be taken back to draft, or archived when it should leave the site for good.
+%%meta help: A reader's comment arrives waiting to be read, and it appears under the article only after the administrator approves it, so nothing a stranger types is shown unread.
+%%meta help: Saving a record keeps what was typed, and a record moves from one status to the next only by the buttons on it, which show the moves your role may make from where the record stands.
+%%meta help: Set up the authors first, because an article cannot be saved without one, and read an article once more before publishing it, since readers see it at once.
 %%meta kind: erd
 %%enum PostStatus: draft, published, archived
 %%enum CommentStatus: pending, approved, rejected
@@ -46,32 +52,53 @@ erDiagram
     %%field Comment.status enum: CommentStatus
     %%index Comment(post_id, status)
 
-    %%entity Author help: Somebody who writes for this blog. An author account is created when an editor invites a contributor, and it survives their posts — deactivating an author keeps everything they wrote readable and only stops them signing in and publishing again.
+    %%entity Author help: Somebody who writes for this blog, under one name and one sign-in address.
+    %%entity Author help: An author record is created when an editor invites a contributor, before that person's first article, because every article has to name an author when it is saved.
+    %%entity Author help: The record is worked rarely: the name is corrected when the by-line should read differently, the address when the person changes it, and the active switch is cleared when they stop writing for the blog.
+    %%entity Author help: Articles hang from the author, so an author who has written anything is deactivated rather than deleted, which keeps every by-line readable.
+    %%entity Author help: An author is not a reader: people who only leave comments have no record here, and their names are whatever they typed with the comment.
     %%entity Author icon: PenTool
-    %%field Author.email help: The address the author signs in with and where editorial notifications are sent. Unique across the blog, because it is the identity, not a contact detail — changing it changes who the account belongs to.
-    %%field Author.name help: The by-line, exactly as it should appear above a published post. This is the name readers see, so it is a display name rather than a legal one.
-    %%field Author.is_active help: Whether this author may still sign in and publish. Cleared instead of deleting the account, which would orphan every post they wrote; the publish rule refuses a post whose author is inactive.
+    %%field Author.email help: The address the author signs in with and where editorial notes are sent. It must be unique across the blog, because it identifies the account, so changing it changes who the account belongs to.
+    %%field Author.name help: The by-line, exactly as it should appear above a published article. Readers see it on every post by this person, so enter the name they are known by rather than a formal legal one.
+    %%field Author.is_active help: Whether this author may still write and publish. Switch it off when somebody leaves instead of deleting the record, which would leave their articles without an author; check it before publishing anything of theirs.
+    %%tab Author help: Enter the by-line exactly as it should appear above an article, then the address the person signs in with, and leave the active switch on for somebody who may write.
+    %%tab Author help: Before saving, check that the address is not already used by another author, because a second record with the same address is refused.
+    %%tab Author help: Saving completes the record at once, since an author has no status to move through, and it stays editable.
 
-    %%entity Post help: One article, from first draft to archive. A post carries its own text and its own lifecycle, and the publish rule is what stands between a draft and a live URL: a post shorter than 100 characters, or written by an author who has been deactivated, cannot be published.
+    %%entity Post help: One article of the blog, from the first draft to the day it is archived, with its title, its address on the site, its text and the author whose name it carries.
+    %%entity Post help: An author or editor creates the post when writing begins, and it starts as a draft that only the people working on it need to look at.
+    %%entity Post help: The administrator presses Published when it is ready, presses Draft to take it back for correction, or presses Archived to retire it; an archived post is locked and cannot be changed or deleted.
+    %%entity Post help: The house standard is that an article carries at least a hundred characters of text and an active author before it goes live, so check both, because the application does not measure them for you.
+    %%entity Post help: Comments hang from the post, and each approved comment records its time on it.
     %%entity Post icon: Newspaper
-    %%field Post.author_id help: The author whose by-line the post carries. It decides whose name appears above the article and whether the publish rule will let it go live, so it is set at creation and rarely changed afterwards.
-    %%field Post.title help: The headline, as readers and search engines see it. Write it for a reader who has not opened the article yet — it is the whole of what most people will ever read of the post.
-    %%field Post.slug help: The URL segment the post is served at, generated from the title before the record is first saved. It is unique across the blog and should not change once a post is published: an edited slug breaks every link anyone has shared.
-    %%field Post.body help: The article itself, in Markdown. The publish rule requires at least 100 characters, so a placeholder cannot reach a reader by accident.
-    %%field Post.status help: draft — visible only to its author; published — live and indexed; archived — kept for the record but taken off the site. Only the publish rule moves a post out of draft.
-    %%field Post.published_at help: When the post first went live. Left empty while a post is a draft and set once on the first publish, so it stays the article's original date through later edits.
+    %%field Post.author_id help: The author whose name appears above the article. Choose them when the post is created and change it only to correct a mistake, because readers take it as the statement of who wrote the text.
+    %%field Post.title help: The headline readers and search engines see. Write it for somebody who has not opened the article yet, since it is all that most people will ever read, and keep it honest about what follows.
+    %%field Post.slug help: The short part of the web address the article is read at, such as spring-garden-tips. Each post needs its own, and once it is published do not change it, because shared links would stop working.
+    %%field Post.body help: The article itself, written in Markdown. Aim for at least a hundred characters of finished text before publishing, so that a placeholder never reaches a reader, and read it through once after the last correction.
+    %%field Post.status help: Where the article stands: draft while it is being written, published when it is live on the site, archived when it has been retired. Only the status buttons change it; the form never lets you type it.
+    %%field Post.published_at help: When the article went live. It is empty while the post is a draft and is stamped by the application when the Published button is pressed, so use it to order articles by date rather than typing it.
 
-    %%field Post.last_comment_at help: When a reader's comment on this post was last approved. Written by the comment process, never typed; empty until the first approved comment.
+    %%field Post.last_comment_at help: When a reader's comment on this article was last approved. The comment process writes it, never a person; it stays empty until the first approval and shows whether readers are still answering the article.
+    %%tab Post help: Choose the author first, then give the article a title and the short address it will be read at, and write or paste the text.
+    %%tab Post help: Before saving, check that the address is not used by another article and that the text is finished enough to keep.
+    %%tab Post help: Saving leaves the post as a draft; when it has been read through, use the Published button, and use Archived only when the article should never return, because an archived article can no longer be edited.
 
-    %%entity Comment help: What a reader wrote under a post. It waits as pending until the administrator approves or rejects it, so nothing a stranger types appears on the site unread.
+    %%entity Comment help: What one reader wrote under one article, together with the name they gave and whether it has been allowed to appear.
+    %%entity Comment help: A comment record is made when a reader sends a comment in, or when somebody enters one received another way, and it starts as pending.
+    %%entity Comment help: The administrator reads it and presses Approved or Rejected; either way the decision is final, the record is locked, and the time of the decision is stamped on it.
+    %%entity Comment help: Approving also records on the article when its latest comment was let through.
+    %%entity Comment help: The comment belongs to its article and is not a conversation with the author: it cannot be answered or edited once decided, so read all of it, links included, before pressing a button.
     %%entity Comment icon: MessageSquareText
     %%entity Comment identifier: reader_name, post_id
-    %%field Comment.post_id help: The article the reader is answering. Set when the comment arrives; approving the comment is what updates this post's last comment time.
-    %%field Comment.reader_name help: The name the reader gave, shown beside the comment. It is whatever they typed and proves nothing about who they are.
-    %%field Comment.body help: What the reader said, in plain text. Read all of it before approving, links included.
-    %%field Comment.status help: pending — waiting to be read; approved — shown under the post; rejected — kept for the record and never shown. Moved only by the Approved and Rejected buttons.
-    %%field Comment.approved_at help: When the comment was allowed onto the site. Stamped by the application when the button is pressed.
-    %%field Comment.rejected_at help: When the comment was turned down. Stamped by the application when the button is pressed.
+    %%field Comment.post_id help: The article the reader is answering. Set it when the comment arrives, because approving the comment writes the time onto that article, and a comment filed under the wrong one appears in the wrong place.
+    %%field Comment.reader_name help: The name the reader gave, shown beside their comment. It is only what they typed and proves nothing about who they are, so do not treat it as a sign of authority.
+    %%field Comment.body help: What the reader said, in plain text. Read every word before approving, links included, because an approved comment is shown to all readers and can no longer be edited by anybody afterwards.
+    %%field Comment.status help: Whether the comment is waiting, shown or refused: pending has not been read, approved appears under the article, rejected is kept but never shown. Only the Approved and Rejected buttons change it.
+    %%field Comment.approved_at help: When the comment was allowed onto the site. The application stamps it when the Approved button is pressed, and it stays empty for comments still waiting or refused; nobody types it.
+    %%field Comment.rejected_at help: When the comment was turned down. The application stamps it when the Rejected button is pressed, and it stays empty for comments still waiting or approved; it shows how quickly moderation happens.
+    %%tab Comment help: Open a pending comment, read the whole of it including any links, and check which article it answers.
+    %%tab Comment help: If something was entered wrongly, correct it and save before deciding, because the record locks as soon as it is approved or rejected.
+    %%tab Comment help: Then press Approved to show it under the article, or Rejected to keep it for the record without ever showing it.
 
     %% Form layout: headed sections of two-column rows (`|` between rows,
     %% `,` within one; a row of one spans the full width).

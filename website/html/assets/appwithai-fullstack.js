@@ -6315,11 +6315,13 @@ function modelHelpSentences(source, model) {
   for (const tab of written.tabs.values())
     texts.push(tab.text);
   for (const entity of model.entities) {
-    if (entity.help)
-      texts.push(entity.help);
+    const help = written.entities.get(entity.name)?.text ?? entity.help;
+    if (help)
+      texts.push(help);
     for (const column of entity.attributes) {
-      if (column.description && !MANAGED_COLUMNS.has(column.name))
-        texts.push(column.description);
+      const text = written.fields.get(`${entity.name}.${column.name}`)?.text ?? column.description;
+      if (text && !MANAGED_COLUMNS.has(column.name))
+        texts.push(text);
     }
   }
   for (const section of parseSectionDirectives(source)) {
