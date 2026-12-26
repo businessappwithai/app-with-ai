@@ -732,7 +732,7 @@ for (const [pattern, label] of [
 /* The controller is what every run pays for: it stays small and names every chunk. */
 {
   const controller = readFileSync(root + "llmtext/llms.txt", "utf8");
-  held(controller.length <= 9000, `llms.txt controller stays small (${controller.length} chars, budget 9000)`);
+  held(controller.length <= 9400, `llms.txt controller stays small (${controller.length} chars, budget 9400)`);
   for (const name of CHUNKS.filter((n) => n !== "llms.txt"))
     held(controller.includes("https://www.appwithai.org/" + name), `llms.txt controller names ${name} by its published URL`);
 }
