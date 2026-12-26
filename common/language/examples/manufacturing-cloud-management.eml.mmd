@@ -1622,81 +1622,86 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Asset.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Asset.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Asset.update
-%%entity WarrantyClaim help: A request to reimburse eligible parts and labour for covered service on an asset.
+%%entity WarrantyClaim help: A request to reimburse eligible parts and labour for covered service on an asset. A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier.
+%%tab WarrantyClaim help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid.
 %%entity WarrantyClaim icon: FileCheck2
 %%entity WarrantyClaim identifier: asset_id, channel_partner_id
-%%field WarrantyClaim.id help: System identifier for this warranty claim; use the business name or number in searches.
-%%field WarrantyClaim.asset_id help: Serviced asset whose entitlement is being claimed.
-%%field WarrantyClaim.channel_partner_id help: Dealer or service partner submitting the claim.
-%%field WarrantyClaim.claim_number help: Unique reference shared with the submitter and finance.
+%%field WarrantyClaim.id help: The application assigns this value to identify the Warranty Claim record and never changes it. Find and quote the record by its business name or number instead.
+%%field WarrantyClaim.asset_id help: Serviced asset whose entitlement is being claimed. Its warranty decides what is payable.
+%%field WarrantyClaim.channel_partner_id help: Dealer or service partner submitting the claim. Leave it empty when the business files it itself.
+%%field WarrantyClaim.claim_number help: Unique reference shared with the submitter and finance. Quote it in every exchange about the claim.
 %%field WarrantyClaim.status enum: ClaimStatus
-%%field WarrantyClaim.status help: Lifecycle position controlled by claim action buttons.
-%%field WarrantyClaim.failure_date help: Date the covered failure occurred.
-%%field WarrantyClaim.failure_code help: Standard diagnosis used for policy and quality analysis.
-%%field WarrantyClaim.claimed_amount help: Total parts and labour requested.
-%%field WarrantyClaim.approved_amount help: Amount accepted after entitlement and policy rules.
-%%field WarrantyClaim.decision_reason help: Evidence explaining approval, adjustment, or rejection.
-%%section entity: WarrantyClaim; name: Warranty Claim; help: Record the business facts employees need to create, review, and act on this warranty claim.; rows: asset_id, channel_partner_id | claim_number, failure_date | failure_code, claimed_amount | approved_amount, decision_reason
+%%field WarrantyClaim.status help: Lifecycle position controlled by claim action buttons. The buttons move it through assessment and payment.
+%%field WarrantyClaim.failure_date help: Date the covered failure occurred. It must fall within the coverage period.
+%%field WarrantyClaim.failure_code help: Standard diagnosis used for policy and quality analysis. Choosing carefully keeps quality analysis meaningful.
+%%field WarrantyClaim.claimed_amount help: Total parts and labour requested. It is the sum the submitter asks for.
+%%field WarrantyClaim.approved_amount help: Amount accepted after entitlement and policy rules. Only this amount is paid to the submitter.
+%%field WarrantyClaim.decision_reason help: Evidence explaining approval, adjustment, or rejection. Write it so that the submitter can understand it.
+%%section entity: WarrantyClaim; name: Warranty Claim; help: The unit, the failure, the money claimed and accepted, and why.; rows: asset_id, channel_partner_id | claim_number, failure_date | failure_code, claimed_amount | approved_amount, decision_reason
 %%index WarrantyClaim(asset_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaim.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaim.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaim.update
-%%entity WarrantyClaimLine help: A part, labour, or expense line assessed within a warranty claim.
+%%entity WarrantyClaimLine help: A part, labour, or expense line assessed within a warranty claim. Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. Lines that fail coverage stay visible with their reason.
+%%tab WarrantyClaimLine help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line.
 %%entity WarrantyClaimLine icon: ClipboardList
 %%entity WarrantyClaimLine identifier: warranty_claim_id, product_id
 %%entity WarrantyClaimLine parent: WarrantyClaim
-%%field WarrantyClaimLine.id help: System identifier for this warranty claim line; use the business name or number in searches.
-%%field WarrantyClaimLine.warranty_claim_id help: Warranty claim that owns this cost line.
-%%field WarrantyClaimLine.product_id help: Replacement part or service product being claimed.
-%%field WarrantyClaimLine.quantity help: Number of parts or labour units claimed.
-%%field WarrantyClaimLine.unit_amount help: Requested amount per unit.
-%%field WarrantyClaimLine.approved_amount help: Amount accepted for this line after policy checks.
-%%section entity: WarrantyClaimLine; name: Warranty Claim Line; help: Record the business facts employees need to create, review, and act on this warranty claim line.; rows: warranty_claim_id, product_id | quantity, unit_amount | approved_amount
+%%field WarrantyClaimLine.id help: The application assigns this value to identify the Warranty Claim Line record and never changes it. Find and quote the record by its business name or number instead.
+%%field WarrantyClaimLine.warranty_claim_id help: Warranty claim that owns this cost line. The line is listed on that claim.
+%%field WarrantyClaimLine.product_id help: Replacement part or service product being claimed. Leave it empty for a labour charge without a part.
+%%field WarrantyClaimLine.quantity help: Number of parts or labour units claimed. It must match the repair record.
+%%field WarrantyClaimLine.unit_amount help: Requested amount per unit. It is checked against agreed rates. Enter it without tax.
+%%field WarrantyClaimLine.approved_amount help: Amount accepted for this line after policy checks. It can never exceed what was requested.
+%%section entity: WarrantyClaimLine; name: Warranty Claim Line; help: The item claimed, how many, at what price and what was accepted.; rows: warranty_claim_id, product_id | quantity, unit_amount | approved_amount
 %%index WarrantyClaimLine(warranty_claim_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaimLine.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaimLine.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyClaimLine.update
-%%entity ClaimCoverage help: The warranty term and coverage decision applied to a claim line during adjudication.
+%%entity ClaimCoverage help: The warranty term and coverage decision applied to a claim line during adjudication. This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. It is the evidence shown when a partner questions a reduced payment. One line may be tested against several coverage definitions.
+%%tab ClaimCoverage help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made.
 %%entity ClaimCoverage icon: BadgeCheck
 %%entity ClaimCoverage identifier: warranty_claim_line_id, warranty_coverage_id
-%%field ClaimCoverage.id help: System identifier for this claim coverage; use the business name or number in searches.
-%%field ClaimCoverage.warranty_claim_line_id help: Claim cost line assessed against entitlement.
-%%field ClaimCoverage.warranty_coverage_id help: Coverage definition used to decide eligibility.
-%%field ClaimCoverage.eligible help: Whether the submitted cost satisfies this coverage.
-%%field ClaimCoverage.eligible_amount help: Maximum amount accepted under this coverage.
-%%field ClaimCoverage.decision_explanation help: Policy facts explaining the coverage outcome.
-%%section entity: ClaimCoverage; name: Claim Coverage; help: Record the business facts employees need to create, review, and act on this claim coverage.; rows: warranty_claim_line_id, warranty_coverage_id | eligible, eligible_amount | decision_explanation
+%%field ClaimCoverage.id help: The application assigns this value to identify the Claim Coverage record and never changes it. Find and quote the record by its business name or number instead.
+%%field ClaimCoverage.warranty_claim_line_id help: Claim cost line assessed against entitlement. The decision is listed against that line.
+%%field ClaimCoverage.warranty_coverage_id help: Coverage definition used to decide eligibility. It must belong to the programme of the asset.
+%%field ClaimCoverage.eligible help: Whether the submitted cost satisfies this coverage. Untick it to refuse the line under this coverage.
+%%field ClaimCoverage.eligible_amount help: Maximum amount accepted under this coverage. It caps what the line can be paid.
+%%field ClaimCoverage.decision_explanation help: Policy facts explaining the coverage outcome. State the facts a partner could check.
+%%section entity: ClaimCoverage; name: Claim Coverage; help: The line judged, the coverage applied, the verdict and its reason.; rows: warranty_claim_line_id, warranty_coverage_id | eligible, eligible_amount | decision_explanation
 %%index ClaimCoverage(warranty_claim_line_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.update
-%%entity ClaimPayment help: A finance settlement issued against approved warranty claim coverage.
+%%entity ClaimPayment help: A finance settlement issued against approved warranty claim coverage. Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. Each payment keeps its own record.
+%%tab ClaimPayment help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. Never edit an amount already posted.
 %%entity ClaimPayment icon: CircleDollarSign
 %%entity ClaimPayment identifier: claim_coverage_id, payment_date
-%%field ClaimPayment.id help: System identifier for this claim payment; use the business name or number in searches.
-%%field ClaimPayment.claim_coverage_id help: Adjudicated coverage being settled.
-%%field ClaimPayment.payment_date help: Date finance released or scheduled payment.
-%%field ClaimPayment.payment_amount help: Amount paid against the eligible coverage.
+%%field ClaimPayment.id help: The application assigns this value to identify the Claim Payment record and never changes it. Find and quote the record by its business name or number instead.
+%%field ClaimPayment.claim_coverage_id help: Adjudicated coverage being settled. Only approved decisions should be paid. Check the decision first.
+%%field ClaimPayment.payment_date help: Date finance released or scheduled payment. It drives the period the cost is booked in.
+%%field ClaimPayment.payment_amount help: Amount paid against the eligible coverage. It should not exceed the eligible amount.
 %%field ClaimPayment.currency enum: Currency
-%%field ClaimPayment.currency help: Currency used for settlement.
-%%field ClaimPayment.payment_reference help: Finance-system identifier supporting reconciliation.
-%%section entity: ClaimPayment; name: Claim Payment; help: Record the business facts employees need to create, review, and act on this claim payment.; rows: claim_coverage_id, payment_date | payment_amount, currency | payment_reference
+%%field ClaimPayment.currency help: Currency used for settlement. Use the currency the finance system booked. It must match the claim.
+%%field ClaimPayment.payment_reference help: Finance-system identifier supporting reconciliation. It links the record to the ledger. Copy it exactly.
+%%section entity: ClaimPayment; name: Claim Payment; help: What was paid, when, in which currency and under which reference.; rows: claim_coverage_id, payment_date | payment_amount, currency | payment_reference
 %%index ClaimPayment(claim_coverage_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimPayment.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimPayment.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimPayment.update
-%%entity RecoveryClaim help: A manufacturer request to recover eligible warranty cost from the responsible supplier.
+%%entity RecoveryClaim help: A manufacturer request to recover eligible warranty cost from the responsible supplier. When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. Unrecovered amounts stay visible to finance.
+%%tab RecoveryClaim help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. Keep the supplier's correspondence with it.
 %%entity RecoveryClaim icon: Undo2
 %%entity RecoveryClaim identifier: warranty_claim_id, supplier_id
-%%field RecoveryClaim.id help: System identifier for this recovery claim; use the business name or number in searches.
-%%field RecoveryClaim.warranty_claim_id help: Approved warranty claim that generated the supplier liability.
-%%field RecoveryClaim.supplier_id help: Supplier from whom recovery is requested.
+%%field RecoveryClaim.id help: The application assigns this value to identify the Recovery Claim record and never changes it. Find and quote the record by its business name or number instead.
+%%field RecoveryClaim.warranty_claim_id help: Approved warranty claim that generated the supplier liability. Its approved amount is the basis of the recovery.
+%%field RecoveryClaim.supplier_id help: Supplier from whom recovery is requested. Choose the supplier of the failed part.
 %%field RecoveryClaim.status enum: ClaimStatus
-%%field RecoveryClaim.status help: Lifecycle position controlled by recovery action buttons.
-%%field RecoveryClaim.requested_amount help: Cost presented to the supplier for recovery.
-%%field RecoveryClaim.accepted_amount help: Amount the supplier has accepted.
-%%field RecoveryClaim.dispute_reason help: Reason and evidence for any supplier disagreement.
-%%section entity: RecoveryClaim; name: Recovery Claim; help: Record the business facts employees need to create, review, and act on this recovery claim.; rows: warranty_claim_id, supplier_id | requested_amount, accepted_amount | dispute_reason
+%%field RecoveryClaim.status help: Lifecycle position controlled by recovery action buttons. The buttons move it to accepted or disputed.
+%%field RecoveryClaim.requested_amount help: Cost presented to the supplier for recovery. It cannot be more than the business paid out.
+%%field RecoveryClaim.accepted_amount help: Amount the supplier has accepted. It is what finance expects to receive.
+%%field RecoveryClaim.dispute_reason help: Reason and evidence for any supplier disagreement. Leave it empty while the supplier agrees.
+%%section entity: RecoveryClaim; name: Recovery Claim; help: Which claim is being recovered, from whom, how much and the reply.; rows: warranty_claim_id, supplier_id | requested_amount, accepted_amount | dispute_reason
 %%index RecoveryClaim(warranty_claim_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RecoveryClaim.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RecoveryClaim.create
@@ -7108,15 +7113,10 @@ S2 --> S3([Response queued])
 %%translate hi help: It is quoted in every enquiry and cannot repeat. => हर पूछताछ में यही बताया जाता है और यह दोहराया नहीं जा सकता।
 %%translate ar help: Unique partner-facing reference for investigation and payment. => مرجع فريد يُعطى للشريك للتحقيق والدفع.
 %%translate ar help: It is quoted in every enquiry and cannot repeat. => يُذكر في كل استفسار ولا يجوز تكراره.
-%%translate es help: Lifecycle position controlled by claim action buttons. => Posición del ciclo de vida que controlan los botones de la reclamación.
 %%translate es help: The buttons on the claim change it. => Los botones de la reclamación la cambian.
-%%translate fr help: Lifecycle position controlled by claim action buttons. => Étape du cycle de vie commandée par les boutons de la demande.
 %%translate fr help: The buttons on the claim change it. => Les boutons de la demande la font évoluer.
-%%translate zh help: Lifecycle position controlled by claim action buttons. => 由索赔操作按钮控制的生命周期阶段。
 %%translate zh help: The buttons on the claim change it. => 由索赔上的按钮改变。
-%%translate hi help: Lifecycle position controlled by claim action buttons. => दावे के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
 %%translate hi help: The buttons on the claim change it. => दावे के बटन इसे बदलते हैं।
-%%translate ar help: Lifecycle position controlled by claim action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار المطالبة.
 %%translate ar help: The buttons on the claim change it. => تغيّره أزرار المطالبة.
 %%translate es help: Amount requested by the partner. => Importe solicitado por el socio.
 %%translate es help: Record what the partner submitted, unaltered. => Registre lo que presentó el socio, sin alterarlo.
@@ -7418,19 +7418,14 @@ S2 --> S3([Response queued])
 %%translate ar help: Approved amount settled with the partner. => المبلغ المعتمد المسدد للشريك.
 %%translate ar help: Enter the amount actually settled. => أدخل المبلغ المسدد فعلياً.
 %%translate ar help: Check it against the payment advice. => طابقه مع إشعار الدفع.
-%%translate es help: Currency used for settlement. => Moneda usada en la liquidación.
 %%translate es help: It must match the bank instruction. => Debe coincidir con la orden bancaria.
 %%translate es help: Do not convert it here. => No la convierta aquí.
-%%translate fr help: Currency used for settlement. => Devise utilisée pour le règlement.
 %%translate fr help: It must match the bank instruction. => Elle doit concorder avec l’ordre bancaire.
 %%translate fr help: Do not convert it here. => Ne la convertissez pas ici.
-%%translate zh help: Currency used for settlement. => 结算所用币种。
 %%translate zh help: It must match the bank instruction. => 须与银行指令一致。
 %%translate zh help: Do not convert it here. => 请勿在此换算。
-%%translate hi help: Currency used for settlement. => निपटान की मुद्रा।
 %%translate hi help: It must match the bank instruction. => यह बैंक निर्देश से मेल खानी चाहिए।
 %%translate hi help: Do not convert it here. => इसे यहाँ न बदलें।
-%%translate ar help: Currency used for settlement. => العملة المستخدمة في التسوية.
 %%translate ar help: It must match the bank instruction. => يجب أن تطابق أمر الدفع المصرفي.
 %%translate ar help: Do not convert it here. => لا تحوّلها هنا.
 %%translate es help: Finance-system reference used to trace the payment. => Referencia del sistema financiero para rastrear el pago.
@@ -8984,15 +8979,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Whether current telemetry and remote actions are available. => يبيّن توافر القياس عن بعد والإجراءات عن بعد.
 %%translate ar help: Without it, readings must be taken on site. => بدونه تؤخذ القراءات في الموقع.
 %%translate es help: The application assigns this value to identify the Warranty Coverage record and never changes it. => La aplicación asigna este valor para identificar el registro de «Cobertura de garantía» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Warranty Coverage record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Couverture de garantie » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Warranty Coverage record and never changes it. => 应用分配此值用于标识“质保范围”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Warranty Coverage record and never changes it. => एप्लिकेशन “वारंटी कवरेज” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Warranty Coverage record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تغطية الضمان» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Asset Milestone record and never changes it. => La aplicación asigna este valor para identificar el registro de «Hito del activo» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Asset Milestone record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Jalon d’actif » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Asset Milestone record and never changes it. => 应用分配此值用于标识“资产里程碑”记录，且永不更改。
@@ -9018,3 +9008,493 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Warranty Program record and never changes it. => 应用分配此值用于标识“质保计划”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Warranty Program record and never changes it. => एप्लिकेशन “वारंटी कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Warranty Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج الضمان» ولا يغيّرها أبداً.
+%%translate es help: A request to reimburse eligible parts and labour for covered service on an asset. => Solicitud de crédito o reembolso de garantía adjudicada con piezas, mano de obra, evidencia y pago.
+%%translate es help: A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. => Un distribuidor o socio de servicio la presenta por una avería en una unidad cubierta, con fecha, diagnóstico y líneas de coste.
+%%translate es help: Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier. => El derecho y la política se comprueban línea a línea, la decisión se explica y solo se paga o recupera del proveedor el importe aprobado.
+%%translate fr help: A request to reimburse eligible parts and labour for covered service on an asset. => Demande d’avoir ou de remboursement de garantie, instruite avec pièces, main-d’œuvre, justificatifs et paiement.
+%%translate fr help: A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. => Un concessionnaire ou partenaire de service la dépose pour une panne sur une unité couverte, avec la date, le diagnostic et les lignes de coût.
+%%translate fr help: Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier. => Droits et politique sont vérifiés ligne par ligne, la décision est motivée et seul le montant approuvé est payé ou récupéré auprès du fournisseur.
+%%translate zh help: A request to reimburse eligible parts and labour for covered service on an asset. => 包含零件、工时、证据和付款的质保抵扣或报销索赔。
+%%translate zh help: A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. => 经销商或服务伙伴就承保设备的故障提交索赔，注明故障日期、诊断和费用明细。
+%%translate zh help: Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier. => 权益和政策逐行核查，结论须说明理由，仅支付或向供应商追偿批准金额。
+%%translate hi help: A request to reimburse eligible parts and labour for covered service on an asset. => पुर्ज़े, श्रम, साक्ष्य और भुगतान के साथ निर्णीत वारंटी क्रेडिट या प्रतिपूर्ति का दावा।
+%%translate hi help: A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. => डीलर या सेवा भागीदार कवर इकाई की खराबी पर इसे खराबी तिथि, निदान और लागत पंक्तियों सहित दर्ज करता है।
+%%translate hi help: Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier. => पात्रता और नीति हर पंक्ति पर जाँची जाती है, निर्णय का कारण लिखा जाता है और केवल स्वीकृत राशि ही दी या आपूर्तिकर्ता से वसूली जाती है।
+%%translate ar help: A request to reimburse eligible parts and labour for covered service on an asset. => مطالبة ضمان بإشعار دائن أو تعويض تُفصل فيها مع القطع وأجور العمل والأدلة والدفع.
+%%translate ar help: A dealer or service partner files one for a failure on a covered unit, with the failure date, diagnosis and cost lines. => يقدمها الموزّع أو شريك الخدمة عن عطل في وحدة مغطاة مع تاريخ العطل والتشخيص وسطور التكلفة.
+%%translate ar help: Entitlement and policy are checked line by line, the decision is explained, and only the approved amount is paid or recovered from the supplier. => يُفحص الاستحقاق والسياسة سطراً سطراً، ويُعلَّل القرار، ولا يُدفع أو يُسترد من المورّد إلا المبلغ المعتمد.
+%%translate es help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid. => Elija el activo, añada las líneas con piezas y mano de obra, indique la fecha y el código de la avería, envíela y, tras evaluarla, registre el motivo de cualquier reducción o rechazo antes de pagar.
+%%translate fr help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid. => Choisissez l’équipement, ajoutez les lignes de pièces et de main-d’œuvre, indiquez la date et le code de panne, soumettez la demande puis, après expertise, motivez toute réduction ou refus avant paiement.
+%%translate zh help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid. => 选择资产，添加零件和工时明细，填写故障日期和代码后提交；评估后在付款前记录任何扣减或拒赔的理由。
+%%translate hi help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid. => परिसंपत्ति चुनें, पुर्ज़े और श्रम की पंक्तियाँ जोड़ें, खराबी तिथि व कोड लिखें, जमा करें, और आकलन के बाद भुगतान से पहले किसी कटौती या अस्वीकृति का कारण दर्ज करें।
+%%translate ar help: Choose the asset, add the claim lines with parts and labour, state the failure date and code, submit it, and after assessment record the reason for any reduction or refusal before it is paid. => اختر الأصل، وأضف سطور القطع وأجور العمل، واذكر تاريخ العطل ورمزه ثم قدّمها، وبعد التقييم سجّل سبب أي تخفيض أو رفض قبل الدفع.
+%%translate es help: The unit, the failure, the money claimed and accepted, and why. => La unidad, la avería, lo reclamado y aceptado, y el motivo.
+%%translate fr help: The unit, the failure, the money claimed and accepted, and why. => L’unité, la panne, les montants demandé et accepté, et la raison.
+%%translate zh help: The unit, the failure, the money claimed and accepted, and why. => 设备、故障、索赔与批准金额及理由。
+%%translate hi help: The unit, the failure, the money claimed and accepted, and why. => इकाई, खराबी, माँगी व स्वीकृत राशि और कारण।
+%%translate ar help: The unit, the failure, the money claimed and accepted, and why. => الوحدة والعطل والمبلغان المطالب به والمقبول والسبب.
+%%translate es help: Serviced asset whose entitlement is being claimed. => Activo atendido cuyo derecho se reclama.
+%%translate es help: Its warranty decides what is payable. => Su garantía determina lo que se paga.
+%%translate fr help: Serviced asset whose entitlement is being claimed. => Équipement entretenu dont les droits sont réclamés.
+%%translate fr help: Its warranty decides what is payable. => Sa garantie détermine ce qui est payable.
+%%translate zh help: Serviced asset whose entitlement is being claimed. => 被维修并主张质保权益的资产。
+%%translate zh help: Its warranty decides what is payable. => 其质保决定可赔付内容。
+%%translate hi help: Serviced asset whose entitlement is being claimed. => वह सेवित परिसंपत्ति जिसके अधिकार का दावा है।
+%%translate hi help: Its warranty decides what is payable. => क्या देय है, यह उसकी वारंटी तय करती है।
+%%translate ar help: Serviced asset whose entitlement is being claimed. => الأصل المخدوم الذي يُطالب باستحقاقه.
+%%translate ar help: Its warranty decides what is payable. => ضمانه يقرر ما يُدفع.
+%%translate es help: Dealer or service partner submitting the claim. => Distribuidor o socio de servicio que presenta la reclamación.
+%%translate es help: Leave it empty when the business files it itself. => Déjelo vacío si la presenta la propia empresa.
+%%translate fr help: Dealer or service partner submitting the claim. => Concessionnaire ou partenaire de service qui dépose la demande.
+%%translate fr help: Leave it empty when the business files it itself. => Laissez-le vide si l’entreprise la dépose elle-même.
+%%translate zh help: Dealer or service partner submitting the claim. => 提交索赔的经销商或服务伙伴。
+%%translate zh help: Leave it empty when the business files it itself. => 企业自行提交时请留空。
+%%translate hi help: Dealer or service partner submitting the claim. => दावा प्रस्तुत करने वाला डीलर या सेवा भागीदार।
+%%translate hi help: Leave it empty when the business files it itself. => कंपनी स्वयं दावा करे तो खाली छोड़ें।
+%%translate ar help: Dealer or service partner submitting the claim. => الموزّع أو شريك الخدمة مقدّم المطالبة.
+%%translate ar help: Leave it empty when the business files it itself. => اتركه فارغاً إذا قدمتها المؤسسة نفسها.
+%%translate es help: Unique reference shared with the submitter and finance. => Referencia única compartida con el solicitante y finanzas.
+%%translate es help: Quote it in every exchange about the claim. => Cítela en toda comunicación sobre la reclamación.
+%%translate fr help: Unique reference shared with the submitter and finance. => Référence unique partagée avec le demandeur et la finance.
+%%translate fr help: Quote it in every exchange about the claim. => Citez-la dans tout échange sur la demande.
+%%translate zh help: Unique reference shared with the submitter and finance. => 与提交方和财务共享的唯一编号。
+%%translate zh help: Quote it in every exchange about the claim. => 与索赔有关的往来请引用它。
+%%translate hi help: Unique reference shared with the submitter and finance. => प्रस्तुतकर्ता और वित्त के साथ साझा अद्वितीय संदर्भ।
+%%translate hi help: Quote it in every exchange about the claim. => दावे से जुड़े हर संवाद में इसे लिखें।
+%%translate ar help: Unique reference shared with the submitter and finance. => المرجع الفريد المشترك مع المقدّم والمالية.
+%%translate ar help: Quote it in every exchange about the claim. => اذكره في كل مراسلة حول المطالبة.
+%%translate es help: Lifecycle position controlled by claim action buttons. => Posición del ciclo de vida que controlan los botones de la reclamación.
+%%translate es help: The buttons move it through assessment and payment. => Los botones la llevan por evaluación y pago.
+%%translate fr help: Lifecycle position controlled by claim action buttons. => Étape du cycle de vie commandée par les boutons de la demande.
+%%translate fr help: The buttons move it through assessment and payment. => Les boutons la font passer par l’expertise et le paiement.
+%%translate zh help: Lifecycle position controlled by claim action buttons. => 由索赔操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it through assessment and payment. => 按钮推动评估和付款流程。
+%%translate hi help: Lifecycle position controlled by claim action buttons. => दावा कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it through assessment and payment. => बटन इसे आकलन और भुगतान तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by claim action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار المطالبة.
+%%translate ar help: The buttons move it through assessment and payment. => تنقلها الأزرار عبر التقييم والدفع.
+%%translate es help: Date the covered failure occurred. => Fecha en que se produjo la avería cubierta.
+%%translate es help: It must fall within the coverage period. => Debe estar dentro del periodo de cobertura.
+%%translate fr help: Date the covered failure occurred. => Date de la panne couverte.
+%%translate fr help: It must fall within the coverage period. => Elle doit se situer dans la période de couverture.
+%%translate zh help: Date the covered failure occurred. => 承保故障发生的日期。
+%%translate zh help: It must fall within the coverage period. => 必须处于承保期内。
+%%translate hi help: Date the covered failure occurred. => कवर खराबी घटित होने की तिथि।
+%%translate hi help: It must fall within the coverage period. => यह कवरेज अवधि के भीतर होनी चाहिए।
+%%translate ar help: Date the covered failure occurred. => تاريخ وقوع العطل المغطى.
+%%translate ar help: It must fall within the coverage period. => يجب أن يقع ضمن مدة التغطية.
+%%translate es help: Standard diagnosis used for policy and quality analysis. => Diagnóstico normalizado para política y análisis de calidad.
+%%translate es help: Choosing carefully keeps quality analysis meaningful. => Elegirlo con cuidado mantiene útil el análisis de calidad.
+%%translate fr help: Standard diagnosis used for policy and quality analysis. => Diagnostic normalisé utilisé pour la politique et l’analyse qualité.
+%%translate fr help: Choosing carefully keeps quality analysis meaningful. => Le choisir avec soin garde l’analyse qualité pertinente.
+%%translate zh help: Standard diagnosis used for policy and quality analysis. => 用于政策和质量分析的标准诊断代码。
+%%translate zh help: Choosing carefully keeps quality analysis meaningful. => 谨慎选择可保证质量分析有效。
+%%translate hi help: Standard diagnosis used for policy and quality analysis. => नीति और गुणवत्ता विश्लेषण हेतु मानक निदान कोड।
+%%translate hi help: Choosing carefully keeps quality analysis meaningful. => सावधानी से चुनने पर गुणवत्ता विश्लेषण सार्थक रहता है।
+%%translate ar help: Standard diagnosis used for policy and quality analysis. => رمز التشخيص المعياري للسياسة وتحليل الجودة.
+%%translate ar help: Choosing carefully keeps quality analysis meaningful. => اختياره بعناية يبقي تحليل الجودة مفيداً.
+%%translate es help: Total parts and labour requested. => Total de piezas y mano de obra solicitado.
+%%translate es help: It is the sum the submitter asks for. => Es la suma que pide el solicitante.
+%%translate fr help: Total parts and labour requested. => Total des pièces et de la main-d’œuvre demandé.
+%%translate fr help: It is the sum the submitter asks for. => C’est la somme réclamée par le demandeur.
+%%translate zh help: Total parts and labour requested. => 申请的零件和工时总额。
+%%translate zh help: It is the sum the submitter asks for. => 即提交方要求的金额。
+%%translate hi help: Total parts and labour requested. => माँगी गई पुर्ज़े और श्रम की कुल राशि।
+%%translate hi help: It is the sum the submitter asks for. => यही प्रस्तुतकर्ता की माँग है।
+%%translate ar help: Total parts and labour requested. => إجمالي القطع وأجور العمل المطلوب.
+%%translate ar help: It is the sum the submitter asks for. => هو المبلغ الذي يطلبه المقدّم.
+%%translate es help: Amount accepted after entitlement and policy rules. => Importe aceptado tras aplicar derecho y política.
+%%translate es help: Only this amount is paid to the submitter. => Solo este importe se paga al solicitante.
+%%translate fr help: Amount accepted after entitlement and policy rules. => Montant accepté après application des droits et de la politique.
+%%translate fr help: Only this amount is paid to the submitter. => Seul ce montant est versé au demandeur.
+%%translate zh help: Amount accepted after entitlement and policy rules. => 按权益和政策规则核定的金额。
+%%translate zh help: Only this amount is paid to the submitter. => 只有该金额支付给提交方。
+%%translate hi help: Amount accepted after entitlement and policy rules. => पात्रता और नीति नियमों के बाद स्वीकृत राशि।
+%%translate hi help: Only this amount is paid to the submitter. => प्रस्तुतकर्ता को केवल यही राशि मिलती है।
+%%translate ar help: Amount accepted after entitlement and policy rules. => المبلغ المقبول بعد تطبيق الاستحقاق والسياسة.
+%%translate ar help: Only this amount is paid to the submitter. => لا يُدفع للمقدّم سوى هذا المبلغ.
+%%translate es help: Evidence explaining approval, adjustment, or rejection. => Evidencia que explica la aprobación, el ajuste o el rechazo.
+%%translate es help: Write it so that the submitter can understand it. => Redáctelo para que el solicitante lo comprenda.
+%%translate fr help: Evidence explaining approval, adjustment, or rejection. => Éléments expliquant l’approbation, l’ajustement ou le refus.
+%%translate fr help: Write it so that the submitter can understand it. => Rédigez-les pour que le demandeur les comprenne.
+%%translate zh help: Evidence explaining approval, adjustment, or rejection. => 解释批准、调整或拒赔的依据。
+%%translate zh help: Write it so that the submitter can understand it. => 请写得让提交方能理解。
+%%translate hi help: Evidence explaining approval, adjustment, or rejection. => स्वीकृति, समायोजन या अस्वीकृति का साक्ष्य आधारित कारण।
+%%translate hi help: Write it so that the submitter can understand it. => ऐसे लिखें कि प्रस्तुतकर्ता समझ सके।
+%%translate ar help: Evidence explaining approval, adjustment, or rejection. => الدليل المفسر للموافقة أو التعديل أو الرفض.
+%%translate ar help: Write it so that the submitter can understand it. => اكتبه بحيث يفهمه المقدّم.
+%%translate es help: A part, labour, or expense line assessed within a warranty claim. => Pieza, mano de obra o gasto reclamado, evaluado de forma independiente contra la cobertura.
+%%translate es help: Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. => Detalle por separado cada pieza y cargo de mano de obra, con cantidad y precio unitario, para que cada línea se contraste con la cobertura y se apruebe total, parcialmente o no.
+%%translate es help: Lines that fail coverage stay visible with their reason. => Las líneas sin cobertura siguen visibles con su motivo.
+%%translate fr help: A part, labour, or expense line assessed within a warranty claim. => Pièce, main-d’œuvre ou frais réclamés, évalués séparément au regard de la couverture.
+%%translate fr help: Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. => Détaillez séparément chaque pièce et chaque charge de main-d’œuvre, avec quantité et prix unitaire, afin que chaque ligne soit confrontée à la couverture et acceptée en tout, en partie ou pas du tout.
+%%translate fr help: Lines that fail coverage stay visible with their reason. => Les lignes non couvertes restent visibles avec leur motif.
+%%translate zh help: A part, labour, or expense line assessed within a warranty claim. => 索赔中的零件、工时或费用行，单独按承保范围评估。
+%%translate zh help: Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. => 每个更换零件和每项工时费单独列出数量和单价，便于逐行对照承保范围，全部、部分或不予批准。
+%%translate zh help: Lines that fail coverage stay visible with their reason. => 不在承保范围的行仍保留并显示原因。
+%%translate hi help: A part, labour, or expense line assessed within a warranty claim. => दावे का पुर्ज़ा, श्रम या व्यय, कवरेज के विरुद्ध अलग से आकलित।
+%%translate hi help: Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. => हर बदले पुर्ज़े और श्रम शुल्क को मात्रा व इकाई मूल्य सहित अलग लिखें, ताकि हर पंक्ति कवरेज से जाँची जाए और पूरी, आंशिक या बिलकुल स्वीकृत न हो।
+%%translate hi help: Lines that fail coverage stay visible with their reason. => कवरेज से बाहर पंक्तियाँ कारण सहित दिखती रहती हैं।
+%%translate ar help: A part, labour, or expense line assessed within a warranty claim. => قطعة أو أجر عمل أو مصروف مطالب به يُقيَّم بمعزل وفق التغطية.
+%%translate ar help: Itemise each replacement part and labour charge separately, with quantity and unit price, so that every line can be tested against coverage and approved in full, in part or not at all. => فصّل كل قطعة بديلة وكل أجر عمل على حدة مع الكمية وسعر الوحدة، ليُختبر كل سطر مقابل التغطية ويُقبل كلياً أو جزئياً أو يُرفض.
+%%translate ar help: Lines that fail coverage stay visible with their reason. => تبقى السطور غير المغطاة ظاهرة مع سببها.
+%%translate es help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line. => Abra la reclamación, añada una línea por pieza o mano de obra, introduzca cantidad y precio unitario solicitado y deje que la evaluación registre el importe aceptado en la línea.
+%%translate fr help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line. => Ouvrez la demande, ajoutez une ligne par pièce ou main-d’œuvre, saisissez la quantité et le prix unitaire demandé et laissez l’expertise consigner le montant accepté sur la ligne.
+%%translate zh help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line. => 打开索赔，为每项零件或工时添加一行，填写数量和申请单价，由评估记录该行批准金额。
+%%translate hi help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line. => दावा खोलें, हर पुर्ज़े या श्रम के लिए पंक्ति जोड़ें, मात्रा और माँगा इकाई मूल्य भरें, और आकलन को पंक्ति पर स्वीकृत राशि दर्ज करने दें।
+%%translate ar help: Open the claim, add a line for each part or labour item, enter the quantity and requested unit price, and let the assessment record the amount accepted against the line. => افتح المطالبة، وأضف سطراً لكل قطعة أو أجر عمل، وأدخل الكمية وسعر الوحدة المطلوب، واترك التقييم يسجّل المبلغ المقبول على السطر.
+%%translate es help: The item claimed, how many, at what price and what was accepted. => El concepto reclamado, cuántos, a qué precio y lo aceptado.
+%%translate fr help: The item claimed, how many, at what price and what was accepted. => L’élément réclamé, sa quantité, son prix et le montant accepté.
+%%translate zh help: The item claimed, how many, at what price and what was accepted. => 索赔项目、数量、单价和批准金额。
+%%translate hi help: The item claimed, how many, at what price and what was accepted. => दावा की गई वस्तु, संख्या, मूल्य और स्वीकृत राशि।
+%%translate ar help: The item claimed, how many, at what price and what was accepted. => البند المطالب به وكميته وسعره والمقبول منه.
+%%translate es help: Warranty claim that owns this cost line. => Reclamación de garantía a la que pertenece la línea de coste.
+%%translate es help: The line is listed on that claim. => La línea se lista en ella.
+%%translate fr help: Warranty claim that owns this cost line. => Demande de garantie à laquelle appartient la ligne de coût.
+%%translate fr help: The line is listed on that claim. => La ligne y est listée.
+%%translate zh help: Warranty claim that owns this cost line. => 该费用行所属的质保索赔。
+%%translate zh help: The line is listed on that claim. => 此行列在该索赔下。
+%%translate hi help: Warranty claim that owns this cost line. => वह वारंटी दावा जिसकी यह लागत पंक्ति है।
+%%translate hi help: The line is listed on that claim. => पंक्ति उसी दावे पर सूचीबद्ध होती है।
+%%translate ar help: Warranty claim that owns this cost line. => مطالبة الضمان المالكة لسطر التكلفة.
+%%translate ar help: The line is listed on that claim. => يُدرج السطر فيها.
+%%translate es help: Replacement part or service product being claimed. => Pieza de sustitución o producto de servicio reclamado.
+%%translate es help: Leave it empty for a labour charge without a part. => Déjelo vacío en mano de obra sin pieza.
+%%translate fr help: Replacement part or service product being claimed. => Pièce de remplacement ou prestation de service réclamée.
+%%translate fr help: Leave it empty for a labour charge without a part. => Laissez-le vide pour une main-d’œuvre sans pièce.
+%%translate zh help: Replacement part or service product being claimed. => 索赔的更换零件或服务产品。
+%%translate zh help: Leave it empty for a labour charge without a part. => 无零件的工时费请留空。
+%%translate hi help: Replacement part or service product being claimed. => दावा किया गया बदला पुर्ज़ा या सेवा उत्पाद।
+%%translate hi help: Leave it empty for a labour charge without a part. => पुर्ज़े बिना श्रम शुल्क में खाली छोड़ें।
+%%translate ar help: Replacement part or service product being claimed. => قطعة الغيار أو منتج الخدمة المطالب به.
+%%translate ar help: Leave it empty for a labour charge without a part. => اتركه فارغاً لأجر عمل بلا قطعة.
+%%translate es help: Number of parts or labour units claimed. => Número de piezas u horas de mano de obra reclamadas.
+%%translate es help: It must match the repair record. => Debe coincidir con el parte de reparación.
+%%translate fr help: Number of parts or labour units claimed. => Nombre de pièces ou d’unités de main-d’œuvre réclamées.
+%%translate fr help: It must match the repair record. => Il doit correspondre à la fiche de réparation.
+%%translate zh help: Number of parts or labour units claimed. => 索赔的零件数量或工时单位。
+%%translate zh help: It must match the repair record. => 须与维修记录一致。
+%%translate hi help: Number of parts or labour units claimed. => दावा किए गए पुर्ज़े या श्रम इकाइयों की संख्या।
+%%translate hi help: It must match the repair record. => यह मरम्मत अभिलेख से मेल खानी चाहिए।
+%%translate ar help: Number of parts or labour units claimed. => عدد القطع أو وحدات العمل المطالب بها.
+%%translate ar help: It must match the repair record. => يجب أن يطابق سجل الإصلاح.
+%%translate es help: Requested amount per unit. => Importe solicitado por unidad.
+%%translate es help: It is checked against agreed rates. => Se contrasta con las tarifas acordadas.
+%%translate es help: Enter it without tax. => Introdúzcalo sin impuestos.
+%%translate fr help: Requested amount per unit. => Montant demandé par unité.
+%%translate fr help: It is checked against agreed rates. => Il est comparé aux tarifs convenus.
+%%translate fr help: Enter it without tax. => Saisissez-le hors taxes.
+%%translate zh help: Requested amount per unit. => 每单位的申请金额。
+%%translate zh help: It is checked against agreed rates. => 会与约定费率核对。
+%%translate zh help: Enter it without tax. => 请填不含税金额。
+%%translate hi help: Requested amount per unit. => प्रति इकाई माँगी गई राशि।
+%%translate hi help: It is checked against agreed rates. => इसे तय दरों से जाँचा जाता है।
+%%translate hi help: Enter it without tax. => इसे कर रहित भरें।
+%%translate ar help: Requested amount per unit. => المبلغ المطلوب لكل وحدة.
+%%translate ar help: It is checked against agreed rates. => يُطابق مع الأسعار المتفق عليها.
+%%translate ar help: Enter it without tax. => أدخله دون ضريبة.
+%%translate es help: Amount accepted for this line after policy checks. => Importe aceptado para la línea tras las comprobaciones de política.
+%%translate es help: It can never exceed what was requested. => Nunca puede superar lo solicitado.
+%%translate fr help: Amount accepted for this line after policy checks. => Montant accepté pour la ligne après les contrôles de politique.
+%%translate fr help: It can never exceed what was requested. => Il ne peut jamais dépasser le montant demandé.
+%%translate zh help: Amount accepted for this line after policy checks. => 经政策核查后该行批准的金额。
+%%translate zh help: It can never exceed what was requested. => 不得超过申请金额。
+%%translate hi help: Amount accepted for this line after policy checks. => नीति जाँच के बाद इस पंक्ति की स्वीकृत राशि।
+%%translate hi help: It can never exceed what was requested. => यह माँगी राशि से अधिक नहीं हो सकती।
+%%translate ar help: Amount accepted for this line after policy checks. => المبلغ المقبول للسطر بعد فحوص السياسة.
+%%translate ar help: It can never exceed what was requested. => لا يجوز أن يتجاوز المطلوب.
+%%translate es help: The warranty term and coverage decision applied to a claim line during adjudication. => Decisión de cobertura auditable que vincula una línea de reclamación con el derecho aplicable.
+%%translate es help: This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. => Registra cómo salió una línea frente a una definición de cobertura: admisible o no, el máximo pagable y el motivo.
+%%translate es help: It is the evidence shown when a partner questions a reduced payment. => Es la prueba que se muestra cuando un socio cuestiona un pago reducido.
+%%translate es help: One line may be tested against several coverage definitions. => Una línea puede contrastarse con varias definiciones de cobertura.
+%%translate fr help: The warranty term and coverage decision applied to a claim line during adjudication. => Décision de couverture vérifiable reliant une ligne de demande au droit applicable.
+%%translate fr help: This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. => Elle consigne le sort d’une ligne face à une définition de couverture : éligible ou non, plafond payable et motif.
+%%translate fr help: It is the evidence shown when a partner questions a reduced payment. => C’est la preuve présentée lorsqu’un partenaire conteste un paiement réduit.
+%%translate fr help: One line may be tested against several coverage definitions. => Une ligne peut être confrontée à plusieurs définitions de couverture.
+%%translate zh help: The warranty term and coverage decision applied to a claim line during adjudication. => 将索赔行与适用权益关联的可审计承保决定。
+%%translate zh help: This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. => 记录某索赔行对照某承保定义的结果：是否合格、最高可付额及原因。
+%%translate zh help: It is the evidence shown when a partner questions a reduced payment. => 当伙伴质疑扣减付款时，以此作为依据。
+%%translate zh help: One line may be tested against several coverage definitions. => 同一索赔行可对照多个承保定义进行核查。
+%%translate hi help: The warranty term and coverage decision applied to a claim line during adjudication. => दावा पंक्ति को लागू अधिकार से जोड़ने वाला जाँच योग्य कवरेज निर्णय।
+%%translate hi help: This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. => यह दर्ज करता है कि एक पंक्ति किसी कवरेज परिभाषा पर कैसी रही: पात्र या नहीं, अधिकतम देय राशि और कारण।
+%%translate hi help: It is the evidence shown when a partner questions a reduced payment. => कम भुगतान पर भागीदार सवाल करे तो यही साक्ष्य दिखाया जाता है।
+%%translate hi help: One line may be tested against several coverage definitions. => एक पंक्ति कई कवरेज परिभाषाओं से जाँची जा सकती है।
+%%translate ar help: The warranty term and coverage decision applied to a claim line during adjudication. => قرار تغطية قابل للتدقيق يربط سطر المطالبة بالاستحقاق المنطبق.
+%%translate ar help: This records how one claim line fared against one coverage definition: eligible or not, the most that may be paid and why. => يسجّل مصير سطر أمام تعريف تغطية: مؤهل أم لا، وأقصى ما يُدفع، ولماذا.
+%%translate ar help: It is the evidence shown when a partner questions a reduced payment. => وهو الدليل المعروض حين يعترض الشريك على دفع منقوص.
+%%translate ar help: One line may be tested against several coverage definitions. => قد يُختبر السطر الواحد مقابل عدة تعريفات تغطية.
+%%translate es help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made. => Elija la línea y la definición de cobertura aplicada, indique si es admisible, introduzca el importe permitido y redacte los hechos de la política que justifican el resultado antes de pagar.
+%%translate fr help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made. => Choisissez la ligne et la définition de couverture appliquée, indiquez si elle est éligible, saisissez le montant admis et rédigez les éléments de politique justifiant la décision avant paiement.
+%%translate zh help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made. => 选择索赔行和所依据的承保定义，说明是否合格，填写允许金额，并在付款前写明支持结论的政策事实。
+%%translate hi help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made. => दावा पंक्ति और प्रयुक्त कवरेज परिभाषा चुनें, पात्रता बताएँ, अनुमत राशि भरें और भुगतान से पहले निर्णय के पीछे के नीति तथ्य लिखें।
+%%translate ar help: Choose the claim line and the coverage definition used, state whether it is eligible, enter the amount allowed and write the policy facts behind the outcome before payment is made. => اختر سطر المطالبة وتعريف التغطية المستخدم، وبيّن أهليته، وأدخل المبلغ المسموح، واكتب وقائع السياسة المسوّغة للنتيجة قبل الدفع.
+%%translate es help: The line judged, the coverage applied, the verdict and its reason. => La línea juzgada, la cobertura aplicada, el veredicto y su motivo.
+%%translate fr help: The line judged, the coverage applied, the verdict and its reason. => La ligne jugée, la couverture appliquée, la décision et son motif.
+%%translate zh help: The line judged, the coverage applied, the verdict and its reason. => 所评索赔行、适用承保、结论及理由。
+%%translate hi help: The line judged, the coverage applied, the verdict and its reason. => आँकी गई पंक्ति, लागू कवरेज, निर्णय और कारण।
+%%translate ar help: The line judged, the coverage applied, the verdict and its reason. => السطر المُقيَّم والتغطية المطبقة والحكم وسببه.
+%%translate es help: Claim cost line assessed against entitlement. => Línea de coste evaluada frente al derecho.
+%%translate es help: The decision is listed against that line. => La decisión queda ligada a esa línea.
+%%translate fr help: Claim cost line assessed against entitlement. => Ligne de coût évaluée au regard des droits.
+%%translate fr help: The decision is listed against that line. => La décision est rattachée à cette ligne.
+%%translate zh help: Claim cost line assessed against entitlement. => 对照权益评估的索赔费用行。
+%%translate zh help: The decision is listed against that line. => 决定记录在该行下。
+%%translate hi help: Claim cost line assessed against entitlement. => अधिकार के विरुद्ध आकलित दावा लागत पंक्ति।
+%%translate hi help: The decision is listed against that line. => निर्णय उसी पंक्ति पर दर्ज होता है।
+%%translate ar help: Claim cost line assessed against entitlement. => سطر تكلفة المطالبة المُقيَّم وفق الاستحقاق.
+%%translate ar help: The decision is listed against that line. => يُسجل القرار على ذلك السطر.
+%%translate es help: Coverage definition used to decide eligibility. => Definición de cobertura usada para decidir la admisibilidad.
+%%translate es help: It must belong to the programme of the asset. => Debe ser del programa del activo.
+%%translate fr help: Coverage definition used to decide eligibility. => Définition de couverture utilisée pour décider de l’éligibilité.
+%%translate fr help: It must belong to the programme of the asset. => Elle doit appartenir au programme de l’équipement.
+%%translate zh help: Coverage definition used to decide eligibility. => 用于裁定是否合格的承保定义。
+%%translate zh help: It must belong to the programme of the asset. => 须属于该资产的质保方案。
+%%translate hi help: Coverage definition used to decide eligibility. => पात्रता तय करने में प्रयुक्त कवरेज परिभाषा।
+%%translate hi help: It must belong to the programme of the asset. => यह परिसंपत्ति की योजना की होनी चाहिए।
+%%translate ar help: Coverage definition used to decide eligibility. => تعريف التغطية المستخدم لتقرير الأهلية.
+%%translate ar help: It must belong to the programme of the asset. => يجب أن ينتمي إلى برنامج الأصل.
+%%translate es help: Whether the submitted cost satisfies this coverage. => Indica si el coste presentado cumple esta cobertura.
+%%translate es help: Untick it to refuse the line under this coverage. => Sin marcar, la línea se rechaza en esta cobertura.
+%%translate fr help: Whether the submitted cost satisfies this coverage. => Indique si le coût présenté satisfait cette couverture.
+%%translate fr help: Untick it to refuse the line under this coverage. => Décoché, la ligne est refusée à ce titre.
+%%translate zh help: Whether the submitted cost satisfies this coverage. => 表示申报费用是否符合本承保项。
+%%translate zh help: Untick it to refuse the line under this coverage. => 未勾选则按本项拒赔。
+%%translate hi help: Whether the submitted cost satisfies this coverage. => बताता है कि प्रस्तुत लागत इस कवरेज पर खरी है या नहीं।
+%%translate hi help: Untick it to refuse the line under this coverage. => बिना चिह्न पंक्ति इस कवरेज में अस्वीकृत है।
+%%translate ar help: Whether the submitted cost satisfies this coverage. => يبيّن هل تستوفي التكلفة المقدمة هذه التغطية.
+%%translate ar help: Untick it to refuse the line under this coverage. => عدم التحديد رفض للسطر بموجبها.
+%%translate es help: Maximum amount accepted under this coverage. => Importe máximo aceptado en esta cobertura.
+%%translate es help: It caps what the line can be paid. => Limita lo que puede pagarse por la línea.
+%%translate fr help: Maximum amount accepted under this coverage. => Montant maximal accepté au titre de cette couverture.
+%%translate fr help: It caps what the line can be paid. => Il plafonne ce qui peut être payé pour la ligne.
+%%translate zh help: Maximum amount accepted under this coverage. => 本承保项下认可的最高金额。
+%%translate zh help: It caps what the line can be paid. => 它限定该行可付上限。
+%%translate hi help: Maximum amount accepted under this coverage. => इस कवरेज के तहत स्वीकार्य अधिकतम राशि।
+%%translate hi help: It caps what the line can be paid. => यह पंक्ति के भुगतान की सीमा है।
+%%translate ar help: Maximum amount accepted under this coverage. => أقصى مبلغ مقبول بموجب التغطية.
+%%translate ar help: It caps what the line can be paid. => يحد ما يمكن دفعه للسطر.
+%%translate es help: Policy facts explaining the coverage outcome. => Hechos de la política que explican el resultado de la cobertura.
+%%translate es help: State the facts a partner could check. => Indique hechos que un socio pueda verificar.
+%%translate fr help: Policy facts explaining the coverage outcome. => Éléments de politique expliquant le résultat de couverture.
+%%translate fr help: State the facts a partner could check. => Indiquez des faits vérifiables par un partenaire.
+%%translate zh help: Policy facts explaining the coverage outcome. => 解释承保结论的政策事实。
+%%translate zh help: State the facts a partner could check. => 请写明伙伴可核实的事实。
+%%translate hi help: Policy facts explaining the coverage outcome. => कवरेज परिणाम समझाने वाले नीति तथ्य।
+%%translate hi help: State the facts a partner could check. => ऐसे तथ्य लिखें जिन्हें भागीदार जाँच सके।
+%%translate ar help: Policy facts explaining the coverage outcome. => وقائع السياسة المفسرة لنتيجة التغطية.
+%%translate ar help: State the facts a partner could check. => اذكر وقائع يمكن للشريك التحقق منها.
+%%translate es help: A finance settlement issued against approved warranty claim coverage. => Acción de liquidación que paga o abona el importe aprobado de la reclamación.
+%%translate es help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => Finanzas registra aquí lo liberado contra una decisión de cobertura aprobada, en qué moneda y con qué referencia, para conciliar los costes de garantía con las cuentas.
+%%translate es help: Each payment keeps its own record. => Cada pago conserva su propio registro.
+%%translate fr help: A finance settlement issued against approved warranty claim coverage. => Règlement qui paie ou crédite le montant de la demande accepté.
+%%translate fr help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => La finance consigne ici ce qui est versé au titre d’une décision de couverture approuvée, dans quelle devise et avec quelle référence, pour rapprocher les coûts de garantie des comptes.
+%%translate fr help: Each payment keeps its own record. => Chaque paiement conserve son propre enregistrement.
+%%translate zh help: A finance settlement issued against approved warranty claim coverage. => 对批准的索赔金额进行支付或抵扣的结算动作。
+%%translate zh help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => 财务在此记录针对已批准承保决定发放的款项、币种和财务编号，便于将索赔成本与账目对账。
+%%translate zh help: Each payment keeps its own record. => 每笔付款单独记录。
+%%translate hi help: A finance settlement issued against approved warranty claim coverage. => स्वीकृत दावा राशि का भुगतान या क्रेडिट करने वाली निपटान कार्रवाई।
+%%translate hi help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => वित्त यहाँ स्वीकृत कवरेज निर्णय पर जारी राशि, मुद्रा और वित्त संदर्भ दर्ज करता है, ताकि दावा लागत का खातों से मिलान हो सके।
+%%translate hi help: Each payment keeps its own record. => हर भुगतान का अपना रिकॉर्ड रहता है।
+%%translate ar help: A finance settlement issued against approved warranty claim coverage. => إجراء تسوية يدفع أو يقيّد مبلغ المطالبة المعتمد.
+%%translate ar help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => تسجّل المالية هنا ما صُرف مقابل قرار تغطية معتمد وبأي عملة ومرجع مالي، لمطابقة تكاليف المطالبات مع الحسابات.
+%%translate ar help: Each payment keeps its own record. => لكل دفعة سجلها الخاص.
+%%translate es help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => Elija la decisión de cobertura que se liquida, introduzca fecha, importe y moneda y copie la referencia del sistema financiero para poder localizar el pago.
+%%translate es help: Never edit an amount already posted. => Nunca modifique un importe ya contabilizado.
+%%translate fr help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => Choisissez la décision de couverture réglée, saisissez date, montant et devise et recopiez la référence du système financier pour retrouver le paiement.
+%%translate fr help: Never edit an amount already posted. => Ne modifiez jamais un montant déjà comptabilisé.
+%%translate zh help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => 选择要结算的承保决定，填写日期、金额和币种，并录入财务系统编号以便查找该笔付款。
+%%translate zh help: Never edit an amount already posted. => 切勿修改已入账金额。
+%%translate hi help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => निपटाया जा रहा कवरेज निर्णय चुनें, तिथि, राशि और मुद्रा भरें, और वित्त प्रणाली का संदर्भ लिखें ताकि भुगतान दोबारा खोजा जा सके।
+%%translate hi help: Never edit an amount already posted. => पोस्ट हो चुकी राशि कभी न बदलें।
+%%translate ar help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => اختر قرار التغطية الجاري تسويته، وأدخل التاريخ والمبلغ والعملة، وانسخ المرجع من النظام المالي ليمكن العثور على الدفعة.
+%%translate ar help: Never edit an amount already posted. => لا تعدّل مبلغاً سبق ترحيله.
+%%translate es help: What was paid, when, in which currency and under which reference. => Cuánto se pagó, cuándo, en qué moneda y con qué referencia.
+%%translate fr help: What was paid, when, in which currency and under which reference. => Ce qui a été payé, quand, en quelle devise et sous quelle référence.
+%%translate zh help: What was paid, when, in which currency and under which reference. => 支付金额、时间、币种及编号。
+%%translate hi help: What was paid, when, in which currency and under which reference. => कितना भुगतान, कब, किस मुद्रा में और किस संदर्भ से।
+%%translate ar help: What was paid, when, in which currency and under which reference. => ما دُفع ومتى وبأي عملة وتحت أي مرجع.
+%%translate es help: Adjudicated coverage being settled. => Cobertura adjudicada que se está liquidando.
+%%translate es help: Only approved decisions should be paid. => Solo deben pagarse decisiones aprobadas.
+%%translate es help: Check the decision first. => Compruebe antes la decisión.
+%%translate fr help: Adjudicated coverage being settled. => Couverture instruite en cours de règlement.
+%%translate fr help: Only approved decisions should be paid. => Seules les décisions approuvées doivent être payées.
+%%translate fr help: Check the decision first. => Vérifiez d’abord la décision.
+%%translate zh help: Adjudicated coverage being settled. => 正在结算的已裁定承保决定。
+%%translate zh help: Only approved decisions should be paid. => 仅应支付已批准的决定。
+%%translate zh help: Check the decision first. => 请先核对决定。
+%%translate hi help: Adjudicated coverage being settled. => निपटाया जा रहा निर्णीत कवरेज।
+%%translate hi help: Only approved decisions should be paid. => केवल स्वीकृत निर्णयों का ही भुगतान हो।
+%%translate hi help: Check the decision first. => पहले निर्णय जाँच लें।
+%%translate ar help: Adjudicated coverage being settled. => التغطية المفصول فيها الجاري تسويتها.
+%%translate ar help: Only approved decisions should be paid. => لا تُدفع إلا القرارات المعتمدة.
+%%translate ar help: Check the decision first. => تحقق من القرار أولاً.
+%%translate es help: Date finance released or scheduled payment. => Fecha en que finanzas liberó o programó el pago.
+%%translate es help: It drives the period the cost is booked in. => Determina el periodo contable del coste.
+%%translate fr help: Date finance released or scheduled payment. => Date à laquelle la finance a libéré ou programmé le paiement.
+%%translate fr help: It drives the period the cost is booked in. => Elle détermine la période de comptabilisation.
+%%translate zh help: Date finance released or scheduled payment. => 财务放款或排期付款的日期。
+%%translate zh help: It drives the period the cost is booked in. => 它决定成本入账期间。
+%%translate hi help: Date finance released or scheduled payment. => वह तिथि जब वित्त ने भुगतान जारी या निर्धारित किया।
+%%translate hi help: It drives the period the cost is booked in. => लागत किस अवधि में दर्ज हो, यह इसी से तय होता है।
+%%translate ar help: Date finance released or scheduled payment. => تاريخ صرف المالية للدفعة أو جدولتها.
+%%translate ar help: It drives the period the cost is booked in. => يحدد الفترة المحاسبية للتكلفة.
+%%translate es help: Amount paid against the eligible coverage. => Importe pagado contra la cobertura admisible.
+%%translate es help: It should not exceed the eligible amount. => No debe superar el importe admisible.
+%%translate fr help: Amount paid against the eligible coverage. => Montant payé au titre de la couverture éligible.
+%%translate fr help: It should not exceed the eligible amount. => Il ne doit pas dépasser le montant éligible.
+%%translate zh help: Amount paid against the eligible coverage. => 按合格承保支付的金额。
+%%translate zh help: It should not exceed the eligible amount. => 不应超过合格金额。
+%%translate hi help: Amount paid against the eligible coverage. => पात्र कवरेज के विरुद्ध चुकाई गई राशि।
+%%translate hi help: It should not exceed the eligible amount. => यह पात्र राशि से अधिक नहीं होनी चाहिए।
+%%translate ar help: Amount paid against the eligible coverage. => المبلغ المدفوع مقابل التغطية المؤهلة.
+%%translate ar help: It should not exceed the eligible amount. => يجب ألا يتجاوز المبلغ المؤهل.
+%%translate es help: Currency used for settlement. => Moneda usada para la liquidación.
+%%translate es help: Use the currency the finance system booked. => Use la moneda registrada por finanzas.
+%%translate es help: It must match the claim. => Debe coincidir con la reclamación.
+%%translate fr help: Currency used for settlement. => Devise utilisée pour le règlement.
+%%translate fr help: Use the currency the finance system booked. => Reprenez la devise enregistrée par la finance.
+%%translate fr help: It must match the claim. => Elle doit concorder avec la demande.
+%%translate zh help: Currency used for settlement. => 结算所用币种。
+%%translate zh help: Use the currency the finance system booked. => 请使用财务系统记账币种。
+%%translate zh help: It must match the claim. => 须与索赔一致。
+%%translate hi help: Currency used for settlement. => निपटान में प्रयुक्त मुद्रा।
+%%translate hi help: Use the currency the finance system booked. => वित्त प्रणाली में दर्ज मुद्रा ही लिखें।
+%%translate hi help: It must match the claim. => यह दावे से मेल खानी चाहिए।
+%%translate ar help: Currency used for settlement. => العملة المستخدمة في التسوية.
+%%translate ar help: Use the currency the finance system booked. => استخدم العملة المسجلة في النظام المالي.
+%%translate ar help: It must match the claim. => يجب أن تطابق المطالبة.
+%%translate es help: Finance-system identifier supporting reconciliation. => Identificador del sistema financiero que permite conciliar.
+%%translate es help: It links the record to the ledger. => Enlaza el registro con la contabilidad.
+%%translate es help: Copy it exactly. => Cópielo con exactitud.
+%%translate fr help: Finance-system identifier supporting reconciliation. => Identifiant du système financier permettant le rapprochement.
+%%translate fr help: It links the record to the ledger. => Il relie l’enregistrement à la comptabilité.
+%%translate fr help: Copy it exactly. => Recopiez-le exactement.
+%%translate zh help: Finance-system identifier supporting reconciliation. => 用于对账的财务系统编号。
+%%translate zh help: It links the record to the ledger. => 它将记录与账簿关联。
+%%translate zh help: Copy it exactly. => 请准确抄录。
+%%translate hi help: Finance-system identifier supporting reconciliation. => मिलान में सहायक वित्त प्रणाली पहचान।
+%%translate hi help: It links the record to the ledger. => यह रिकॉर्ड को खाता-बही से जोड़ता है।
+%%translate hi help: Copy it exactly. => इसे ठीक-ठीक लिखें।
+%%translate ar help: Finance-system identifier supporting reconciliation. => معرّف النظام المالي الداعم للمطابقة.
+%%translate ar help: It links the record to the ledger. => يربط السجل بالدفتر المحاسبي.
+%%translate ar help: Copy it exactly. => انسخه بدقة.
+%%translate es help: A manufacturer request to recover eligible warranty cost from the responsible supplier. => Reclamación al proveedor para recuperar costes de garantía causados por piezas o fabricación suministradas.
+%%translate es help: When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. => Cuando una avería cubierta proceda de una pieza del proveedor, presente una recuperación por el coste ya aceptado al cliente y sígala hasta que acepte o la discuta.
+%%translate es help: Unrecovered amounts stay visible to finance. => Lo no recuperado sigue visible para finanzas.
+%%translate fr help: A manufacturer request to recover eligible warranty cost from the responsible supplier. => Demande au fournisseur pour récupérer des coûts de garantie dus aux pièces ou à la fabrication fournies.
+%%translate fr help: When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. => Quand une panne couverte provient d’une pièce fournisseur, déposez un recours pour le coût déjà accordé au client et suivez-le jusqu’à acceptation ou contestation.
+%%translate fr help: Unrecovered amounts stay visible to finance. => Les montants non recouvrés restent visibles pour la finance.
+%%translate zh help: A manufacturer request to recover eligible warranty cost from the responsible supplier. => 向供应商追偿因其零件或制造缺陷导致的质保费用。
+%%translate zh help: When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. => 当承保故障源于供应商零件时，就已向客户认可的费用向该供应商提出追偿，并跟踪至对方同意或提出异议。
+%%translate zh help: Unrecovered amounts stay visible to finance. => 未收回金额对财务保持可见。
+%%translate hi help: A manufacturer request to recover eligible warranty cost from the responsible supplier. => आपूर्ति किए पुर्ज़ों या निर्माण से हुई वारंटी लागत आपूर्तिकर्ता से वसूलने का दावा।
+%%translate hi help: When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. => कवर खराबी आपूर्तिकर्ता के पुर्ज़े से हो तो ग्राहक को स्वीकृत लागत की वसूली का दावा उठाएँ और आपूर्तिकर्ता के मानने या विवाद करने तक पीछा करें।
+%%translate hi help: Unrecovered amounts stay visible to finance. => न वसूली गई राशि वित्त को दिखती रहती है।
+%%translate ar help: A manufacturer request to recover eligible warranty cost from the responsible supplier. => مطالبة على المورّد لاسترداد تكاليف ضمان سببتها قطع أو تصنيع مورَّدة.
+%%translate ar help: When a covered failure came from a supplier's part, raise a recovery against that supplier for the cost already accepted from the customer, and follow it until the supplier agrees or disputes. => عندما ينشأ عطل مغطى عن قطعة مورّد، ارفع مطالبة استرداد بالتكلفة المقبولة للعميل وتابعها حتى يقبل المورّد أو يعترض.
+%%translate ar help: Unrecovered amounts stay visible to finance. => تبقى المبالغ غير المستردة ظاهرة للمالية.
+%%translate es help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. => Elija la reclamación de garantía y el proveedor, introduzca el importe solicitado, envíela con los botones y registre lo aceptado o el motivo de disputa al recibir respuesta.
+%%translate es help: Keep the supplier's correspondence with it. => Conserve junto a ella la correspondencia del proveedor.
+%%translate fr help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. => Choisissez la demande de garantie et le fournisseur, saisissez le montant demandé, envoyez avec les boutons et consignez le montant accepté ou le motif de contestation à réception des réponses.
+%%translate fr help: Keep the supplier's correspondence with it. => Conservez avec lui la correspondance du fournisseur.
+%%translate zh help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. => 选择质保索赔和供应商，填写追偿金额，用按钮发送，收到回复后记录认可金额或供应商异议理由。
+%%translate zh help: Keep the supplier's correspondence with it. => 请将供应商往来函件一并保存。
+%%translate hi help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. => वारंटी दावा और आपूर्तिकर्ता चुनें, माँगी राशि भरें, बटनों से भेजें, और उत्तर आने पर स्वीकृत राशि या आपूर्तिकर्ता के विवाद का कारण दर्ज करें।
+%%translate hi help: Keep the supplier's correspondence with it. => आपूर्तिकर्ता का पत्राचार इसी के साथ रखें।
+%%translate ar help: Choose the warranty claim and supplier, enter the amount requested, send it with the buttons, and record the amount accepted or the supplier's reason for dispute as replies arrive. => اختر مطالبة الضمان والمورّد، وأدخل المبلغ المطلوب، وأرسلها بالأزرار، وسجّل المبلغ المقبول أو سبب اعتراض المورّد عند ورود الرد.
+%%translate ar help: Keep the supplier's correspondence with it. => احتفظ معها بمراسلات المورّد.
+%%translate es help: Which claim is being recovered, from whom, how much and the reply. => Qué reclamación se recupera, a quién, cuánto y la respuesta.
+%%translate fr help: Which claim is being recovered, from whom, how much and the reply. => Quelle demande est recouvrée, auprès de qui, combien et la réponse.
+%%translate zh help: Which claim is being recovered, from whom, how much and the reply. => 追偿的索赔、对象、金额及回复。
+%%translate hi help: Which claim is being recovered, from whom, how much and the reply. => किस दावे की वसूली, किससे, कितनी और उत्तर।
+%%translate ar help: Which claim is being recovered, from whom, how much and the reply. => أي مطالبة تُسترد وممن وكم والرد.
+%%translate es help: Approved warranty claim that generated the supplier liability. => Reclamación aprobada que generó la responsabilidad del proveedor.
+%%translate es help: Its approved amount is the basis of the recovery. => Su importe aprobado es la base.
+%%translate fr help: Approved warranty claim that generated the supplier liability. => Demande approuvée à l’origine de la responsabilité du fournisseur.
+%%translate fr help: Its approved amount is the basis of the recovery. => Son montant approuvé sert de base.
+%%translate zh help: Approved warranty claim that generated the supplier liability. => 引发供应商责任的已批准索赔。
+%%translate zh help: Its approved amount is the basis of the recovery. => 其批准金额为追偿基础。
+%%translate hi help: Approved warranty claim that generated the supplier liability. => आपूर्तिकर्ता देयता उत्पन्न करने वाला स्वीकृत दावा।
+%%translate hi help: Its approved amount is the basis of the recovery. => उसकी स्वीकृत राशि वसूली का आधार है।
+%%translate ar help: Approved warranty claim that generated the supplier liability. => المطالبة المعتمدة التي أنشأت مسؤولية المورّد.
+%%translate ar help: Its approved amount is the basis of the recovery. => مبلغها المعتمد أساس الاسترداد.
+%%translate es help: Supplier from whom recovery is requested. => Proveedor al que se pide la recuperación.
+%%translate es help: Choose the supplier of the failed part. => Elija el proveedor de la pieza averiada.
+%%translate fr help: Supplier from whom recovery is requested. => Fournisseur auprès duquel le recouvrement est demandé.
+%%translate fr help: Choose the supplier of the failed part. => Choisissez celui de la pièce défaillante.
+%%translate zh help: Supplier from whom recovery is requested. => 被要求追偿的供应商。
+%%translate zh help: Choose the supplier of the failed part. => 请选择故障零件的供应商。
+%%translate hi help: Supplier from whom recovery is requested. => जिस आपूर्तिकर्ता से वसूली माँगी गई है।
+%%translate hi help: Choose the supplier of the failed part. => खराब पुर्ज़े का आपूर्तिकर्ता चुनें।
+%%translate ar help: Supplier from whom recovery is requested. => المورّد المطلوب منه الاسترداد.
+%%translate ar help: Choose the supplier of the failed part. => اختر مورّد القطعة المعطلة.
+%%translate es help: Lifecycle position controlled by recovery action buttons. => Posición del ciclo de vida que controlan los botones de la recuperación.
+%%translate es help: The buttons move it to accepted or disputed. => Los botones la llevan a aceptada o disputada.
+%%translate fr help: Lifecycle position controlled by recovery action buttons. => Étape du cycle de vie commandée par les boutons du recours.
+%%translate fr help: The buttons move it to accepted or disputed. => Les boutons la font passer à acceptée ou contestée.
+%%translate zh help: Lifecycle position controlled by recovery action buttons. => 由追偿操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it to accepted or disputed. => 按钮将其置为已接受或有异议。
+%%translate hi help: Lifecycle position controlled by recovery action buttons. => वसूली कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it to accepted or disputed. => बटन इसे स्वीकृत या विवादित बनाते हैं।
+%%translate ar help: Lifecycle position controlled by recovery action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الاسترداد.
+%%translate ar help: The buttons move it to accepted or disputed. => تنقلها الأزرار إلى مقبولة أو متنازع عليها.
+%%translate es help: Cost presented to the supplier for recovery. => Coste presentado al proveedor para su recuperación.
+%%translate es help: It cannot be more than the business paid out. => No puede superar lo que pagó la empresa.
+%%translate fr help: Cost presented to the supplier for recovery. => Coût présenté au fournisseur pour recouvrement.
+%%translate fr help: It cannot be more than the business paid out. => Il ne peut dépasser ce que l’entreprise a payé.
+%%translate zh help: Cost presented to the supplier for recovery. => 向供应商提出追偿的费用。
+%%translate zh help: It cannot be more than the business paid out. => 不应超过企业实际支出。
+%%translate hi help: Cost presented to the supplier for recovery. => वसूली के लिए आपूर्तिकर्ता को प्रस्तुत लागत।
+%%translate hi help: It cannot be more than the business paid out. => यह कंपनी के चुकाए से अधिक नहीं हो सकती।
+%%translate ar help: Cost presented to the supplier for recovery. => التكلفة المقدمة للمورّد لاستردادها.
+%%translate ar help: It cannot be more than the business paid out. => لا يمكن أن تتجاوز ما دفعته المؤسسة.
+%%translate es help: Amount the supplier has accepted. => Importe que el proveedor ha aceptado.
+%%translate es help: It is what finance expects to receive. => Es lo que finanzas espera cobrar.
+%%translate fr help: Amount the supplier has accepted. => Montant accepté par le fournisseur.
+%%translate fr help: It is what finance expects to receive. => C’est ce que la finance attend d’encaisser.
+%%translate zh help: Amount the supplier has accepted. => 供应商已认可的金额。
+%%translate zh help: It is what finance expects to receive. => 即财务预期收回额。
+%%translate hi help: Amount the supplier has accepted. => आपूर्तिकर्ता द्वारा स्वीकृत राशि।
+%%translate hi help: It is what finance expects to receive. => वित्त को इतनी प्राप्ति की अपेक्षा है।
+%%translate ar help: Amount the supplier has accepted. => المبلغ الذي قبله المورّد.
+%%translate ar help: It is what finance expects to receive. => هو ما تنتظر المالية تحصيله.
+%%translate es help: Reason and evidence for any supplier disagreement. => Motivo y evidencia de cualquier desacuerdo del proveedor.
+%%translate es help: Leave it empty while the supplier agrees. => Déjelo vacío si el proveedor acepta.
+%%translate fr help: Reason and evidence for any supplier disagreement. => Motif et justificatifs de tout désaccord du fournisseur.
+%%translate fr help: Leave it empty while the supplier agrees. => Laissez-le vide si le fournisseur est d’accord.
+%%translate zh help: Reason and evidence for any supplier disagreement. => 供应商异议的理由和证据。
+%%translate zh help: Leave it empty while the supplier agrees. => 供应商同意时请留空。
+%%translate hi help: Reason and evidence for any supplier disagreement. => आपूर्तिकर्ता की असहमति का कारण और साक्ष्य।
+%%translate hi help: Leave it empty while the supplier agrees. => आपूर्तिकर्ता सहमत हो तो खाली छोड़ें।
+%%translate ar help: Reason and evidence for any supplier disagreement. => سبب وأدلة أي اعتراض من المورّد.
+%%translate ar help: Leave it empty while the supplier agrees. => اتركه فارغاً ما دام المورّد موافقاً.
+%%translate es help: The application assigns this value to identify the Claim Payment record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pago de reclamación» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Claim Payment record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Règlement du sinistre » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Claim Payment record and never changes it. => 应用分配此值用于标识“理赔付款”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Claim Payment record and never changes it. => एप्लिकेशन “दावा भुगतान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Claim Payment record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «دفعة المطالبة» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => La aplicación asigna este valor para identificar el registro de «Línea de reclamación de garantía» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne de demande de garantie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => 应用分配此值用于标识“质保索赔行”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => एप्लिकेशन “वारंटी दावा पंक्ति” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند مطالبة الضمان» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Recovery Claim record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reclamación de recobro» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Recovery Claim record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Recours en indemnisation » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Recovery Claim record and never changes it. => 应用分配此值用于标识“追偿索赔”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Recovery Claim record and never changes it. => एप्लिकेशन “वसूली दावा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Recovery Claim record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مطالبة استرداد» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Claim Coverage record and never changes it. => La aplicación asigna este valor para identificar el registro de «Cobertura del siniestro» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Claim Coverage record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Garantie du sinistre » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Claim Coverage record and never changes it. => 应用分配此值用于标识“索赔保障”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Claim Coverage record and never changes it. => एप्लिकेशन “दावा कवरेज” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Claim Coverage record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تغطية المطالبة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Warranty Claim record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reclamación de garantía» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Warranty Claim record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Demande de garantie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Warranty Claim record and never changes it. => 应用分配此值用于标识“质保索赔”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Warranty Claim record and never changes it. => एप्लिकेशन “वारंटी दावा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Warranty Claim record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مطالبة الضمان» ولا يغيّرها أبداً.
