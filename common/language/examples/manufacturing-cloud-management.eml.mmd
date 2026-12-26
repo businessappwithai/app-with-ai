@@ -1343,7 +1343,7 @@ Product ||--o{ OrderLine : "product_id"
 %%entity RebatePayout icon: BanknoteArrowUp
 %%entity RebatePayout identifier: rebate_program_member_id, rebate_claim_id
 %%field RebatePayout.id help: The application assigns this value to identify the Rebate Payout record and never changes it. Find and quote the record by its business name or number instead.
-%%field RebatePayout.rebate_program_member_id help: Programme membership receiving settlement. It identifies who is settled. Choose it first.
+%%field RebatePayout.rebate_program_member_id help: Programme membership receiving settlement. It identifies who is settled. Pick the member whose qualified sales produced this settlement, so the money reaches the right account.
 %%field RebatePayout.rebate_claim_id help: Partner claim reconciled by this payout when claims are used. Leave it empty for accrual-based settlements.
 %%field RebatePayout.payout_date help: Date finance released or scheduled the settlement. It determines the accounting period.
 %%field RebatePayout.payout_amount help: Approved amount settled with the partner. Enter the amount actually settled. Check it against the payment advice.
@@ -1474,7 +1474,7 @@ Product ||--o{ OrderLine : "product_id"
 %%entity Visit icon: MapPinned
 %%entity Visit identifier: account_id, contact_id
 %%field Visit.id help: The application assigns this value to identify the Visit record and never changes it. Find and quote the record by its business name or number instead.
-%%field Visit.account_id help: Organisation being visited. The visit history is kept on that account. Choose it first.
+%%field Visit.account_id help: Organisation being visited. The visit history is kept on that account. Select it before planning tasks, so the visit is prepared against that customer’s open work.
 %%field Visit.contact_id help: Primary person hosting or attending the visit. Choose a contact of the account being visited.
 %%field Visit.status enum: VisitStatus
 %%field Visit.status help: Lifecycle position controlled by visit action buttons. Only the buttons change it.
@@ -1789,7 +1789,7 @@ Product ||--o{ OrderLine : "product_id"
 %%field ReturnOrderLine.return_order_id help: Return authorisation that owns this line. The line is listed on that return.
 %%field ReturnOrderLine.product_id help: Product expected or received. It identifies what is to be received. Choose the exact variant.
 %%field ReturnOrderLine.serial_number help: Serial number when the returned unit is individually tracked. Leave it empty for goods counted in bulk.
-%%field ReturnOrderLine.expected_quantity help: Quantity authorised for return. It is what the authorisation allows back. Enter whole units.
+%%field ReturnOrderLine.expected_quantity help: Quantity authorised for return. It is what the authorisation allows back. Receiving staff compare what arrives with this figure and record any difference.
 %%field ReturnOrderLine.received_quantity help: Quantity accepted by receiving. A difference from expected needs explaining. Count on arrival.
 %%field ReturnOrderLine.disposition help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. It decides where the item goes next.
 %%section entity: ReturnOrderLine; name: Return Order Line; help: The product, serial, expected and received quantities and what happens to it.; rows: return_order_id, product_id | serial_number, expected_quantity | received_quantity, disposition
@@ -1835,7 +1835,7 @@ Product ||--o{ OrderLine : "product_id"
 %%entity InventoryBalance icon: Boxes
 %%entity InventoryBalance identifier: inventory_location_id, product_id
 %%field InventoryBalance.id help: The application assigns this value to identify the Inventory Balance record and never changes it. Find and quote the record by its business name or number instead.
-%%field InventoryBalance.inventory_location_id help: Location holding the stock position. Each location has its own balance. Choose it first.
+%%field InventoryBalance.inventory_location_id help: Location holding the stock position. Each location has its own balance. A balance is never shared between locations, so record stock against the place that physically holds it.
 %%field InventoryBalance.product_id help: Product whose quantity is tracked. One balance exists per product and place.
 %%field InventoryBalance.on_hand_quantity help: Physical quantity currently recorded at the location. It includes stock that is promised or blocked.
 %%field InventoryBalance.reserved_quantity help: Quantity committed to orders, samples, or work orders. It cannot be promised to anyone else.
@@ -1936,7 +1936,7 @@ Product ||--o{ OrderLine : "product_id"
 %%entity InventoryCountItem parent: InventoryCount
 %%field InventoryCountItem.id help: The application assigns this value to identify the Inventory Count Item record and never changes it. Find and quote the record by its business name or number instead.
 %%field InventoryCountItem.inventory_count_id help: Physical count that owns this item. The line is listed on that count.
-%%field InventoryCountItem.product_id help: Product being verified. Choose the exact variant counted. Scan its label. Count one product per line.
+%%field InventoryCountItem.product_id help: Product being verified. Choose the exact variant counted. Identify it from its own label, since a neighbouring bin may hold a similar variant. Count one product per line.
 %%field InventoryCountItem.book_quantity help: System quantity frozen for comparison. It is frozen so that later movements do not disturb the comparison.
 %%field InventoryCountItem.counted_quantity help: Physical quantity observed by the counter. Enter what was actually seen, even zero.
 %%field InventoryCountItem.approved_adjustment help: Variance approved for inventory posting. Only this figure is posted to stock.
@@ -2005,8 +2005,8 @@ Product ||--o{ OrderLine : "product_id"
 %%entity StockRotationItem parent: StockRotationExecution
 %%field StockRotationItem.id help: The application assigns this value to identify the Stock Rotation Item record and never changes it. Find and quote the record by its business name or number instead.
 %%field StockRotationItem.stock_rotation_execution_id help: Stock rotation execution that owns this movement line. The line is listed on that execution.
-%%field StockRotationItem.product_id help: Product being rotated between locations. Choose the exact variant being moved. Scan its label.
-%%field StockRotationItem.planned_quantity help: Quantity approved for movement. It is what was approved to move. Enter whole units.
+%%field StockRotationItem.product_id help: Product being rotated between locations. Choose the exact variant being moved. Both the sending and the receiving location record this same product, so the movement can be reconciled.
+%%field StockRotationItem.planned_quantity help: Quantity approved for movement. It is what was approved to move. The quantity actually moved is compared with it to expose shortfalls.
 %%field StockRotationItem.shipped_quantity help: Quantity dispatched from the source. Record it when the goods leave. Count before loading.
 %%field StockRotationItem.received_quantity help: Quantity accepted at the destination. A shortfall against shipped must be explained.
 %%section entity: StockRotationItem; name: Stock Rotation Item; help: The product and the planned, shipped and received quantities.; rows: stock_rotation_execution_id, product_id | planned_quantity, shipped_quantity | received_quantity
@@ -2196,7 +2196,7 @@ Product ||--o{ OrderLine : "product_id"
 %%field OrderLine.id help: The application assigns this value to identify the Order Line record and never changes it. Find and quote the record by its business name or number instead.
 %%field OrderLine.order_id help: Order that owns this line. The line is listed on that order.
 %%field OrderLine.product_id help: Product requested by the buyer. It must be priced in the order's price book.
-%%field OrderLine.quantity help: Number of selling units requested. It is counted in selling units. Enter whole units.
+%%field OrderLine.quantity help: Number of selling units requested. It is counted in selling units. The line amount and the outstanding delivery are both worked from it.
 %%field OrderLine.unit_price help: Accepted price per selling unit. It normally comes from the price book.
 %%field OrderLine.line_amount help: Extended value after permitted commercial adjustments. It should equal quantity times price after adjustments.
 %%field OrderLine.fulfilled_quantity help: Quantity shipped or otherwise fulfilled. It never exceeds the quantity ordered. Update it after each shipment.
@@ -4792,6 +4792,46 @@ S2 --> S3([Response queued])
 %%translate ar: Commercial = تجاري
 %%translate ar: Planning = التخطيط
 %%translate ar: Operations = التشغيل
+%%translate es help: Pick the member whose qualified sales produced this settlement, so the money reaches the right account. => Elija el miembro cuyas ventas calificadas originaron esta liquidación, para que el dinero llegue a la cuenta correcta.
+%%translate fr help: Pick the member whose qualified sales produced this settlement, so the money reaches the right account. => Choisissez le membre dont les ventes qualifiées ont produit ce règlement, afin que l’argent parvienne au bon compte.
+%%translate zh help: Pick the member whose qualified sales produced this settlement, so the money reaches the right account. => 请选择其合格销售产生本次结算的成员，使款项进入正确账户。
+%%translate hi help: Pick the member whose qualified sales produced this settlement, so the money reaches the right account. => वह सदस्य चुनें जिसकी पात्र बिक्री से यह भुगतान बना, ताकि राशि सही खाते में पहुँचे।
+%%translate ar help: Pick the member whose qualified sales produced this settlement, so the money reaches the right account. => اختر العضو الذي أنتجت مبيعاته المؤهلة هذه التسوية ليصل المال إلى الحساب الصحيح.
+%%translate es help: Select it before planning tasks, so the visit is prepared against that customer’s open work. => Selecciónela antes de planificar tareas, para preparar la visita según el trabajo abierto de ese cliente.
+%%translate fr help: Select it before planning tasks, so the visit is prepared against that customer’s open work. => Sélectionnez-le avant de planifier les tâches, pour préparer la visite selon les travaux ouverts de ce client.
+%%translate zh help: Select it before planning tasks, so the visit is prepared against that customer’s open work. => 请在安排任务前选定，以便按该客户的未结事项准备拜访。
+%%translate hi help: Select it before planning tasks, so the visit is prepared against that customer’s open work. => कार्य तय करने से पहले इसे चुनें, ताकि दौरा उस ग्राहक के खुले कामों के अनुसार तैयार हो।
+%%translate ar help: Select it before planning tasks, so the visit is prepared against that customer’s open work. => حدده قبل تخطيط المهام لتُحضَّر الزيارة وفق الأعمال المفتوحة لذلك العميل.
+%%translate es help: A balance is never shared between locations, so record stock against the place that physically holds it. => Un saldo nunca se comparte entre ubicaciones, así que registre las existencias donde están físicamente.
+%%translate fr help: A balance is never shared between locations, so record stock against the place that physically holds it. => Un solde n’est jamais partagé entre emplacements : enregistrez le stock là où il se trouve physiquement.
+%%translate zh help: A balance is never shared between locations, so record stock against the place that physically holds it. => 库存余额不在库位间共享，请记在实际存放地点。
+%%translate hi help: A balance is never shared between locations, so record stock against the place that physically holds it. => शेष स्थानों के बीच साझा नहीं होता, इसलिए भंडार उसी जगह दर्ज करें जहाँ वह वास्तव में रखा है।
+%%translate ar help: A balance is never shared between locations, so record stock against the place that physically holds it. => لا يُشترك الرصيد بين المواقع، فسجّل المخزون في المكان الذي يحتويه فعلياً.
+%%translate es help: Identify it from its own label, since a neighbouring bin may hold a similar variant. => Identifíquelo por su propia etiqueta, porque un hueco vecino puede contener una variante parecida.
+%%translate fr help: Identify it from its own label, since a neighbouring bin may hold a similar variant. => Identifiez-le par sa propre étiquette, car un casier voisin peut contenir une variante proche.
+%%translate zh help: Identify it from its own label, since a neighbouring bin may hold a similar variant. => 请以产品自身标签识别，相邻货位可能放有相近型号。
+%%translate hi help: Identify it from its own label, since a neighbouring bin may hold a similar variant. => इसे इसके अपने लेबल से पहचानें, क्योंकि पास के खाने में मिलता-जुलता संस्करण हो सकता है।
+%%translate ar help: Identify it from its own label, since a neighbouring bin may hold a similar variant. => تعرّف عليه من ملصقه، فقد يحتوي موضع مجاور على طراز مشابه.
+%%translate es help: Both the sending and the receiving location record this same product, so the movement can be reconciled. => La ubicación de origen y la de destino registran este mismo producto, para conciliar el movimiento.
+%%translate fr help: Both the sending and the receiving location record this same product, so the movement can be reconciled. => Les emplacements d’envoi et de réception enregistrent ce même produit, pour rapprocher le mouvement.
+%%translate zh help: Both the sending and the receiving location record this same product, so the movement can be reconciled. => 调出与调入库位记录同一产品，便于核对调拨。
+%%translate hi help: Both the sending and the receiving location record this same product, so the movement can be reconciled. => भेजने और पाने वाले दोनों स्थान यही उत्पाद दर्ज करते हैं, ताकि स्थानांतरण का मिलान हो सके।
+%%translate ar help: Both the sending and the receiving location record this same product, so the movement can be reconciled. => يسجّل موقعا الإرسال والاستلام المنتج نفسه لتتم مطابقة الحركة.
+%%translate es help: The quantity actually moved is compared with it to expose shortfalls. => La cantidad realmente movida se compara con ella para detectar faltantes.
+%%translate fr help: The quantity actually moved is compared with it to expose shortfalls. => La quantité réellement déplacée lui est comparée pour révéler les manques.
+%%translate zh help: The quantity actually moved is compared with it to expose shortfalls. => 实际调拨数量与之比较，以发现短缺。
+%%translate hi help: The quantity actually moved is compared with it to expose shortfalls. => वास्तव में भेजी गई मात्रा की तुलना इससे की जाती है ताकि कमी सामने आए।
+%%translate ar help: The quantity actually moved is compared with it to expose shortfalls. => تُقارن بها الكمية المنقولة فعلياً لكشف النقص.
+%%translate es help: Receiving staff compare what arrives with this figure and record any difference. => Recepción compara lo que llega con esta cifra y registra cualquier diferencia.
+%%translate fr help: Receiving staff compare what arrives with this figure and record any difference. => La réception compare ce qui arrive à ce chiffre et consigne tout écart.
+%%translate zh help: Receiving staff compare what arrives with this figure and record any difference. => 收货人员将到货与此数核对并记录差异。
+%%translate hi help: Receiving staff compare what arrives with this figure and record any difference. => प्राप्ति कर्मचारी आई हुई वस्तु को इस संख्या से मिलाते हैं और अंतर दर्ज करते हैं।
+%%translate ar help: Receiving staff compare what arrives with this figure and record any difference. => يقارن موظفو الاستلام ما يصل بهذا الرقم ويسجلون أي فرق.
+%%translate es help: The line amount and the outstanding delivery are both worked from it. => De ella se calculan el importe de la línea y la entrega pendiente.
+%%translate fr help: The line amount and the outstanding delivery are both worked from it. => Le montant de la ligne et le reste à livrer en sont tous deux déduits.
+%%translate zh help: The line amount and the outstanding delivery are both worked from it. => 行金额和未交数量均据此计算。
+%%translate hi help: The line amount and the outstanding delivery are both worked from it. => पंक्ति राशि और बकाया आपूर्ति दोनों इसी से निकलती हैं।
+%%translate ar help: The line amount and the outstanding delivery are both worked from it. => يُحسب منها مبلغ السطر والتسليم المعلق معاً.
 %%translate es help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => Esta aplicación lleva el trabajo comercial, de planificación, de canal y de servicio de un fabricante, desde los acuerdos y previsiones que comprometen la demanda hasta los activos, garantías y reparaciones que siguen a cada venta.
 %%translate fr help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => Cette application porte le travail commercial, de planification, de réseau et de service d’un fabricant, depuis les accords et les prévisions qui engagent la demande jusqu’aux équipements, garanties et réparations qui suivent chaque vente.
 %%translate zh help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => 本应用承载制造企业的商务、计划、渠道和服务工作，从锁定需求的协议和预测，到每笔销售之后的资产、质保和维修。
@@ -10224,19 +10264,14 @@ S2 --> S3([Response queued])
 %%translate ar help: Where, which product, how much is there, promised, blocked and last confirmed. => أين وأي منتج وكم الموجود والمتعهد والمحتجز ومتى أُكد.
 %%translate es help: Location holding the stock position. => Lugar que mantiene la posición de existencias.
 %%translate es help: Each location has its own balance. => Cada lugar tiene su propio saldo.
-%%translate es help: Choose it first. => Elíjalo primero.
 %%translate fr help: Location holding the stock position. => Lieu détenant la position de stock.
 %%translate fr help: Each location has its own balance. => Chaque lieu a son propre solde.
-%%translate fr help: Choose it first. => Choisissez-le d’abord.
 %%translate zh help: Location holding the stock position. => 持有该库存状况的地点。
 %%translate zh help: Each location has its own balance. => 每个地点有独立余额。
-%%translate zh help: Choose it first. => 请先选择它。
 %%translate hi help: Location holding the stock position. => भंडार स्थिति रखने वाला स्थान।
 %%translate hi help: Each location has its own balance. => हर स्थान का अपना शेष होता है।
-%%translate hi help: Choose it first. => इसे पहले चुनें।
 %%translate ar help: Location holding the stock position. => الموقع الحامل لوضع المخزون.
 %%translate ar help: Each location has its own balance. => لكل موقع رصيده الخاص.
-%%translate ar help: Choose it first. => اختره أولاً.
 %%translate es help: Product whose quantity is tracked. => Producto cuya cantidad se controla.
 %%translate es help: One balance exists per product and place. => Hay un saldo por producto y lugar.
 %%translate fr help: Product whose quantity is tracked. => Produit dont la quantité est suivie.
@@ -11224,19 +11259,14 @@ S2 --> S3([Response queued])
 %%translate ar help: The line is listed on that execution. => يُدرج السطر في ذلك التنفيذ.
 %%translate es help: Product being rotated between locations. => Producto que rota entre lugares.
 %%translate es help: Choose the exact variant being moved. => Elija la variante exacta que se mueve.
-%%translate es help: Scan its label. => Escanee su etiqueta.
 %%translate fr help: Product being rotated between locations. => Produit en rotation entre les lieux.
 %%translate fr help: Choose the exact variant being moved. => Choisissez la variante exacte déplacée.
-%%translate fr help: Scan its label. => Scannez son étiquette.
 %%translate zh help: Product being rotated between locations. => 在地点间轮换的产品。
 %%translate zh help: Choose the exact variant being moved. => 请选择实际移动的型号。
-%%translate zh help: Scan its label. => 请扫描标签。
 %%translate hi help: Product being rotated between locations. => स्थानों के बीच घूमने वाला उत्पाद।
 %%translate hi help: Choose the exact variant being moved. => हिलाया जा रहा सटीक संस्करण चुनें।
-%%translate hi help: Scan its label. => उसका लेबल स्कैन करें।
 %%translate ar help: Product being rotated between locations. => المنتج المدوَّر بين المواقع.
 %%translate ar help: Choose the exact variant being moved. => اختر الطراز المنقول بدقة.
-%%translate ar help: Scan its label. => امسح ملصقه.
 %%translate es help: Quantity approved for movement. => Cantidad aprobada para el traslado.
 %%translate es help: It is what was approved to move. => Es lo autorizado a moverse.
 %%translate fr help: Quantity approved for movement. => Quantité approuvée pour le transfert.
@@ -12354,19 +12384,14 @@ S2 --> S3([Response queued])
 %%translate ar help: It must be priced in the order's price book. => يجب أن يكون مسعَّراً في قائمة الطلب.
 %%translate es help: Number of selling units requested. => Número de unidades de venta pedidas.
 %%translate es help: It is counted in selling units. => Se cuenta en unidades de venta.
-%%translate es help: Enter whole units. => Introduzca unidades enteras.
 %%translate fr help: Number of selling units requested. => Nombre d’unités de vente demandées.
 %%translate fr help: It is counted in selling units. => Il se compte en unités de vente.
-%%translate fr help: Enter whole units. => Saisissez des unités entières.
 %%translate zh help: Number of selling units requested. => 订购的销售单位数量。
 %%translate zh help: It is counted in selling units. => 按销售单位计数。
-%%translate zh help: Enter whole units. => 请填整数。
 %%translate hi help: Number of selling units requested. => माँगी गई विक्रय इकाइयों की संख्या।
 %%translate hi help: It is counted in selling units. => गणना विक्रय इकाइयों में होती है।
-%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
 %%translate ar help: Number of selling units requested. => عدد وحدات البيع المطلوبة.
 %%translate ar help: It is counted in selling units. => يُحسب بوحدات البيع.
-%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
 %%translate es help: Accepted price per selling unit. => Precio aceptado por unidad de venta.
 %%translate es help: It normally comes from the price book. => Normalmente procede de la lista de precios.
 %%translate fr help: Accepted price per selling unit. => Prix accepté par unité de vente.
