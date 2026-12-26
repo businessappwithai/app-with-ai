@@ -520,9 +520,19 @@ totals: an order, an invoice, a claim, a journal, a timesheet, a delivery.
   child table in its own SQL. A rule or workflow tests a line, or a figure a person
   states such as an approved limit. If a requirement can only be met by the server
   reading the total, say so to the user; do not store the total to meet it.
-- Changing a model: an existing stored header total is listed for the user, with
-  what reads it and the values already saved in it, and is converted when they say
-  so (`llms.txt` M6).
+- Changing a model: the base's stored header totals are converted too
+  (`llms.txt` M17). Adding `rollup:` or `calculated:` to an existing column passes
+  the comparison with the base. List each conversion for the user and say that
+  values already saved in that column are replaced by the figure from the child
+  records.
+- Where a base `%%action`, hook or `%%step` writes the total, remove that write and
+  list it before and after: the roll-up does its work. Where a base rule or
+  workflow reads the total to decide something, restate the decision as above and
+  ask the user to agree it; the model is not delivered until it is restated.
+
+**The check before delivery.** List every header, each of its totals, and the
+child column it adds up. A total with no roll-up behind it is not delivered. The
+checker does not report this, so a clean run does not show it.
 
 A complete model using both:
 
