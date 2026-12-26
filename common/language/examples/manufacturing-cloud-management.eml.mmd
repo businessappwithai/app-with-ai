@@ -2132,71 +2132,75 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingAgentTemplate.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingAgentTemplate.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingAgentTemplate.update
-%%entity PriceBook help: A governed set of list, contract, channel, or service prices with currency and effective dates.
+%%entity PriceBook help: A governed set of list, contract, channel, or service prices with currency and effective dates. Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. Old books are kept so that past quotes can still be explained.
+%%tab PriceBook help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. Never edit prices already quoted.
 %%entity PriceBook icon: BookOpenCheck
 %%entity PriceBook identifier: name, price_type
-%%field PriceBook.id help: System identifier for this price book; use the business name or number in searches.
-%%field PriceBook.name help: Price set name employees select during quoting and ordering.
+%%field PriceBook.id help: The application assigns this value to identify the Price Book record and never changes it. Find and quote the record by its business name or number instead.
+%%field PriceBook.name help: Price set name employees select during quoting and ordering. Staff choose it by this name.
 %%field PriceBook.price_type enum: PriceType
-%%field PriceBook.price_type help: Commercial context in which these prices apply.
+%%field PriceBook.price_type help: Commercial context in which these prices apply. It tells users when the book applies.
 %%field PriceBook.currency enum: Currency
-%%field PriceBook.currency help: Currency shared by all entries in this book.
-%%field PriceBook.effective_from help: First date these prices may be used.
-%%field PriceBook.effective_to help: Last date these prices may be used.
-%%field PriceBook.active help: Whether new transactions may select this price book.
-%%section entity: PriceBook; name: Price Book; help: Record the business facts employees need to create, review, and act on this price book.; rows: name, price_type | currency, effective_from | effective_to, active
+%%field PriceBook.currency help: Currency shared by all entries in this book. Every entry in the book uses it.
+%%field PriceBook.effective_from help: First date these prices may be used. Earlier transactions do not use it.
+%%field PriceBook.effective_to help: Last date these prices may be used. Leave it empty while there is no end date.
+%%field PriceBook.active help: Whether new transactions may select this price book. Retire a book instead of deleting it.
+%%section entity: PriceBook; name: Price Book; help: The book, its purpose, currency, dates and whether it can be used.; rows: name, price_type | currency, effective_from | effective_to, active
 %%index PriceBook(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBook.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBook.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBook.update
-%%entity PriceBookEntry help: The effective unit price of one product within a price book.
+%%entity PriceBookEntry help: The effective unit price of one product within a price book. Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. A product sold in several contexts has an entry in each relevant book.
+%%tab PriceBookEntry help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. Check the floor is below the unit price.
 %%entity PriceBookEntry icon: Tags
 %%entity PriceBookEntry identifier: price_book_id, product_id
 %%entity PriceBookEntry parent: PriceBook
-%%field PriceBookEntry.id help: System identifier for this price book entry; use the business name or number in searches.
-%%field PriceBookEntry.price_book_id help: Price book that owns this product price.
-%%field PriceBookEntry.product_id help: Product being priced.
-%%field PriceBookEntry.unit_price help: Price per selling unit before order-specific adjustment.
-%%field PriceBookEntry.floor_price help: Lowest price allowed without exceptional approval.
-%%field PriceBookEntry.active help: Whether the entry may be selected for new business.
-%%section entity: PriceBookEntry; name: Price Book Entry; help: Record the business facts employees need to create, review, and act on this price book entry.; rows: price_book_id, product_id | unit_price, floor_price | active
+%%field PriceBookEntry.id help: The application assigns this value to identify the Price Book Entry record and never changes it. Find and quote the record by its business name or number instead.
+%%field PriceBookEntry.price_book_id help: Price book that owns this product price. The entry is listed in that book.
+%%field PriceBookEntry.product_id help: Product being priced. One entry per product per book. Choose the exact variant.
+%%field PriceBookEntry.unit_price help: Price per selling unit before order-specific adjustment. Order-specific adjustments start from it.
+%%field PriceBookEntry.floor_price help: Lowest price allowed without exceptional approval. Selling below it needs special approval.
+%%field PriceBookEntry.active help: Whether the entry may be selected for new business. Switch off prices that no longer apply.
+%%section entity: PriceBookEntry; name: Price Book Entry; help: The product, its price, its floor and whether it can be sold.; rows: price_book_id, product_id | unit_price, floor_price | active
 %%index PriceBookEntry(price_book_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBookEntry.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBookEntry.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PriceBookEntry.update
-%%entity Order help: A customer or partner purchase from submission through confirmation, fulfilment, and closure.
+%%entity Order help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. Approved orders feed agreement actuals, forecasts and shipping. Each order keeps the number the buyer knows it by. Changes after approval go back through the buttons.
+%%tab Order help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. Do not change approved prices without approval.
 %%entity Order icon: ShoppingCart
 %%entity Order identifier: account_id, sales_agreement_id
-%%field Order.id help: System identifier for this order; use the business name or number in searches.
-%%field Order.account_id help: Buying customer or partner account.
-%%field Order.sales_agreement_id help: Agreement whose commitments and actuals this order consumes.
-%%field Order.price_book_id help: Approved prices used to calculate order lines.
-%%field Order.order_number help: Unique business reference shared with the buyer and ERP.
+%%field Order.id help: The application assigns this value to identify the Order record and never changes it. Find and quote the record by its business name or number instead.
+%%field Order.account_id help: Buying customer or partner account. The order is listed on that account.
+%%field Order.sales_agreement_id help: Agreement whose commitments and actuals this order consumes. Leave it empty for a sale outside any agreement.
+%%field Order.price_book_id help: Approved prices used to calculate order lines. Its entries set the line prices.
+%%field Order.order_number help: Unique business reference shared with the buyer and ERP. Quote it in every contact about the order.
 %%field Order.status enum: OrderStatus
-%%field Order.status help: Lifecycle position controlled by order action buttons.
-%%field Order.order_date help: Commercial date on which the buyer submitted the order.
-%%field Order.requested_date help: Date the buyer requests fulfilment.
-%%field Order.total_amount help: Sum of accepted line values in the order currency.
+%%field Order.status help: Lifecycle position controlled by order action buttons. The buttons move it through approval and fulfilment.
+%%field Order.order_date help: Commercial date on which the buyer submitted the order. It places the order in a period.
+%%field Order.requested_date help: Date the buyer requests fulfilment. Planning works towards it. Agree it with the buyer.
+%%field Order.total_amount help: Sum of accepted line values in the order currency. It is checked against agreement and credit limits.
 %%field Order.total_amount rollup: sum(OrderLine.line_amount)
 %%field Order.currency enum: Currency
-%%field Order.currency help: Currency used for all order values.
-%%section entity: Order; name: Order; help: Record the business facts employees need to create, review, and act on this order.; rows: account_id, sales_agreement_id | price_book_id, order_number | order_date, requested_date | total_amount, currency
+%%field Order.currency help: Currency used for all order values. All lines on the order use it.
+%%section entity: Order; name: Order; help: The buyer, the order, its prices, dates, value and progress.; rows: account_id, sales_agreement_id | price_book_id, order_number | order_date, requested_date | total_amount, currency
 %%index Order(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Order.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Order.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Order.update
-%%entity OrderLine help: A product quantity, price, and value requested within an order.
+%%entity OrderLine help: A product quantity, price, and value requested within an order. Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. Shipments reduce the outstanding quantity. The order total is built from these lines.
+%%tab OrderLine help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. List each product once.
 %%entity OrderLine icon: ListOrdered
 %%entity OrderLine identifier: order_id, product_id
 %%entity OrderLine parent: Order
-%%field OrderLine.id help: System identifier for this order line; use the business name or number in searches.
-%%field OrderLine.order_id help: Order that owns this line.
-%%field OrderLine.product_id help: Product requested by the buyer.
-%%field OrderLine.quantity help: Number of selling units requested.
-%%field OrderLine.unit_price help: Accepted price per selling unit.
-%%field OrderLine.line_amount help: Extended value after permitted commercial adjustments.
-%%field OrderLine.fulfilled_quantity help: Quantity shipped or otherwise fulfilled.
-%%section entity: OrderLine; name: Order Line; help: Record the business facts employees need to create, review, and act on this order line.; rows: order_id, product_id | quantity, unit_price | line_amount, fulfilled_quantity
+%%field OrderLine.id help: The application assigns this value to identify the Order Line record and never changes it. Find and quote the record by its business name or number instead.
+%%field OrderLine.order_id help: Order that owns this line. The line is listed on that order.
+%%field OrderLine.product_id help: Product requested by the buyer. It must be priced in the order's price book.
+%%field OrderLine.quantity help: Number of selling units requested. It is counted in selling units. Enter whole units.
+%%field OrderLine.unit_price help: Accepted price per selling unit. It normally comes from the price book.
+%%field OrderLine.line_amount help: Extended value after permitted commercial adjustments. It should equal quantity times price after adjustments.
+%%field OrderLine.fulfilled_quantity help: Quantity shipped or otherwise fulfilled. It never exceeds the quantity ordered. Update it after each shipment.
+%%section entity: OrderLine; name: Order Line; help: The product, quantity, price, amount and how much has been delivered.; rows: order_id, product_id | quantity, unit_price | line_amount, fulfilled_quantity
 %%index OrderLine(order_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on OrderLine.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on OrderLine.create
@@ -11015,19 +11019,14 @@ S2 --> S3([Response queued])
 %%translate ar help: The receipt is listed on that order. => يُدرج الاستلام في ذلك الأمر.
 %%translate es help: Product delivered by the supplier. => Producto entregado por el proveedor.
 %%translate es help: It must match what was ordered. => Debe coincidir con lo pedido.
-%%translate es help: Choose the exact variant. => Elija la variante exacta.
 %%translate fr help: Product delivered by the supplier. => Produit livré par le fournisseur.
 %%translate fr help: It must match what was ordered. => Il doit correspondre à la commande.
-%%translate fr help: Choose the exact variant. => Choisissez la variante exacte.
 %%translate zh help: Product delivered by the supplier. => 供应商交付的产品。
 %%translate zh help: It must match what was ordered. => 须与订购内容一致。
-%%translate zh help: Choose the exact variant. => 请选择确切型号。
 %%translate hi help: Product delivered by the supplier. => आपूर्तिकर्ता द्वारा दिया गया उत्पाद।
 %%translate hi help: It must match what was ordered. => यह आदेश से मेल खाना चाहिए।
-%%translate hi help: Choose the exact variant. => सटीक संस्करण चुनें।
 %%translate ar help: Product delivered by the supplier. => المنتج المسلَّم من المورّد.
 %%translate ar help: It must match what was ordered. => يجب أن يطابق المطلوب.
-%%translate ar help: Choose the exact variant. => اختر الطراز بدقة.
 %%translate es help: Warehouse receipt or goods-received-note reference. => Referencia del albarán o nota de recepción del almacén.
 %%translate es help: It is the paper trail to the warehouse record. => Es la pista documental del almacén.
 %%translate fr help: Warehouse receipt or goods-received-note reference. => Référence du bon de réception de l’entrepôt.
@@ -11240,19 +11239,14 @@ S2 --> S3([Response queued])
 %%translate ar help: Scan its label. => امسح ملصقه.
 %%translate es help: Quantity approved for movement. => Cantidad aprobada para el traslado.
 %%translate es help: It is what was approved to move. => Es lo autorizado a moverse.
-%%translate es help: Enter whole units. => Introduzca unidades enteras.
 %%translate fr help: Quantity approved for movement. => Quantité approuvée pour le transfert.
 %%translate fr help: It is what was approved to move. => C’est ce qui est autorisé à bouger.
-%%translate fr help: Enter whole units. => Saisissez des unités entières.
 %%translate zh help: Quantity approved for movement. => 批准调拨的数量。
 %%translate zh help: It is what was approved to move. => 即经批准可移动的数量。
-%%translate zh help: Enter whole units. => 请填整数。
 %%translate hi help: Quantity approved for movement. => आवाजाही के लिए स्वीकृत मात्रा।
 %%translate hi help: It is what was approved to move. => यही हिलाने की अनुमत मात्रा है।
-%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
 %%translate ar help: Quantity approved for movement. => الكمية المعتمدة للنقل.
 %%translate ar help: It is what was approved to move. => هي المسموح بنقلها.
-%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
 %%translate es help: Quantity dispatched from the source. => Cantidad expedida desde el origen.
 %%translate es help: Record it when the goods leave. => Regístrela cuando salga la mercancía.
 %%translate es help: Count before loading. => Cuente antes de cargar.
@@ -11979,15 +11973,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Whether the template may currently answer or act. => يبيّن هل يمكن للقالب الرد أو التصرف حالياً.
 %%translate ar help: Switch it off at once if it misbehaves. => أوقفه فوراً عند سوء تصرفه.
 %%translate es help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => La aplicación asigna este valor para identificar el registro de «Plantilla de agente de fabricación» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Modèle d’agent de fabrication » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => 应用分配此值用于标识“制造业代理模板”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => एप्लिकेशन “विनिर्माण एजेंट टेम्पलेट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «قالب وكيل التصنيع» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => La aplicación asigna este valor para identificar el registro de «Orquestación de eventos accionables» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Orchestration d’événements exploitables » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => 应用分配此值用于标识“可行动事件编排”记录，且永不更改。
@@ -11998,3 +11987,443 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => 应用分配此值用于标识“制造业功能设置”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => एप्लिकेशन “विनिर्माण सुविधा सेटिंग” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «إعداد ميزة التصنيع» ولا يغيّرها أبداً.
+%%translate es help: A governed set of list, contract, channel, or service prices with currency and effective dates. => Conjunto de precios aprobado, limitado por fecha, moneda, canal, cliente, acuerdo o programa.
+%%translate es help: Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. => Mantenga una lista por contexto comercial y moneda, con sus fechas de aplicación, para que ofertas y pedidos tomen precios de una fuente aprobada en vez de teclearlos.
+%%translate es help: Old books are kept so that past quotes can still be explained. => Las listas antiguas se conservan para poder explicar ofertas pasadas.
+%%translate fr help: A governed set of list, contract, channel, or service prices with currency and effective dates. => Ensemble de prix approuvé, limité par date, devise, canal, client, accord ou programme.
+%%translate fr help: Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. => Tenez un tarif par contexte commercial et par devise, avec ses dates d’application, afin que devis et commandes reprennent des prix approuvés au lieu de les saisir à la main.
+%%translate fr help: Old books are kept so that past quotes can still be explained. => Les anciens tarifs sont conservés pour expliquer les devis passés.
+%%translate zh help: A governed set of list, contract, channel, or service prices with currency and effective dates. => 按日期、币种、渠道、客户、协议或计划限定范围的已批准价目集。
+%%translate zh help: Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. => 每种商业场景和币种维护一本价目表并注明适用日期，使报价和订单取用批准价格而非手工录入。
+%%translate zh help: Old books are kept so that past quotes can still be explained. => 旧价目表予以保留，以便解释过往报价。
+%%translate hi help: A governed set of list, contract, channel, or service prices with currency and effective dates. => तिथि, मुद्रा, चैनल, ग्राहक, अनुबंध या कार्यक्रम के दायरे वाला स्वीकृत मूल्य संग्रह।
+%%translate hi help: Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. => हर व्यावसायिक संदर्भ और मुद्रा की एक मूल्य सूची लागू तिथियों सहित रखें, ताकि प्रस्ताव और आदेश हाथ से लिखने के बजाय स्वीकृत स्रोत से मूल्य लें।
+%%translate hi help: Old books are kept so that past quotes can still be explained. => पुरानी सूचियाँ रखी जाती हैं ताकि पिछले प्रस्ताव समझाए जा सकें।
+%%translate ar help: A governed set of list, contract, channel, or service prices with currency and effective dates. => مجموعة أسعار معتمدة محددة بالتاريخ والعملة والقناة والعميل والاتفاقية أو البرنامج.
+%%translate ar help: Keep one book for each commercial context and currency, with the dates it applies, so that quotes and orders take their prices from an approved source instead of being typed by hand. => احتفظ بقائمة أسعار لكل سياق تجاري وعملة مع تواريخ سريانها، لتأخذ العروض والطلبات أسعارها من مصدر معتمد لا من إدخال يدوي.
+%%translate ar help: Old books are kept so that past quotes can still be explained. => تُحفظ القوائم القديمة لتفسير العروض السابقة.
+%%translate es help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. => Nombre la lista, elija tipo de precio y moneda, fije la vigencia, añada una entrada por producto y actívela solo cuando los precios estén aprobados.
+%%translate es help: Never edit prices already quoted. => Nunca modifique precios ya ofertados.
+%%translate fr help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. => Nommez le tarif, choisissez le type de prix et la devise, fixez la validité, ajoutez une ligne par produit et ne l’activez qu’après approbation des prix.
+%%translate fr help: Never edit prices already quoted. => Ne modifiez jamais des prix déjà proposés.
+%%translate zh help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. => 为价目表命名，选择价格类型和币种，设定有效期，逐个产品添加条目，价格批准后再启用。
+%%translate zh help: Never edit prices already quoted. => 切勿修改已报出的价格。
+%%translate hi help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. => सूची का नाम दें, मूल्य प्रकार और मुद्रा चुनें, वैधता तिथियाँ तय करें, हर उत्पाद की प्रविष्टि जोड़ें और मूल्य स्वीकृत होने पर ही सक्रिय करें।
+%%translate hi help: Never edit prices already quoted. => प्रस्तावित हो चुके मूल्य कभी न बदलें।
+%%translate ar help: Name the book, choose its price type and currency, set the validity dates, add an entry for each product and activate it only when the prices have been approved. => سمِّ القائمة، واختر نوع السعر والعملة، وحدّد الصلاحية، وأضف قيداً لكل منتج، ولا تنشّطها إلا بعد اعتماد الأسعار.
+%%translate ar help: Never edit prices already quoted. => لا تعدّل أسعاراً سبق عرضها.
+%%translate es help: The book, its purpose, currency, dates and whether it can be used. => La lista, su finalidad, moneda, fechas y si puede usarse.
+%%translate fr help: The book, its purpose, currency, dates and whether it can be used. => Le tarif, son usage, sa devise, ses dates et son état.
+%%translate zh help: The book, its purpose, currency, dates and whether it can be used. => 价目表名称、用途、币种、日期和可用状态。
+%%translate hi help: The book, its purpose, currency, dates and whether it can be used. => सूची, उद्देश्य, मुद्रा, तिथियाँ और उपयोग योग्य होने की स्थिति।
+%%translate ar help: The book, its purpose, currency, dates and whether it can be used. => القائمة وغرضها وعملتها وتواريخها وهل يمكن استخدامها.
+%%translate es help: Price set name employees select during quoting and ordering. => Nombre de la lista que se elige al ofertar y pedir.
+%%translate es help: Staff choose it by this name. => El personal la elige por este nombre.
+%%translate fr help: Price set name employees select during quoting and ordering. => Nom du tarif choisi lors des devis et commandes.
+%%translate fr help: Staff choose it by this name. => Le personnel le choisit sous ce nom.
+%%translate zh help: Price set name employees select during quoting and ordering. => 员工报价和下单时选择的价目表名称。
+%%translate zh help: Staff choose it by this name. => 员工凭此名称选择价目表。
+%%translate hi help: Price set name employees select during quoting and ordering. => प्रस्ताव और आदेश में चुनी जाने वाली सूची का नाम।
+%%translate hi help: Staff choose it by this name. => कर्मचारी इसे इसी नाम से चुनते हैं।
+%%translate ar help: Price set name employees select during quoting and ordering. => اسم القائمة الذي يختاره الموظفون في العروض والطلبات.
+%%translate ar help: Staff choose it by this name. => يختارها الموظفون بهذا الاسم.
+%%translate es help: Commercial context in which these prices apply. => Contexto comercial en el que se aplican estos precios.
+%%translate es help: It tells users when the book applies. => Indica al usuario cuándo aplica la lista.
+%%translate fr help: Commercial context in which these prices apply. => Contexte commercial dans lequel ces prix s’appliquent.
+%%translate fr help: It tells users when the book applies. => Il indique quand le tarif s’applique.
+%%translate zh help: Commercial context in which these prices apply. => 这些价格适用的商业场景。
+%%translate zh help: It tells users when the book applies. => 它告诉用户何时使用该价目表。
+%%translate hi help: Commercial context in which these prices apply. => वह व्यावसायिक संदर्भ जिसमें ये मूल्य लागू हैं।
+%%translate hi help: It tells users when the book applies. => इससे उपयोगकर्ता जानते हैं कि सूची कब लागू होती है।
+%%translate ar help: Commercial context in which these prices apply. => السياق التجاري الذي تنطبق فيه الأسعار.
+%%translate ar help: It tells users when the book applies. => يبيّن للمستخدم متى تنطبق القائمة.
+%%translate es help: Currency shared by all entries in this book. => Moneda común a todas las entradas de la lista.
+%%translate es help: Every entry in the book uses it. => Todos los precios se expresan en ella.
+%%translate fr help: Currency shared by all entries in this book. => Devise commune à toutes les lignes du tarif.
+%%translate fr help: Every entry in the book uses it. => Tous les prix sont exprimés dans celle-ci.
+%%translate zh help: Currency shared by all entries in this book. => 本价目表所有条目共用的币种。
+%%translate zh help: Every entry in the book uses it. => 全部价格以该币种表示。
+%%translate hi help: Currency shared by all entries in this book. => इस सूची की सभी प्रविष्टियों की साझा मुद्रा।
+%%translate hi help: Every entry in the book uses it. => हर मूल्य इसी मुद्रा में है।
+%%translate ar help: Currency shared by all entries in this book. => العملة المشتركة لجميع قيود القائمة.
+%%translate ar help: Every entry in the book uses it. => تُعبَّر كل الأسعار بها.
+%%translate es help: First date these prices may be used. => Primera fecha en que pueden usarse estos precios.
+%%translate es help: Earlier transactions do not use it. => Las operaciones anteriores no la usan.
+%%translate fr help: First date these prices may be used. => Première date d’utilisation de ces prix.
+%%translate fr help: Earlier transactions do not use it. => Les transactions antérieures ne l’utilisent pas.
+%%translate zh help: First date these prices may be used. => 这些价格可使用的首日。
+%%translate zh help: Earlier transactions do not use it. => 更早的交易不使用它。
+%%translate hi help: First date these prices may be used. => इन मूल्यों के उपयोग की पहली तिथि।
+%%translate hi help: Earlier transactions do not use it. => इससे पहले के लेनदेन इसका उपयोग नहीं करते।
+%%translate ar help: First date these prices may be used. => أول تاريخ يجوز فيه استخدام الأسعار.
+%%translate ar help: Earlier transactions do not use it. => لا تستخدمها المعاملات السابقة.
+%%translate es help: Last date these prices may be used. => Última fecha en que pueden usarse estos precios.
+%%translate es help: Leave it empty while there is no end date. => Déjela vacía mientras no tenga fin.
+%%translate fr help: Last date these prices may be used. => Dernière date d’utilisation de ces prix.
+%%translate fr help: Leave it empty while there is no end date. => Laissez-la vide tant qu’il n’y a pas de fin.
+%%translate zh help: Last date these prices may be used. => 这些价格可使用的末日。
+%%translate zh help: Leave it empty while there is no end date. => 无结束日期时请留空。
+%%translate hi help: Last date these prices may be used. => इन मूल्यों के उपयोग की अंतिम तिथि।
+%%translate hi help: Leave it empty while there is no end date. => अंत तिथि न हो तो खाली छोड़ें।
+%%translate ar help: Last date these prices may be used. => آخر تاريخ يجوز فيه استخدام الأسعار.
+%%translate ar help: Leave it empty while there is no end date. => اتركه فارغاً ما لم يوجد انتهاء.
+%%translate es help: Whether new transactions may select this price book. => Indica si nuevas operaciones pueden seleccionar esta lista.
+%%translate es help: Retire a book instead of deleting it. => Retírela en lugar de borrarla.
+%%translate fr help: Whether new transactions may select this price book. => Indique si de nouvelles transactions peuvent choisir ce tarif.
+%%translate fr help: Retire a book instead of deleting it. => Retirez-le au lieu de le supprimer.
+%%translate zh help: Whether new transactions may select this price book. => 表示新交易能否选择此价目表。
+%%translate zh help: Retire a book instead of deleting it. => 请停用而非删除。
+%%translate hi help: Whether new transactions may select this price book. => बताता है कि नए लेनदेन यह सूची चुन सकते हैं या नहीं।
+%%translate hi help: Retire a book instead of deleting it. => हटाने के बजाय इसे निष्क्रिय करें।
+%%translate ar help: Whether new transactions may select this price book. => يبيّن هل يمكن للمعاملات الجديدة اختيار القائمة.
+%%translate ar help: Retire a book instead of deleting it. => أوقفها بدلاً من حذفها.
+%%translate es help: The effective unit price of one product within a price book. => Precio, descuento, moneda y reglas de cantidad de un producto en una lista.
+%%translate es help: Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. => Cada entrada da a un producto su precio de venta y el mínimo por debajo del cual hace falta excepción, para controlar los descuentos en el momento de la venta.
+%%translate es help: A product sold in several contexts has an entry in each relevant book. => Un producto vendido en varios contextos tiene una entrada en cada lista.
+%%translate fr help: The effective unit price of one product within a price book. => Prix, remise, devise et règle de quantité d’un produit dans un tarif.
+%%translate fr help: Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. => Chaque ligne donne à un produit son prix de vente et le plancher au-dessous duquel une dérogation est requise, afin de maîtriser les remises à la vente.
+%%translate fr help: A product sold in several contexts has an entry in each relevant book. => Un produit vendu dans plusieurs contextes a une ligne dans chaque tarif.
+%%translate zh help: The effective unit price of one product within a price book. => 价目表内某产品的价格、折扣、币种和数量规则。
+%%translate zh help: Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. => 每条记录给出产品的售价和底价，低于底价需特批，从而在销售环节控制折扣。
+%%translate zh help: A product sold in several contexts has an entry in each relevant book. => 多场景销售的产品在每本相关价目表中各有一条。
+%%translate hi help: The effective unit price of one product within a price book. => मूल्य सूची के भीतर किसी उत्पाद का मूल्य, छूट, मुद्रा और मात्रा नियम।
+%%translate hi help: Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. => हर प्रविष्टि उत्पाद का विक्रय मूल्य और वह न्यूनतम सीमा देती है जिसके नीचे अपवाद चाहिए, ताकि बिक्री के समय छूट नियंत्रित रहे।
+%%translate hi help: A product sold in several contexts has an entry in each relevant book. => कई संदर्भों में बिकने वाले उत्पाद की हर संबंधित सूची में प्रविष्टि होती है।
+%%translate ar help: The effective unit price of one product within a price book. => سعر وخصم وعملة وقاعدة كمية لمنتج ضمن قائمة أسعار.
+%%translate ar help: Each entry gives one product its selling price and the floor below which an exception is needed, so that discounting is controlled at the point of sale. => يعطي كل قيد المنتج سعر بيعه والحد الأدنى الذي يلزم دونه استثناء، لضبط الخصم عند البيع.
+%%translate ar help: A product sold in several contexts has an entry in each relevant book. => للمنتج المباع في عدة سياقات قيد في كل قائمة معنية.
+%%translate es help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. => Abra la lista, añada el producto, introduzca precio unitario y mínimo, manténgala activa mientras se venda y desactive las entradas sustituidas.
+%%translate es help: Check the floor is below the unit price. => Compruebe que el mínimo sea inferior al precio.
+%%translate fr help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. => Ouvrez le tarif, ajoutez le produit, saisissez prix unitaire et plancher, gardez-la active tant qu’il se vend et désactivez les lignes remplacées.
+%%translate fr help: Check the floor is below the unit price. => Vérifiez que le plancher est inférieur au prix.
+%%translate zh help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. => 打开价目表，添加产品，填写单价和底价，产品可售期间保持启用，停用已被替代的条目。
+%%translate zh help: Check the floor is below the unit price. => 请确认底价低于单价。
+%%translate hi help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. => मूल्य सूची खोलें, उत्पाद जोड़ें, इकाई और न्यूनतम मूल्य भरें, बिक्री योग्य रहने तक सक्रिय रखें और बदली गई प्रविष्टियाँ बंद करें।
+%%translate hi help: Check the floor is below the unit price. => जाँचें कि न्यूनतम मूल्य इकाई मूल्य से कम हो।
+%%translate ar help: Open the price book, add the product, enter the unit price and floor price, keep it active while it may be sold and deactivate superseded entries. => افتح القائمة، وأضف المنتج، وأدخل سعر الوحدة والحد الأدنى، وأبقه نشطاً ما دام يُباع، وأوقف القيود المستبدلة.
+%%translate ar help: Check the floor is below the unit price. => تحقق من أن الحد الأدنى أقل من سعر الوحدة.
+%%translate es help: The product, its price, its floor and whether it can be sold. => El producto, su precio, su mínimo y si puede venderse.
+%%translate fr help: The product, its price, its floor and whether it can be sold. => Le produit, son prix, son plancher et sa disponibilité à la vente.
+%%translate zh help: The product, its price, its floor and whether it can be sold. => 产品、价格、底价及可售状态。
+%%translate hi help: The product, its price, its floor and whether it can be sold. => उत्पाद, मूल्य, न्यूनतम सीमा और बिक्री योग्य होना।
+%%translate ar help: The product, its price, its floor and whether it can be sold. => المنتج وسعره وحده الأدنى وهل يُباع.
+%%translate es help: Price book that owns this product price. => Lista de precios propietaria de este precio.
+%%translate es help: The entry is listed in that book. => La entrada se lista en ella.
+%%translate fr help: Price book that owns this product price. => Tarif auquel appartient ce prix.
+%%translate fr help: The entry is listed in that book. => La ligne y est listée.
+%%translate zh help: Price book that owns this product price. => 拥有该产品价格的价目表。
+%%translate zh help: The entry is listed in that book. => 该条目列在此价目表中。
+%%translate hi help: Price book that owns this product price. => वह मूल्य सूची जिसका यह उत्पाद मूल्य है।
+%%translate hi help: The entry is listed in that book. => प्रविष्टि उसी सूची में सूचीबद्ध होती है।
+%%translate ar help: Price book that owns this product price. => قائمة الأسعار المالكة لهذا السعر.
+%%translate ar help: The entry is listed in that book. => يُدرج القيد فيها.
+%%translate es help: Product being priced. => Producto al que se pone precio.
+%%translate es help: One entry per product per book. => Una entrada por producto y lista.
+%%translate es help: Choose the exact variant. => Elija la variante exacta.
+%%translate fr help: Product being priced. => Produit dont le prix est fixé.
+%%translate fr help: One entry per product per book. => Une seule ligne par produit et par tarif.
+%%translate fr help: Choose the exact variant. => Choisissez la variante exacte.
+%%translate zh help: Product being priced. => 被定价的产品。
+%%translate zh help: One entry per product per book. => 每个产品在一本价目表中只有一条。
+%%translate zh help: Choose the exact variant. => 请选择确切型号。
+%%translate hi help: Product being priced. => जिस उत्पाद का मूल्य तय हो रहा है।
+%%translate hi help: One entry per product per book. => हर सूची में हर उत्पाद की एक प्रविष्टि होती है।
+%%translate hi help: Choose the exact variant. => सटीक संस्करण चुनें।
+%%translate ar help: Product being priced. => المنتج المسعَّر.
+%%translate ar help: One entry per product per book. => قيد واحد لكل منتج في كل قائمة.
+%%translate ar help: Choose the exact variant. => اختر الطراز بدقة.
+%%translate es help: Price per selling unit before order-specific adjustment. => Precio por unidad de venta antes de ajustes del pedido.
+%%translate es help: Order-specific adjustments start from it. => Los ajustes del pedido parten de él.
+%%translate fr help: Price per selling unit before order-specific adjustment. => Prix par unité de vente avant ajustement propre à la commande.
+%%translate fr help: Order-specific adjustments start from it. => Les ajustements de commande en partent.
+%%translate zh help: Price per selling unit before order-specific adjustment. => 订单专项调整前的单位销售价格。
+%%translate zh help: Order-specific adjustments start from it. => 订单调整以此为起点。
+%%translate hi help: Price per selling unit before order-specific adjustment. => आदेश-विशेष समायोजन से पहले प्रति विक्रय इकाई मूल्य।
+%%translate hi help: Order-specific adjustments start from it. => आदेश के समायोजन इसी से शुरू होते हैं।
+%%translate ar help: Price per selling unit before order-specific adjustment. => السعر لكل وحدة بيع قبل تعديلات الطلب.
+%%translate ar help: Order-specific adjustments start from it. => تبدأ تعديلات الطلب منه.
+%%translate es help: Lowest price allowed without exceptional approval. => Precio mínimo permitido sin aprobación excepcional.
+%%translate es help: Selling below it needs special approval. => Vender por debajo exige aprobación especial.
+%%translate fr help: Lowest price allowed without exceptional approval. => Prix minimal autorisé sans approbation exceptionnelle.
+%%translate fr help: Selling below it needs special approval. => Vendre en dessous exige une approbation spéciale.
+%%translate zh help: Lowest price allowed without exceptional approval. => 无需特批时允许的最低价格。
+%%translate zh help: Selling below it needs special approval. => 低于该价销售需特别审批。
+%%translate hi help: Lowest price allowed without exceptional approval. => विशेष स्वीकृति के बिना अनुमत न्यूनतम मूल्य।
+%%translate hi help: Selling below it needs special approval. => इससे नीचे बेचने के लिए विशेष स्वीकृति चाहिए।
+%%translate ar help: Lowest price allowed without exceptional approval. => أدنى سعر مسموح دون اعتماد استثنائي.
+%%translate ar help: Selling below it needs special approval. => البيع دونه يتطلب اعتماداً خاصاً.
+%%translate es help: Whether the entry may be selected for new business. => Indica si la entrada puede elegirse en negocio nuevo.
+%%translate es help: Switch off prices that no longer apply. => Desactive los precios que ya no apliquen.
+%%translate fr help: Whether the entry may be selected for new business. => Indique si la ligne peut être choisie pour une nouvelle affaire.
+%%translate fr help: Switch off prices that no longer apply. => Désactivez les prix qui ne s’appliquent plus.
+%%translate zh help: Whether the entry may be selected for new business. => 表示新业务能否选用该条目。
+%%translate zh help: Switch off prices that no longer apply. => 不再适用的价格请停用。
+%%translate hi help: Whether the entry may be selected for new business. => बताता है कि नया कारोबार यह प्रविष्टि चुन सकता है या नहीं।
+%%translate hi help: Switch off prices that no longer apply. => जो मूल्य लागू न रहें उन्हें बंद करें।
+%%translate ar help: Whether the entry may be selected for new business. => يبيّن هل يمكن اختيار القيد في أعمال جديدة.
+%%translate ar help: Switch off prices that no longer apply. => أوقف الأسعار التي لم تعد سارية.
+%%translate es help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. => Pedido de cliente o socio que consume previsiones y genera cumplimiento, factura y reales de acuerdo.
+%%translate es help: It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. => Registra lo pedido por el comprador, con qué acuerdo y precios, y cuánto se ha cumplido.
+%%translate es help: Approved orders feed agreement actuals, forecasts and shipping. => Los pedidos aprobados alimentan los reales del acuerdo, las previsiones y los envíos.
+%%translate es help: Each order keeps the number the buyer knows it by. => Cada pedido conserva el número por el que lo conoce el comprador.
+%%translate es help: Changes after approval go back through the buttons. => Los cambios tras la aprobación vuelven a pasar por los botones.
+%%translate fr help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. => Commande client ou partenaire qui consomme les prévisions et génère exécution, facture et réalisé d’accord.
+%%translate fr help: It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. => Elle consigne la demande de l’acheteur, sous quel accord et à quels prix, et son avancement.
+%%translate fr help: Approved orders feed agreement actuals, forecasts and shipping. => Les commandes approuvées alimentent le réalisé des accords, les prévisions et les expéditions.
+%%translate fr help: Each order keeps the number the buyer knows it by. => Chaque commande conserve le numéro connu de l’acheteur.
+%%translate fr help: Changes after approval go back through the buttons. => Après approbation, les changements repassent par les boutons.
+%%translate zh help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. => 消耗预测并产生履约、发票和协议实绩的客户或伙伴订单。
+%%translate zh help: It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. => 记录买方所订内容、适用协议和价格以及履约进度。
+%%translate zh help: Approved orders feed agreement actuals, forecasts and shipping. => 已批准订单汇入协议实绩、预测和发运。
+%%translate zh help: Each order keeps the number the buyer knows it by. => 每个订单保留买方所知的订单号。
+%%translate zh help: Changes after approval go back through the buttons. => 审批后的变更需重新通过按钮流程。
+%%translate hi help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. => पूर्वानुमान खपाने और पूर्ति, बीजक व अनुबंध वास्तविक बनाने वाला ग्राहक या भागीदार आदेश।
+%%translate hi help: It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. => यह दर्ज करता है कि खरीदार ने क्या माँगा, किस अनुबंध और मूल्य पर, और कितना पूरा हुआ।
+%%translate hi help: Approved orders feed agreement actuals, forecasts and shipping. => स्वीकृत आदेश अनुबंध वास्तविक, पूर्वानुमान और प्रेषण में जाते हैं।
+%%translate hi help: Each order keeps the number the buyer knows it by. => हर आदेश वही क्रमांक रखता है जिससे खरीदार उसे जानता है।
+%%translate hi help: Changes after approval go back through the buttons. => स्वीकृति के बाद के बदलाव फिर बटनों से गुज़रते हैं।
+%%translate ar help: A customer or partner purchase from submission through confirmation, fulfilment, and closure. => طلب عميل أو شريك يستهلك التنبؤات وينشئ التنفيذ والفاتورة والفعلي في الاتفاقية.
+%%translate ar help: It records what the buyer asked for, under which agreement and prices, and how far it has been fulfilled. => يسجّل ما طلبه المشتري ووفق أي اتفاقية وأسعار ومدى تنفيذه.
+%%translate ar help: Approved orders feed agreement actuals, forecasts and shipping. => تغذي الطلبات المعتمدة فعليات الاتفاقية والتنبؤات والشحن.
+%%translate ar help: Each order keeps the number the buyer knows it by. => يحتفظ كل طلب بالرقم الذي يعرفه به المشتري.
+%%translate ar help: Changes after approval go back through the buttons. => تمر التغييرات بعد الاعتماد عبر الأزرار مجدداً.
+%%translate es help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. => Elija cuenta, acuerdo y lista de precios, introduzca número y fechas, añada las líneas, envíelo con los botones y siga el cumplimiento según se envían cantidades.
+%%translate es help: Do not change approved prices without approval. => No cambie precios aprobados sin autorización.
+%%translate fr help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. => Choisissez compte, accord et tarif, saisissez numéro et dates, ajoutez les lignes, soumettez avec les boutons et suivez l’exécution à mesure des expéditions.
+%%translate fr help: Do not change approved prices without approval. => Ne modifiez pas des prix approuvés sans autorisation.
+%%translate zh help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. => 选择客户、协议和价目表，填写订单号和日期，添加明细，用按钮提交，随发运数量跟踪履约。
+%%translate zh help: Do not change approved prices without approval. => 未经批准不得更改已批准价格。
+%%translate hi help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. => खाता, अनुबंध और मूल्य सूची चुनें, आदेश क्रमांक और तिथियाँ भरें, पंक्तियाँ जोड़ें, बटनों से जमा करें और भेजी मात्राओं के साथ पूर्ति देखें।
+%%translate hi help: Do not change approved prices without approval. => स्वीकृत मूल्य बिना अनुमति न बदलें।
+%%translate ar help: Choose the account, agreement and price book, enter the order number and dates, add the lines, submit it with the buttons and follow fulfilment as quantities are shipped. => اختر الحساب والاتفاقية وقائمة الأسعار، وأدخل رقم الطلب وتواريخه، وأضف السطور، وقدّمه بالأزرار، وتابع التنفيذ مع شحن الكميات.
+%%translate ar help: Do not change approved prices without approval. => لا تغيّر الأسعار المعتمدة دون موافقة.
+%%translate es help: The buyer, the order, its prices, dates, value and progress. => El comprador, el pedido, sus precios, fechas, valor y avance.
+%%translate fr help: The buyer, the order, its prices, dates, value and progress. => L’acheteur, la commande, ses prix, dates, valeur et avancement.
+%%translate zh help: The buyer, the order, its prices, dates, value and progress. => 买方、订单、价格、日期、金额和进度。
+%%translate hi help: The buyer, the order, its prices, dates, value and progress. => खरीदार, आदेश, मूल्य, तिथियाँ, राशि और प्रगति।
+%%translate ar help: The buyer, the order, its prices, dates, value and progress. => المشتري والطلب وأسعاره وتواريخه وقيمته وتقدمه.
+%%translate es help: Buying customer or partner account. => Cuenta compradora de cliente o socio.
+%%translate es help: The order is listed on that account. => El pedido se lista en esa cuenta.
+%%translate fr help: Buying customer or partner account. => Compte acheteur, client ou partenaire.
+%%translate fr help: The order is listed on that account. => La commande est listée sur ce compte.
+%%translate zh help: Buying customer or partner account. => 下单的客户或伙伴账户。
+%%translate zh help: The order is listed on that account. => 订单列在该客户下。
+%%translate hi help: Buying customer or partner account. => खरीदने वाला ग्राहक या भागीदार खाता।
+%%translate hi help: The order is listed on that account. => आदेश उसी खाते पर सूचीबद्ध होता है।
+%%translate ar help: Buying customer or partner account. => حساب العميل أو الشريك المشتري.
+%%translate ar help: The order is listed on that account. => يُدرج الطلب في ذلك الحساب.
+%%translate es help: Agreement whose commitments and actuals this order consumes. => Acuerdo cuyos compromisos y reales consume este pedido.
+%%translate es help: Leave it empty for a sale outside any agreement. => Déjelo vacío en ventas sin acuerdo.
+%%translate fr help: Agreement whose commitments and actuals this order consumes. => Accord dont cette commande consomme engagements et réalisé.
+%%translate fr help: Leave it empty for a sale outside any agreement. => Laissez-le vide pour une vente hors accord.
+%%translate zh help: Agreement whose commitments and actuals this order consumes. => 本订单消耗其承诺与实绩的协议。
+%%translate zh help: Leave it empty for a sale outside any agreement. => 协议外销售请留空。
+%%translate hi help: Agreement whose commitments and actuals this order consumes. => जिस अनुबंध की प्रतिबद्धता और वास्तविक यह आदेश खपाता है।
+%%translate hi help: Leave it empty for a sale outside any agreement. => अनुबंध से बाहर बिक्री में खाली छोड़ें।
+%%translate ar help: Agreement whose commitments and actuals this order consumes. => الاتفاقية التي يستهلك الطلب التزاماتها وفعلياتها.
+%%translate ar help: Leave it empty for a sale outside any agreement. => اتركه فارغاً للبيع خارج أي اتفاقية.
+%%translate es help: Approved prices used to calculate order lines. => Lista aprobada usada para calcular las líneas.
+%%translate es help: Its entries set the line prices. => Sus entradas fijan los precios.
+%%translate fr help: Approved prices used to calculate order lines. => Tarif approuvé utilisé pour calculer les lignes.
+%%translate fr help: Its entries set the line prices. => Ses lignes fixent les prix.
+%%translate zh help: Approved prices used to calculate order lines. => 用于计算订单行价格的已批准价目表。
+%%translate zh help: Its entries set the line prices. => 其条目决定行价格。
+%%translate hi help: Approved prices used to calculate order lines. => आदेश पंक्तियों की गणना में प्रयुक्त स्वीकृत मूल्य सूची।
+%%translate hi help: Its entries set the line prices. => पंक्ति मूल्य इसी की प्रविष्टियों से तय होते हैं।
+%%translate ar help: Approved prices used to calculate order lines. => القائمة المعتمدة لحساب سطور الطلب.
+%%translate ar help: Its entries set the line prices. => تحدد قيودها أسعار السطور.
+%%translate es help: Unique business reference shared with the buyer and ERP. => Referencia única compartida con el comprador y el ERP.
+%%translate es help: Quote it in every contact about the order. => Cítela en todo contacto sobre el pedido.
+%%translate fr help: Unique business reference shared with the buyer and ERP. => Référence unique partagée avec l’acheteur et l’ERP.
+%%translate fr help: Quote it in every contact about the order. => Citez-la dans tout échange sur la commande.
+%%translate zh help: Unique business reference shared with the buyer and ERP. => 与买方和财务系统共享的唯一订单编号。
+%%translate zh help: Quote it in every contact about the order. => 有关订单的沟通请引用它。
+%%translate hi help: Unique business reference shared with the buyer and ERP. => खरीदार और ERP से साझा अद्वितीय संदर्भ।
+%%translate hi help: Quote it in every contact about the order. => आदेश से जुड़े हर संपर्क में इसे लिखें।
+%%translate ar help: Unique business reference shared with the buyer and ERP. => المرجع الفريد المشترك مع المشتري ونظام المؤسسة.
+%%translate ar help: Quote it in every contact about the order. => اذكره في كل تواصل بشأن الطلب.
+%%translate es help: Lifecycle position controlled by order action buttons. => Posición del ciclo de vida que controlan los botones del pedido.
+%%translate es help: The buttons move it through approval and fulfilment. => Los botones lo llevan por aprobación y cumplimiento.
+%%translate fr help: Lifecycle position controlled by order action buttons. => Étape du cycle de vie commandée par les boutons de la commande.
+%%translate fr help: The buttons move it through approval and fulfilment. => Les boutons la font passer par l’approbation et l’exécution.
+%%translate zh help: Lifecycle position controlled by order action buttons. => 由订单操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it through approval and fulfilment. => 按钮推动审批和履约。
+%%translate hi help: Lifecycle position controlled by order action buttons. => आदेश के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it through approval and fulfilment. => बटन इसे स्वीकृति और पूर्ति तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by order action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الطلب.
+%%translate ar help: The buttons move it through approval and fulfilment. => تنقله الأزرار عبر الاعتماد والتنفيذ.
+%%translate es help: Commercial date on which the buyer submitted the order. => Fecha comercial en que el comprador envió el pedido.
+%%translate es help: It places the order in a period. => Sitúa el pedido en un periodo.
+%%translate fr help: Commercial date on which the buyer submitted the order. => Date commerciale de soumission par l’acheteur.
+%%translate fr help: It places the order in a period. => Elle rattache la commande à une période.
+%%translate zh help: Commercial date on which the buyer submitted the order. => 买方提交订单的商业日期。
+%%translate zh help: It places the order in a period. => 它决定订单归属期间。
+%%translate hi help: Commercial date on which the buyer submitted the order. => खरीदार द्वारा आदेश जमा करने की व्यावसायिक तिथि।
+%%translate hi help: It places the order in a period. => इससे आदेश किसी अवधि में गिना जाता है।
+%%translate ar help: Commercial date on which the buyer submitted the order. => التاريخ التجاري لتقديم المشتري للطلب.
+%%translate ar help: It places the order in a period. => يضع الطلب ضمن فترة.
+%%translate es help: Date the buyer requests fulfilment. => Fecha en que el comprador pide el cumplimiento.
+%%translate es help: Planning works towards it. => La planificación trabaja para cumplirla.
+%%translate es help: Agree it with the buyer. => Acuérdela con el comprador.
+%%translate fr help: Date the buyer requests fulfilment. => Date à laquelle l’acheteur demande l’exécution.
+%%translate fr help: Planning works towards it. => La planification vise cette date.
+%%translate fr help: Agree it with the buyer. => Convenez-en avec l’acheteur.
+%%translate zh help: Date the buyer requests fulfilment. => 买方要求履约的日期。
+%%translate zh help: Planning works towards it. => 计划部门以此为目标。
+%%translate zh help: Agree it with the buyer. => 请与买方商定。
+%%translate hi help: Date the buyer requests fulfilment. => खरीदार द्वारा माँगी गई पूर्ति तिथि।
+%%translate hi help: Planning works towards it. => योजना इसी को लक्ष्य बनाती है।
+%%translate hi help: Agree it with the buyer. => इसे खरीदार के साथ तय करें।
+%%translate ar help: Date the buyer requests fulfilment. => تاريخ التنفيذ الذي يطلبه المشتري.
+%%translate ar help: Planning works towards it. => يعمل التخطيط على تحقيقه.
+%%translate ar help: Agree it with the buyer. => اتفق عليه مع المشتري.
+%%translate es help: Sum of accepted line values in the order currency. => Suma de las líneas aceptadas en la moneda del pedido.
+%%translate es help: It is checked against agreement and credit limits. => Se contrasta con el acuerdo y los límites de crédito.
+%%translate fr help: Sum of accepted line values in the order currency. => Somme des lignes acceptées dans la devise de la commande.
+%%translate fr help: It is checked against agreement and credit limits. => Elle est comparée à l’accord et aux limites de crédit.
+%%translate zh help: Sum of accepted line values in the order currency. => 按订单币种计的已接受行金额合计。
+%%translate zh help: It is checked against agreement and credit limits. => 需与协议和信用额度核对。
+%%translate hi help: Sum of accepted line values in the order currency. => आदेश मुद्रा में स्वीकृत पंक्ति मूल्यों का योग।
+%%translate hi help: It is checked against agreement and credit limits. => इसे अनुबंध और उधार सीमा से जाँचा जाता है।
+%%translate ar help: Sum of accepted line values in the order currency. => مجموع قيم السطور المقبولة بعملة الطلب.
+%%translate ar help: It is checked against agreement and credit limits. => يُطابق مع الاتفاقية وحدود الائتمان.
+%%translate es help: Currency used for all order values. => Moneda de todos los importes del pedido.
+%%translate es help: All lines on the order use it. => Todas sus líneas la usan.
+%%translate fr help: Currency used for all order values. => Devise de tous les montants de la commande.
+%%translate fr help: All lines on the order use it. => Toutes ses lignes l’utilisent.
+%%translate zh help: Currency used for all order values. => 订单所有金额使用的币种。
+%%translate zh help: All lines on the order use it. => 订单各行均用此币种。
+%%translate hi help: Currency used for all order values. => आदेश के सभी मूल्यों की मुद्रा।
+%%translate hi help: All lines on the order use it. => इसकी सभी पंक्तियाँ इसी में हैं।
+%%translate ar help: Currency used for all order values. => عملة جميع قيم الطلب.
+%%translate ar help: All lines on the order use it. => تستخدمها كل سطوره.
+%%translate es help: A product quantity, price, and value requested within an order. => Producto, cantidad, precio, programación y estado de cumplimiento de una línea de pedido.
+%%translate es help: Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. => Cada línea es un producto con su precio y cantidad aceptados y lo ya cumplido, para informar al comprador con exactitud de lo pendiente.
+%%translate es help: Shipments reduce the outstanding quantity. => Los envíos reducen la cantidad pendiente.
+%%translate es help: The order total is built from these lines. => El total del pedido se forma con estas líneas.
+%%translate fr help: A product quantity, price, and value requested within an order. => Produit, quantité, prix, planning et état d’exécution d’une ligne de commande.
+%%translate fr help: Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. => Chaque ligne correspond à un produit avec son prix et sa quantité acceptés et le déjà exécuté, pour indiquer précisément à l’acheteur le reste à livrer.
+%%translate fr help: Shipments reduce the outstanding quantity. => Les expéditions réduisent le reste à livrer.
+%%translate fr help: The order total is built from these lines. => Le total de la commande est constitué de ces lignes.
+%%translate zh help: A product quantity, price, and value requested within an order. => 订单行的产品、数量、价格、交付计划和履约状态。
+%%translate zh help: Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. => 每行是一个产品，含认可价格、数量和已履约量，便于准确告知买方尚欠内容。
+%%translate zh help: Shipments reduce the outstanding quantity. => 发运会减少未交数量。
+%%translate zh help: The order total is built from these lines. => 订单总额由这些行构成。
+%%translate hi help: A product quantity, price, and value requested within an order. => आदेश पंक्ति का उत्पाद, मात्रा, मूल्य, समय-सारणी और पूर्ति स्थिति।
+%%translate hi help: Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. => हर पंक्ति स्वीकृत मूल्य व मात्रा और पूरी हो चुकी मात्रा वाला एक उत्पाद है, ताकि खरीदार को ठीक बताया जा सके कि क्या बाकी है।
+%%translate hi help: Shipments reduce the outstanding quantity. => प्रेषण से बकाया मात्रा घटती है।
+%%translate hi help: The order total is built from these lines. => आदेश का कुल इन्हीं पंक्तियों से बनता है।
+%%translate ar help: A product quantity, price, and value requested within an order. => منتج وكمية وسعر وجدولة وحالة تنفيذ لسطر طلب.
+%%translate ar help: Each line is one product with its accepted price and quantity, and the amount already fulfilled, so that the buyer can be told exactly what is still outstanding. => كل سطر منتج بسعره وكميته المقبولين وما نُفّذ منه، ليُبلَّغ المشتري بدقة بما لا يزال معلقاً.
+%%translate ar help: Shipments reduce the outstanding quantity. => تقلل الشحنات الكمية المعلقة.
+%%translate ar help: The order total is built from these lines. => يتكوّن إجمالي الطلب من هذه السطور.
+%%translate es help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. => Abra el pedido, añada el producto, introduzca cantidad y precio aceptado, compruebe el importe de la línea y actualice lo cumplido según se envíe.
+%%translate es help: List each product once. => Liste cada producto una vez.
+%%translate fr help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. => Ouvrez la commande, ajoutez le produit, saisissez la quantité et le prix accepté, vérifiez le montant de ligne et actualisez l’exécuté au fil des expéditions.
+%%translate fr help: List each product once. => Ne listez chaque produit qu’une fois.
+%%translate zh help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. => 打开订单，添加产品，填写数量和认可单价，核对行金额，发货时更新已履约数量。
+%%translate zh help: List each product once. => 每个产品只列一次。
+%%translate hi help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. => आदेश खोलें, उत्पाद जोड़ें, मात्रा और स्वीकृत इकाई मूल्य भरें, पंक्ति राशि जाँचें और माल भेजने पर पूर्ण मात्रा अद्यतन करें।
+%%translate hi help: List each product once. => हर उत्पाद एक बार लिखें।
+%%translate ar help: Open the order, add the product, enter the quantity and accepted unit price, check the line amount and update the fulfilled quantity as goods are shipped. => افتح الطلب، وأضف المنتج، وأدخل الكمية وسعر الوحدة المقبول، وتحقق من مبلغ السطر، وحدّث الكمية المنفذة مع الشحن.
+%%translate ar help: List each product once. => أدرج كل منتج مرة واحدة.
+%%translate es help: The product, quantity, price, amount and how much has been delivered. => El producto, cantidad, precio, importe y cuánto se ha entregado.
+%%translate fr help: The product, quantity, price, amount and how much has been delivered. => Le produit, la quantité, le prix, le montant et le volume livré.
+%%translate zh help: The product, quantity, price, amount and how much has been delivered. => 产品、数量、价格、金额和已交付量。
+%%translate hi help: The product, quantity, price, amount and how much has been delivered. => उत्पाद, मात्रा, मूल्य, राशि और कितना दिया गया।
+%%translate ar help: The product, quantity, price, amount and how much has been delivered. => المنتج والكمية والسعر والمبلغ وما سُلّم.
+%%translate es help: Order that owns this line. => Pedido al que pertenece la línea.
+%%translate es help: The line is listed on that order. => La línea se lista en ese pedido.
+%%translate fr help: Order that owns this line. => Commande à laquelle appartient la ligne.
+%%translate fr help: The line is listed on that order. => La ligne est listée sur cette commande.
+%%translate zh help: Order that owns this line. => 拥有该行的订单。
+%%translate zh help: The line is listed on that order. => 该行列在此订单下。
+%%translate hi help: Order that owns this line. => वह आदेश जिसकी यह पंक्ति है।
+%%translate hi help: The line is listed on that order. => पंक्ति उसी आदेश पर सूचीबद्ध होती है।
+%%translate ar help: Order that owns this line. => الطلب المالك لهذا السطر.
+%%translate ar help: The line is listed on that order. => يُدرج السطر في ذلك الطلب.
+%%translate es help: Product requested by the buyer. => Producto pedido por el comprador.
+%%translate es help: It must be priced in the order's price book. => Debe tener precio en la lista del pedido.
+%%translate fr help: Product requested by the buyer. => Produit demandé par l’acheteur.
+%%translate fr help: It must be priced in the order's price book. => Il doit figurer au tarif de la commande.
+%%translate zh help: Product requested by the buyer. => 买方订购的产品。
+%%translate zh help: It must be priced in the order's price book. => 须在订单价目表中有定价。
+%%translate hi help: Product requested by the buyer. => खरीदार द्वारा माँगा गया उत्पाद।
+%%translate hi help: It must be priced in the order's price book. => आदेश की मूल्य सूची में इसका मूल्य होना चाहिए।
+%%translate ar help: Product requested by the buyer. => المنتج المطلوب من المشتري.
+%%translate ar help: It must be priced in the order's price book. => يجب أن يكون مسعَّراً في قائمة الطلب.
+%%translate es help: Number of selling units requested. => Número de unidades de venta pedidas.
+%%translate es help: It is counted in selling units. => Se cuenta en unidades de venta.
+%%translate es help: Enter whole units. => Introduzca unidades enteras.
+%%translate fr help: Number of selling units requested. => Nombre d’unités de vente demandées.
+%%translate fr help: It is counted in selling units. => Il se compte en unités de vente.
+%%translate fr help: Enter whole units. => Saisissez des unités entières.
+%%translate zh help: Number of selling units requested. => 订购的销售单位数量。
+%%translate zh help: It is counted in selling units. => 按销售单位计数。
+%%translate zh help: Enter whole units. => 请填整数。
+%%translate hi help: Number of selling units requested. => माँगी गई विक्रय इकाइयों की संख्या।
+%%translate hi help: It is counted in selling units. => गणना विक्रय इकाइयों में होती है।
+%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
+%%translate ar help: Number of selling units requested. => عدد وحدات البيع المطلوبة.
+%%translate ar help: It is counted in selling units. => يُحسب بوحدات البيع.
+%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
+%%translate es help: Accepted price per selling unit. => Precio aceptado por unidad de venta.
+%%translate es help: It normally comes from the price book. => Normalmente procede de la lista de precios.
+%%translate fr help: Accepted price per selling unit. => Prix accepté par unité de vente.
+%%translate fr help: It normally comes from the price book. => Il provient normalement du tarif.
+%%translate zh help: Accepted price per selling unit. => 认可的每销售单位价格。
+%%translate zh help: It normally comes from the price book. => 通常取自价目表。
+%%translate hi help: Accepted price per selling unit. => प्रति विक्रय इकाई स्वीकृत मूल्य।
+%%translate hi help: It normally comes from the price book. => यह सामान्यतः मूल्य सूची से आता है।
+%%translate ar help: Accepted price per selling unit. => السعر المقبول لكل وحدة بيع.
+%%translate ar help: It normally comes from the price book. => يأتي عادة من قائمة الأسعار.
+%%translate es help: Extended value after permitted commercial adjustments. => Valor extendido tras los ajustes comerciales permitidos.
+%%translate es help: It should equal quantity times price after adjustments. => Debe ser cantidad por precio tras los ajustes.
+%%translate fr help: Extended value after permitted commercial adjustments. => Montant calculé après les ajustements commerciaux autorisés.
+%%translate fr help: It should equal quantity times price after adjustments. => Il doit égaler quantité fois prix après ajustements.
+%%translate zh help: Extended value after permitted commercial adjustments. => 经允许的商务调整后的行金额。
+%%translate zh help: It should equal quantity times price after adjustments. => 应等于数量乘以单价再作调整。
+%%translate hi help: Extended value after permitted commercial adjustments. => अनुमत व्यावसायिक समायोजन के बाद विस्तारित मूल्य।
+%%translate hi help: It should equal quantity times price after adjustments. => यह समायोजन के बाद मात्रा गुणा मूल्य के बराबर हो।
+%%translate ar help: Extended value after permitted commercial adjustments. => القيمة الممتدة بعد التعديلات التجارية المسموحة.
+%%translate ar help: It should equal quantity times price after adjustments. => ينبغي أن تساوي الكمية في السعر بعد التعديلات.
+%%translate es help: Quantity shipped or otherwise fulfilled. => Cantidad ya enviada o cumplida.
+%%translate es help: It never exceeds the quantity ordered. => Nunca supera la cantidad pedida.
+%%translate es help: Update it after each shipment. => Actualícela tras cada envío.
+%%translate fr help: Quantity shipped or otherwise fulfilled. => Quantité déjà expédiée ou exécutée.
+%%translate fr help: It never exceeds the quantity ordered. => Elle ne dépasse jamais la quantité commandée.
+%%translate fr help: Update it after each shipment. => Mettez-la à jour après chaque expédition.
+%%translate zh help: Quantity shipped or otherwise fulfilled. => 已发货或以其他方式履约的数量。
+%%translate zh help: It never exceeds the quantity ordered. => 不得超过订购数量。
+%%translate zh help: Update it after each shipment. => 每次发运后更新。
+%%translate hi help: Quantity shipped or otherwise fulfilled. => भेजी या अन्यथा पूरी की गई मात्रा।
+%%translate hi help: It never exceeds the quantity ordered. => यह आदेशित मात्रा से अधिक नहीं होती।
+%%translate hi help: Update it after each shipment. => हर प्रेषण के बाद अद्यतन करें।
+%%translate ar help: Quantity shipped or otherwise fulfilled. => الكمية المشحونة أو المنفذة.
+%%translate ar help: It never exceeds the quantity ordered. => لا تتجاوز الكمية المطلوبة.
+%%translate ar help: Update it after each shipment. => حدّثها بعد كل شحنة.
+%%translate es help: The application assigns this value to identify the Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pedido» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Commande » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Order record and never changes it. => 应用分配此值用于标识“订单”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Order record and never changes it. => एप्लिकेशन “आदेश” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «طلبية» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Price Book record and never changes it. => La aplicación asigna este valor para identificar el registro de «Lista de precios» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Price Book record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Tarif » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Price Book record and never changes it. => 应用分配此值用于标识“价目表”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Price Book record and never changes it. => एप्लिकेशन “मूल्य पुस्तिका” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Price Book record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «دليل الأسعار» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Price Book Entry record and never changes it. => La aplicación asigna este valor para identificar el registro de «Entrada de lista de precios» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Price Book Entry record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne de tarif » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Price Book Entry record and never changes it. => 应用分配此值用于标识“价目表条目”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Price Book Entry record and never changes it. => एप्लिकेशन “मूल्य पुस्तिका प्रविष्टि” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Price Book Entry record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند دليل الأسعار» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Order Line record and never changes it. => La aplicación asigna este valor para identificar el registro de «Línea de pedido» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Order Line record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne de commande » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Order Line record and never changes it. => 应用分配此值用于标识“订单行”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Order Line record and never changes it. => एप्लिकेशन “आदेश पंक्ति” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Order Line record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند الطلبية» ولا يغيّرها أبداً.
