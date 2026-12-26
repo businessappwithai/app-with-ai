@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: generated-apps-qa-${{ github.ref }}
-  cancel-in-progress: true
+  # A run takes an hour and each model reports on its own: a newer push waits its turn.
+  cancel-in-progress: false
 
 env:
   BUN_VERSION: "1.5.0"
