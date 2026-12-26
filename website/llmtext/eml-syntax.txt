@@ -74,6 +74,36 @@ erDiagram
 %%section entity: Customer; name: Customer; help: Who is buying, under the name and address every invoice carries.; rows: name, email
 ```
 
+### 2.1 Languages — `%%meta languages:` and `%%translate`
+
+A generated application is always in English. `%%meta languages:` names the other
+languages it is delivered in, as tags separated by commas (`es, ar, hi, zh, fr`).
+`%%translate` says what a label of this model is called in one of them:
+
+```
+%%meta languages: es, ar
+%%translate es: Purchase Order = Pedido de compra | Pedidos de compra
+%%translate es: Due On = Fecha de vencimiento
+%%translate ar: Due On = تاريخ الاستحقاق
+```
+
+- The label is the **English text the screen shows**: an entity's name as words
+  (`PurchaseOrder` → `Purchase Order`), a column's (`due_on` → `Due On`), a foreign
+  key by what it points at (`supplier_id` → `Supplier`), an enum value
+  (`pending_review` → `Pending Review`, or its `=Label`), a state (`closed_won` →
+  `Closed won`), and a category's or section's `name:`.
+- One line serves every place that shows the same word.
+- After `|` comes the plural, for an entity's name, which heads its list.
+- **Every label needs a line in every declared language** (`EML692` lists the ones
+  missing). `zh`, `hi`, `es` and `ar` ship with the words every application shares
+  (the administrative windows, `Created By`, `General`, `Reopen`), and with the
+  screens' and the API's own words. Any other language also needs a line for each
+  of those shared words, which `EML692` lists, and its screens stay English until
+  an administrator translates them in Admin → Translations.
+- A wrong line is `EML690`; a translation into an undeclared language is `EML691`.
+- Translate meaning, not letters: the word a person in that business would use.
+  Keep product names, codes and abbreviations that are written the same.
+
 ## 3. The ERD section
 
 ### 3.1 Entities and attributes
@@ -1375,13 +1405,14 @@ entity is unrestricted".
 
 ## 7. Directive reference
 
-Twenty-two directives. **`status` is the field that matters**: *compiled* means a
+Twenty-three directives. **`status` is the field that matters**: *compiled* means a
 reader consumes it and the generated application changes; *validated* means only
 the checker reads it.
 
 | Directive | Form | Status |
 |---|---|---|
 | `%%meta` | `%%meta <key>: <value>` | compiled |
+| `%%translate` | `%%translate <language>: <label> = <translation> \| <plural>` | compiled *(with `%%meta languages:` — §2.1)* |
 | `%%enum` | `%%enum <Name>: a, b=Label, c` | compiled *(a value's `=Label` is what the dropdown shows)* |
 | `%%field` | `%%field <E>.<attr> <k>: <v>` | compiled *(`enum:`, `help:`, the field logic `display:`, `readonly:`, `mandatory:` — §3.7.9 — the computed fields `rollup:`, `calculated:` — §3.7.10 — and the field properties — §3.7.11; `ui:` and `format:` are reserved)* |
 | `%%index` | `%%index <E>(<a>[, <b>]) [unique]` | compiled |

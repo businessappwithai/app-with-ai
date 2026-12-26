@@ -28,6 +28,7 @@ import {
   serializeCatalogue,
   serializeMessages,
 } from "../i18n/catalogue";
+import { type ModelTranslations, readTranslations } from "../../../../common/language/translations";
 import { modelCatalogue } from "../i18n/model-catalogue";
 import { type LabelMemory, translateLabels, translationSources } from "../i18n/shipped";
 import { renderManual } from "../manual";
@@ -331,6 +332,7 @@ export async function generateApplication(
       options.outputDir,
       await generator.findTemplatesDir(),
       options.languages,
+      readTranslations([options.sources].flat().join("\n")),
       log
     );
     await writeRuleModel(options.outputDir, model, log);
@@ -517,17 +519,25 @@ async function writeI18n(
 
 /**
  * `i18n/<language>/` for every language shipped with the templates, or the ones
- * asked for. Read after the English files, which say what there is to translate.
+ * asked for. `--languages` decides which; without it the model's
+ * `%%meta languages`, and without that every shipped one. A label the model
+ * translates (`%%translate`) is called that, whatever the shipped file says.
+ * Read after the English files, which say what there is to translate.
  * As with English, a second generation keeps a word somebody changed.
  */
 async function writeLanguages(
   outputDir: string,
   templatesDir: string,
   asked: string[] | undefined,
+  model: ModelTranslations,
   log: PipelineLogger
 ): Promise<void> {
   const shipped = path.join(templatesDir, "tanstack-start-nestjs", "i18n");
-  const locales = asked ?? (await fs.readdir(shipped).catch(() => [] as string[])).sort();
+  const locales =
+    asked ??
+    (model.languages.length > 0
+      ? model.languages
+      : (await fs.readdir(shipped).catch(() => [] as string[])).sort());
   const json = async (file: string): Promise<unknown> => {
     const text = await fs.readFile(file, "utf-8").catch(() => null);
     try {
@@ -550,14 +560,16 @@ async function writeLanguages(
 
   for (const locale of locales) {
     const from = path.join(shipped, locale);
-    if (!(await fs.readdir(from).catch(() => null))) {
+    // A language the model translates needs no shipped folder: its labels are the
+    // model's, and the screens stay English until Admin → Translations.
+    if (!model.languages.includes(locale) && !(await fs.readdir(from).catch(() => null))) {
       throw new Error(`No translations are shipped for the language "${locale}".`);
     }
     const next = {
-      dictionary: translateLabels(
-        english.dictionary,
-        (await json(path.join(from, "labels.json"))) as LabelMemory
-      ),
+      dictionary: translateLabels(english.dictionary, {
+        ...((await json(path.join(from, "labels.json"))) as LabelMemory),
+        ...model.labels[locale],
+      }),
       ui: await messages(path.join(from, "ui.json")),
       api: await messages(path.join(from, "api.json")),
     };

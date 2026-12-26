@@ -641,8 +641,8 @@ for (const [, said] of ALL.matchAll(/at\s+least\s+(\d+)\s+cycles/g))
    reader never loads. */
 const controller = readChunk("llms.txt");
 held(
-  controller.length <= 9000,
-  `llms.txt controller stays small (${controller.length} chars, budget 9000)`
+  controller.length <= 9400,
+  `llms.txt controller stays small (${controller.length} chars, budget 9400)`
 );
 for (const chunk of CHUNKS.filter((name) => name !== "llms.txt"))
   held(

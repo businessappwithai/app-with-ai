@@ -113,8 +113,9 @@ export interface GenerationSettings {
    */
   logger?: PipelineLogger;
   /**
-   * The languages to translate the application into: every one shipped with the
-   * templates unless said otherwise. An empty list leaves it in English.
+   * The languages to translate the application into: the model's
+   * `%%meta languages`, else every one shipped with the templates, unless said
+   * otherwise. An empty list leaves it in English.
    */
   languages?: string[];
 }

@@ -537,7 +537,7 @@ program
   )
   .option(
     "--languages <codes>",
-    "Languages to translate the application into, comma separated (default: every one shipped; none: English only)"
+    "Languages to translate the application into, comma separated (default: the model's %%meta languages, else every one shipped; none: English only)"
   )
   .option("--with-headless", "Include the MCP 2026-07-28 headless server module (POST /api/mcp)")
   .option(

@@ -147,6 +147,228 @@ function stateToken(name) {
   return name.trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
+// common/language/sections.ts
+function parseKeys(body) {
+  const keys = new Map;
+  let last;
+  for (const segment of body.split(";")) {
+    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
+    const key = match?.[1]?.toLowerCase();
+    if (match && key && KEYS.has(key)) {
+      keys.set(key, (match[2] ?? "").trim());
+      last = key;
+    } else if (last && segment.trim()) {
+      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
+    }
+  }
+  return keys;
+}
+function parseRows(text) {
+  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
+}
+function formatRows(rows) {
+  return rows.map((row) => row.join(", ")).join(" | ");
+}
+function parseSectionDirectives(source) {
+  const found = [];
+  const lines = source.replace(/\r\n/g, `
+`).split(`
+`);
+  lines.forEach((text, index) => {
+    const match = text.match(DIRECTIVE);
+    if (!match)
+      return;
+    const keys = parseKeys(match[1] ?? "");
+    const rowsText = keys.get("rows");
+    found.push({
+      line: index + 1,
+      entity: keys.get("entity") || undefined,
+      name: keys.get("name") || undefined,
+      help: keys.get("help") || undefined,
+      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
+      rows: rowsText === undefined ? undefined : parseRows(rowsText),
+      missing: REQUIRED.filter((key) => !keys.get(key))
+    });
+  });
+  return found;
+}
+function sectionsByEntity(directives) {
+  const byEntity = new Map;
+  for (const directive of directives) {
+    if (directive.missing.length > 0 || !directive.entity || !directive.name)
+      continue;
+    const sections = byEntity.get(directive.entity) ?? [];
+    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
+    if (existing) {
+      existing.rows.push(...directive.rows ?? []);
+      existing.lines.push(directive.line);
+      if (!existing.help && directive.help)
+        existing.help = directive.help;
+      existing.collapsed = existing.collapsed || directive.collapsed;
+    } else {
+      sections.push({
+        name: directive.name,
+        help: directive.help,
+        collapsed: directive.collapsed,
+        rows: [...directive.rows ?? []],
+        lines: [directive.line]
+      });
+    }
+    byEntity.set(directive.entity, sections);
+  }
+  return byEntity;
+}
+var KEYS, REQUIRED, DIRECTIVE, UNPLACED_SECTION = "Other";
+var init_sections = __esm(() => {
+  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
+  REQUIRED = ["entity", "name", "rows"];
+  DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
+});
+
+// common/language/translations.ts
+function displayName(name) {
+  return name.replace(/[_\s-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim().split(/\s+/).filter(Boolean).map((word) => /^[A-Z0-9]+$/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+function modelLabels(source, model) {
+  const labels = new Set;
+  const squash = (name) => name.toLowerCase().replace(/_/g, "");
+  const declared = new Map(model.entities.map((entity) => [squash(entity.name), entity.name]));
+  for (const entity of model.entities) {
+    labels.add(entity.label ?? displayName(entity.name));
+    for (const column of entity.attributes) {
+      if (MANAGED_COLUMNS.has(column.name))
+        continue;
+      const reference = column.isForeignKey && column.name.endsWith("_id") && !column.name.endsWith("_by_id");
+      const stem = reference ? column.name.slice(0, -"_id".length) : column.name;
+      labels.add(displayName(reference && declared.get(squash(stem)) || stem));
+    }
+  }
+  for (const list of model.enums) {
+    for (const value of list.values) {
+      labels.add(list.labels?.[value] ?? value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" "));
+    }
+  }
+  for (const flow of model.workflows) {
+    if (flow.kind !== "state" || !flow.entity)
+      continue;
+    const states = flow.transitions.flatMap((edge) => [edge.from, edge.to]);
+    for (const state of [...states, "draft", "error"]) {
+      if (state === "[*]")
+        continue;
+      const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+      labels.add(text.charAt(0).toUpperCase() + text.slice(1));
+    }
+  }
+  for (const match of source.matchAll(/^\s*%%category\s.*?\bname:\s*([^;\n]+)/gm)) {
+    labels.add(match[1].trim());
+  }
+  for (const { name } of parseSectionDirectives(source)) {
+    if (name)
+      labels.add(name);
+  }
+  for (const system of SYSTEM_LABELS) {
+    if (!model.entities.some((entity) => displayName(entity.name) === system)) {
+      labels.delete(system);
+    } else {
+      labels.add(`${system} Management`);
+    }
+  }
+  return labels;
+}
+function untranslatedLabels(language, required, translations) {
+  const known = translations.labels[language] ?? {};
+  const all = SHIPPED_LANGUAGES.includes(language) ? required : [...required, ...SYSTEM_LABELS];
+  return [...new Set(all)].filter((label) => !(label in known));
+}
+function readTranslations(source) {
+  const languages = [];
+  const labels = {};
+  const problems = [];
+  const written = [];
+  const bad = (line, message) => problems.push({ line, code: "EML690", message });
+  for (const [index, text] of source.split(`
+`).entries()) {
+    const line = index + 1;
+    const declared = DECLARED.exec(text);
+    if (declared) {
+      for (const tag of declared[1].split(",").map((part) => part.trim())) {
+        if (!LANGUAGE.test(tag))
+          bad(line, `"${tag}" is not a language tag.`);
+        else if (tag !== "en" && !languages.includes(tag))
+          languages.push(tag);
+      }
+      continue;
+    }
+    const directive = DIRECTIVE2.exec(text);
+    if (!directive)
+      continue;
+    const parts = /^\s+([A-Za-z-]+)\s*:\s*([^=]+?)\s*=\s*(.+?)\s*$/.exec(directive[1]);
+    if (!parts) {
+      bad(line, "Syntax: %%translate <language>: <English label> = <translation> | <plural>");
+      continue;
+    }
+    const [, language = "", label = "", value = ""] = parts;
+    const [name = "", plural, ...more] = value.split("|").map((part) => part.trim());
+    if (!LANGUAGE.test(language) || !name || plural === "" || more.length > 0) {
+      bad(line, `"${value}" is not a translation, or "${language}" is not a language tag.`);
+      continue;
+    }
+    labels[language] ??= {};
+    const known = labels[language];
+    if (label in known)
+      bad(line, `"${label}" is translated into ${language} twice.`);
+    known[label] = plural ? [name, plural] : name;
+    written.push({ line, language });
+  }
+  for (const { line, language } of written) {
+    if (!languages.includes(language)) {
+      problems.push({
+        line,
+        code: "EML691",
+        message: `"${language}" is not in %%meta languages, so this translation is not generated.`
+      });
+    }
+  }
+  return { languages, labels, problems };
+}
+var LANGUAGE, DIRECTIVE2, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES;
+var init_translations = __esm(() => {
+  init_sections();
+  LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
+  DIRECTIVE2 = /^\s*%%translate\b(.*)$/;
+  DECLARED = /^\s*%%meta\s+languages\s*:\s*(.*)$/;
+  SYSTEM_LABELS = [
+    "Automations",
+    "Audit Log",
+    "Table and Column",
+    "Window, Tab and Field",
+    "User",
+    "Role",
+    "System Configuration",
+    "Access Controls",
+    "Active",
+    "Created By",
+    "Created Date",
+    "Updated By",
+    "Updated Date",
+    "Highlights",
+    "General",
+    "Details",
+    "System",
+    "Other",
+    "Reopen"
+  ];
+  MANAGED_COLUMNS = new Set([
+    "is_active",
+    "created_by",
+    "created_at",
+    "updated_by",
+    "updated_at"
+  ]);
+  SHIPPED_LANGUAGES = ["ar", "es", "hi", "zh"];
+});
+
 // common/language/dictionary-directives.ts
 function parseTabLine(line) {
   const match = line.match(TAB_LINE);
@@ -2585,84 +2807,6 @@ var init_quoted_check = __esm(() => {
   PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
 });
 
-// common/language/sections.ts
-function parseKeys(body) {
-  const keys = new Map;
-  let last;
-  for (const segment of body.split(";")) {
-    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
-    const key = match?.[1]?.toLowerCase();
-    if (match && key && KEYS.has(key)) {
-      keys.set(key, (match[2] ?? "").trim());
-      last = key;
-    } else if (last && segment.trim()) {
-      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
-    }
-  }
-  return keys;
-}
-function parseRows(text) {
-  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
-}
-function formatRows(rows) {
-  return rows.map((row) => row.join(", ")).join(" | ");
-}
-function parseSectionDirectives(source) {
-  const found = [];
-  const lines = source.replace(/\r\n/g, `
-`).split(`
-`);
-  lines.forEach((text, index) => {
-    const match = text.match(DIRECTIVE);
-    if (!match)
-      return;
-    const keys = parseKeys(match[1] ?? "");
-    const rowsText = keys.get("rows");
-    found.push({
-      line: index + 1,
-      entity: keys.get("entity") || undefined,
-      name: keys.get("name") || undefined,
-      help: keys.get("help") || undefined,
-      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
-      rows: rowsText === undefined ? undefined : parseRows(rowsText),
-      missing: REQUIRED.filter((key) => !keys.get(key))
-    });
-  });
-  return found;
-}
-function sectionsByEntity(directives) {
-  const byEntity = new Map;
-  for (const directive of directives) {
-    if (directive.missing.length > 0 || !directive.entity || !directive.name)
-      continue;
-    const sections = byEntity.get(directive.entity) ?? [];
-    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
-    if (existing) {
-      existing.rows.push(...directive.rows ?? []);
-      existing.lines.push(directive.line);
-      if (!existing.help && directive.help)
-        existing.help = directive.help;
-      existing.collapsed = existing.collapsed || directive.collapsed;
-    } else {
-      sections.push({
-        name: directive.name,
-        help: directive.help,
-        collapsed: directive.collapsed,
-        rows: [...directive.rows ?? []],
-        lines: [directive.line]
-      });
-    }
-    byEntity.set(directive.entity, sections);
-  }
-  return byEntity;
-}
-var KEYS, REQUIRED, DIRECTIVE, UNPLACED_SECTION = "Other";
-var init_sections = __esm(() => {
-  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
-  REQUIRED = ["entity", "name", "rows"];
-  DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
-});
-
 // common/language/move-facts.ts
 function propsOf(rest) {
   const props = {};
@@ -3031,7 +3175,15 @@ class CheckEngine {
     ...FIELD_PROPERTY_KEYS,
     "unique"
   ]);
-  validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
+  validMetaKeys = new Set([
+    "name",
+    "kind",
+    "version",
+    "entity",
+    "stack",
+    "description",
+    "languages"
+  ]);
   validWorkflowKinds = new Set(["hook", "state", "saga"]);
   validTriggerSources = /^(cron:|webhook:|message:)/;
   validRoleExpr = /^role:[A-Za-z][A-Za-z0-9_]*(\|(?:role:)?[A-Za-z][A-Za-z0-9_]*)*$/;
@@ -3103,6 +3255,7 @@ class CheckEngine {
     this.checkEnumLabels();
     this.checkRoleDirectives();
     this.checkConfigDirectives();
+    this.checkTranslations();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -4788,6 +4941,22 @@ class CheckEngine {
       hint: 'Give every column of a report its own name: "status AS claim_status". Point x: and y: at those names, and never SELECT *.'
     });
   }
+  checkTranslations() {
+    const translations = readTranslations(this.src.text());
+    for (const problem of translations.problems) {
+      const code = problem.code === "EML690" ? "EML690" : "EML691";
+      this.warn(code, problem.message, { line: problem.line });
+    }
+    if (translations.languages.length === 0)
+      return;
+    const required = modelLabels(this.src.text(), this.model);
+    for (const language of translations.languages) {
+      const missing = untranslatedLabels(language, required, translations);
+      if (missing.length === 0)
+        continue;
+      this.warn("EML692", `${missing.length} label(s) have no translation into "${language}": ${missing.join("; ")}.`, { hint: `Add one line for each:  %%translate ${language}: <English label> = <translation>` });
+    }
+  }
   checkTabDirectives() {
     const columnsOf = new Map(this.model.entities.map((e) => [
       e.name,
@@ -6375,6 +6544,7 @@ var init_checker = __esm(() => {
   init_report_aliases();
   init_node_fs();
   init_node_path();
+  init_translations();
   init_parser();
   init_index();
   init_cron();
@@ -9667,6 +9837,18 @@ var appwithai_language_default = {
         examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
       },
       {
+        keyword: "%%translate",
+        form: "%%translate <language>: <English label> = <translation> | <plural>",
+        status: "compiled",
+        consumedBy: [
+          "language/translations.ts (the one reading)",
+          "language/checker.ts (EML690-EML692)",
+          "packages/generator/src/pipeline/generate-application.ts -> i18n/<language>/dictionary.json"
+        ],
+        purpose: "What a label of this model is called in a language named by %%meta languages: (comma separated language tags, English always included). Filed under the English label, so one line covers every window, field, list value, category, section and status that carries the word; the part after | is the plural, for a label that heads a list. Every label needs a line for every declared language (EML692).",
+        examples: ["%%meta languages: es, ar", "%%translate es: Purchase Order = Pedido de compra | Pedidos de compra"]
+      },
+      {
         keyword: "%%index",
         form: "%%index <Entity>(<attr>[, <attr>...]) [unique]",
         status: "compiled",
@@ -10122,7 +10304,7 @@ var appwithai_language_default = {
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), translations (EML690-EML692), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
       "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     codes: {
@@ -10375,6 +10557,7 @@ var DICTIONARY_COMPLETENESS = new Set([
   "EML179"
 ]);
 var REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
+var TRANSLATION_COVERAGE = new Set(["EML692"]);
 var STATE_FLOWS = new Set(["EML246", "EML247"]);
 var STORED_TOTALS = new Set(["EML198"]);
 var KEEP_GOING = `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` + `${MAX_FIX_CYCLES} cycles of fixing and checking.`;
@@ -10403,9 +10586,11 @@ function formatReport(report) {
   ].join(", ");
   const dictionaryGaps = report.issues.filter((issue) => DICTIONARY_COMPLETENESS.has(issue.code)).length;
   const reportingGaps = report.issues.filter((issue) => REPORTING_COVERAGE.has(issue.code)).length;
+  const translationGaps = report.issues.filter((issue) => TRANSLATION_COVERAGE.has(issue.code)).length;
   const gaps = [
     dictionaryGaps > 0 ? `${dictionaryGaps} Application Dictionary gap${dictionaryGaps === 1 ? "" : "s"}` : "",
-    reportingGaps > 0 ? `${reportingGaps} reporting coverage gap${reportingGaps === 1 ? "" : "s"}` : ""
+    reportingGaps > 0 ? `${reportingGaps} reporting coverage gap${reportingGaps === 1 ? "" : "s"}` : "",
+    translationGaps > 0 ? `${translationGaps} translation gap${translationGaps === 1 ? "" : "s"}` : ""
   ].filter(Boolean);
   const advisory = !report.ok ? "" : gaps.length > 0 || warnings > 0 ? ` — the generator accepts this model, but ${gaps.length > 0 ? gaps.join(" and ") : count(warnings, "warning")} above must still be cleared (audit-model.mjs fails while they stand)` : report.issues.length > 0 ? report.issues.some((issue) => STATE_FLOWS.has(issue.code)) ? " — the generator accepts this model; the state flow notes above must be answered" : report.issues.some((issue) => STORED_TOTALS.has(issue.code)) ? " — the generator accepts this model; the stored header totals above must be rolled up" : " — notes are advisory; the generator accepts this model" : "";
   const kept = report.preservation ? ` · ${preservationVerdict(report.preservation)}` : "";

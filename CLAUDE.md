@@ -775,6 +775,15 @@ picker chooses one, and a text with no translation is shown in English. Only Eng
 | The API's words | `backend/src/common/api.en.json`, read with `say` (`common/say.ts`) in the caller's language (`common/languages.ts`: the `app_language` cookie, else `Accept-Language`); written into an application as `common/api-en.ts` together with the error catalogue's messages |
 | Translating | `routes/admin/translations.tsx` and `GET`/`PUT /api/i18n/:locale/translations`, administrator only. `i18n/<language>/source.json` holds the English each text was translated from, which is how a changed one is marked |
 
+**A model carries its own languages.** `%%meta languages: es, ar` and one
+`%%translate <language>: <English label> = <translation> | <plural>` line per label
+(`common/language/translations.ts`, the one reading). The generator writes those
+languages (`--languages` overrides) and the model's word wins over the shipped
+`labels.json`. The checker lists every label with no line (`EML692`), from
+`modelLabels`, which `i18n/__tests__/model-labels.test.ts` holds to what an
+application is really labelled. `llms.txt` M18 asks the user which languages. The
+published models carry zh, hi, es and ar.
+
 **A language can be translated in a spreadsheet**, in both stacks' Translations window: download the listed texts as Excel or CSV,
 fill in the column beside each default text, upload, look at what would change, save. `frontend/src/lib/translation-sheet.ts` reads and
 writes the files with no library and is carried by the browser stack as `ui/sheet.js` (its header says how to make it; held by
@@ -2235,8 +2244,8 @@ bun common/language/fixer.ts   common/language/examples/crm.eml.mmd.error
 
 The checker always writes the `.error` file — revert it unless the verdict changed.
 
-**The twenty-two directives** (`%%` comments Mermaid ignores):
-- structure: `%%meta`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`, `%%section`
+**The twenty-three directives** (`%%` comments Mermaid ignores):
+- structure: `%%meta`, `%%translate`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`, `%%section`
 - application dictionary: `%%tab`, `%%role`, `%%config`
 - behaviour: `%%rule`, `%%jdm-graph`, `%%workflow`, `%%step`, `%%loop`, `%%trigger`, `%%action`, `%%hook`
 - access: `%%rbac`

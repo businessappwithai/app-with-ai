@@ -125,6 +125,18 @@ explicitly did not ask for.
 | **Walk me through it** | Every gate is a question to the user, asked with real options (a choice tool where your surface has one). A gate is a loop: present → they look → amend → re-present → approve. Offer the amend arm explicitly every time — *"tell me what to change and I'll show you again"* |
 | **Just build it**, or a surface that cannot ask (a research or batch run, an API call with nobody on the other end) | Run every phase yourself, in order. Do not skip one because nobody is there to approve it — decide each gate the way a careful analyst would, and list every decision in the reply as an assumption the user can overturn |
 
+**Then ask the languages**, in the same message:
+
+> The application is in English. **Which other languages should it be in?**
+> Chinese (`zh`), Hindi (`hi`), Spanish (`es`) and Arabic (`ar`) come with their
+> screens translated; for any other I translate every label of your business.
+
+Wait for the answer; never assume one. *Just build it* with nobody to answer:
+English only, listed as an assumption. An enhancement keeps the base's languages
+and translates every label it adds. Write them as `%%meta languages:` and
+`%%translate` lines (eml-syntax.txt §2.1) once the labels are settled, after
+Gate D.
+
 **How to ask, when you ask.** One question at a time *when the answer changes the
 next question* — who pays for this changes what you ask about billing.
 Independent questions may go together. Never a numbered list of eleven questions

@@ -27,6 +27,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { EmlAttribute, EmlEntity, EmlModel, EmlRule, EmlWorkflow } from "./cli/src/model";
 import { stateToken } from "./composer";
+import { modelLabels, readTranslations, untranslatedLabels } from "./translations";
 import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
@@ -463,7 +464,15 @@ class CheckEngine {
     ...FIELD_PROPERTY_KEYS,
     "unique",
   ]);
-  private validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
+  private validMetaKeys = new Set([
+    "name",
+    "kind",
+    "version",
+    "entity",
+    "stack",
+    "description",
+    "languages",
+  ]);
   private validWorkflowKinds = new Set(["hook", "state", "saga"]);
   private validTriggerSources = /^(cron:|webhook:|message:)/;
   // role:name1|name2 or role:name1|role:name2 are both valid per spec
@@ -567,6 +576,7 @@ class CheckEngine {
     this.checkEnumLabels();
     this.checkRoleDirectives();
     this.checkConfigDirectives();
+    this.checkTranslations();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -3256,6 +3266,26 @@ class CheckEngine {
   // -------------------------------------------------------------------------
   // EML620-EML624: %%tab and %%entity label: (language/dictionary-directives.ts)
   // -------------------------------------------------------------------------
+
+  // EML690-EML692: %%translate, and the languages %%meta declares.
+  private checkTranslations(): void {
+    const translations = readTranslations(this.src.text());
+    for (const problem of translations.problems) {
+      const code = problem.code === "EML690" ? "EML690" : "EML691";
+      this.warn(code, problem.message, { line: problem.line });
+    }
+    if (translations.languages.length === 0) return;
+    const required = modelLabels(this.src.text(), this.model);
+    for (const language of translations.languages) {
+      const missing = untranslatedLabels(language, required, translations);
+      if (missing.length === 0) continue;
+      this.warn(
+        "EML692",
+        `${missing.length} label(s) have no translation into "${language}": ${missing.join("; ")}.`,
+        { hint: `Add one line for each:  %%translate ${language}: <English label> = <translation>` }
+      );
+    }
+  }
 
   private checkTabDirectives(): void {
     const columnsOf = new Map(
