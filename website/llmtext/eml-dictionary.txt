@@ -498,6 +498,29 @@ declare it computed: a typed total drifts from its lines, a rollup cannot.
 | arithmetic, a difference of dates, joined text or a condition over the record's own columns | `calculated:` |
 | either of those, but a rule, workflow, index or tab clause reads it | a stored column, not computed |
 
+**Use a calculated field wherever a value can be worked out.** Recommend it, and
+declare it without being asked, for every column that follows from other columns
+of the same record. Read each entity's columns against this list:
+
+| The column | Formula |
+|---|---|
+| a line amount | `round(@quantity@ * @unit_price@, 2)`, less `coalesce(@discount_amount@, 0)`, plus `coalesce(@tax_amount@, 0)` |
+| net, gross or current value | the base figure plus or minus its adjustments, each `coalesce`d |
+| a balance, variance, remainder or margin | one column less another |
+| a cost or charge for work | hours or quantity times the rate |
+| a percentage or score | `round(@part@ * 100 / @whole@, 2)`, or `if(…)` terms added up |
+| days between two dates | `days(@end@, @start@)` |
+| a display text made of parts | `concat(…)` |
+
+Leave a column stored when someone decides or observes its value, when its help
+says it is held as recorded (a rounding or price fixed at the time), when a
+status change or a workflow writes it, or when something on the server reads it.
+
+**Computed fields belong to the application dictionary and the generated
+application.** A report is SQL and computes its own figures: it repeats the
+formula as a column of its own query, under a name other than the computed
+column's, such as `calc_line_total`.
+
 **Every total on a header record is rolled up from its child records**, with one
 override: a business rule. A header is any record whose child records carry the
 figures it totals: an order, an invoice, a claim, a journal, a timesheet.
@@ -522,8 +545,7 @@ figures it totals: an order, an invoice, a claim, a journal, a timesheet.
 - A rollup cannot read a rollup (`EML185`). A header above another header sums the
   rows that hold the figures, through their own foreign key to it.
 - A report is not a reason to store a total. It adds up the child table in its own
-  SQL and gives the figure a name other than the computed column's, such as
-  `rolled_total_amount`.
+  SQL, as above.
 - Changing a model: the base's stored header totals are converted too, unless a
   rule or workflow reads them (`llms.txt` M17). Adding `rollup:` or `calculated:`
   to an existing column passes the comparison with the base. A report that read

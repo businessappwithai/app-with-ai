@@ -1001,8 +1001,9 @@ the model matches the business — and for the reasoning behind the ones it can.
 11. **No value that follows from others is typed**: every total on a header
     record is a `rollup:` of its child records, or `calculated:` over those
     rollups, in a changed model too (`llms.txt` M17); arithmetic over the record's
-    own columns is `calculated:` (§3.7.10). The exception is a value a business
-    rule or workflow has to read, which stays stored. Clear every `EML198`. **Every entity's form is laid out** in `%%section` rows — headed sections
+    own columns is `calculated:` (§3.7.10), looked for column by column; reports
+    compute in SQL. The exception is a value a business rule or workflow has to
+    read or writes, which stays stored. Clear every `EML198`. **Every entity's form is laid out** in `%%section` rows — headed sections
    of one or two columns per row, every column but the primary key and the state
    field placed exactly once, each section with `help:` saying what that part of the form is
    for, named for what the person is doing rather than the kind of column it

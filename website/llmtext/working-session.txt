@@ -501,7 +501,9 @@ For every column decide, in the dossier and not later:
   records, or worked out from the record's other columns, is computed (§3.7.10):
   `rollup:` for the first, `calculated:` for the second. In the dossier write the
   expression in the `Points at / enum` column. Ask it of every total, count,
-  balance, subtotal, age, duration and full name. A total on a header record over
+  balance, subtotal, line amount, variance, duration and full name, and recommend
+  the calculated field to the user wherever §3.7.10's table finds one. These are
+  dictionary fields; a report computes its own figures in SQL. A total on a header record over
   its child records is a roll-up, or a formula over roll-ups (§3.7.10): for every
   header, list each of its totals with the child column it adds up. The exception
   is a value that a rule, workflow, index or tab clause has to read: that one
