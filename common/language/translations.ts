@@ -16,6 +16,7 @@
  *     %%translate es help: A deal in progress. => Una venta en curso.
  */
 
+import { readHelp } from "./help";
 import { parseSectionDirectives } from "./sections";
 
 /** English label → its name, or its name and plural. */
@@ -187,6 +188,9 @@ export function sentences(text: string): string[] {
  */
 export function modelHelpSentences(source: string, model: LabelledModel): Set<string> {
   const texts: string[] = [];
+  const written = readHelp(source);
+  if (written.application) texts.push(written.application);
+  for (const tab of written.tabs.values()) texts.push(tab.text);
   for (const entity of model.entities) {
     if (entity.help) texts.push(entity.help);
     for (const column of entity.attributes) {
@@ -196,7 +200,7 @@ export function modelHelpSentences(source: string, model: LabelledModel): Set<st
   for (const section of parseSectionDirectives(source)) {
     if (section.help) texts.push(section.help);
   }
-  return new Set(texts.flatMap(sentences));
+  return new Set(texts.flatMap((text) => text.split(/\n{2,}/).flatMap(sentences)));
 }
 
 /** The model's help sentences with no translation into `language`. */

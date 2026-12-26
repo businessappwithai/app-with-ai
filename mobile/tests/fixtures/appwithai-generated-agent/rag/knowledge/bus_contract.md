@@ -1,6 +1,6 @@
 # Contract
 
-The signed commitment that follows an accepted quote — a term, an annual value and a renewal date.
+The signed commitment that follows an accepted quote — a term, an annual value and a renewal date. It is drafted from an accepted quote, submitted for signature, becomes active when counter signed, and is later renewed, expired or terminated as the term runs out. The renewal date and notice period on it tell the owner when the customer has to be approached again.
 
 ## Finding one
 A Contract is known by **Contract Number**. Ask to find Contract and give that value, then open the match.
@@ -9,24 +9,24 @@ A Contract is known by **Contract Number**. Ask to find Contract and give that v
 Opened in the **Contract** window, on the **Contract** tab.
 
 ### Contract — The agreement, the account it binds, the quote it came from, and who manages it.
-- **Contract Number**, Text, unique — The reference this agreement is known by. Unique.
-- **Account**, Lookup, required, points at Account — The company that signed.
-- **Quote**, Lookup, points at Quote — The accepted quote this contract was written from.
-- **Owner**, Lookup, required, points at another record (see Related records) — The user accountable for this agreement and its renewal.
+- **Contract Number**, Text, unique — The reference this agreement is known by. Unique. Quote it in correspondence about renewal or termination.
+- **Account**, Lookup, required, points at Account — The company that signed. The customer’s commitments and renewals are followed under this account.
+- **Quote**, Lookup, points at Quote — The accepted quote this contract was written from. It shows the prices and lines the customer agreed to.
+- **Owner**, Lookup, required, points at another record (see Related records) — The user accountable for this agreement and its renewal. That person is expected to start the renewal conversation in good time.
 
 ### Term — When the contract runs and what it is worth a year — what revenue recognition reads.
-- **Start Date**, Date — The day the term begins.
+- **Start Date**, Date — The day the term begins. The term and the renewal notice are counted from it.
 - **End Date**, Date — The day the term ends, and so the day the renewal conversation is already late.
-- **Term Months**, Whole number, required — How long the term runs, in months.
+- **Term Months**, Whole number, required — How long the term runs, in months. Make it agree with the start and end dates.
 - **Annual Value**, Amount, required — What this agreement is worth per year. The renewal book is the sum of these.
 
 ### Renewal — Whether the contract renews itself and how much notice either side must give to stop it.
-- **Auto Renew**, Yes / No, required — Set when the term rolls over unless someone cancels it.
+- **Auto Renew**, Yes / No, required — Set when the term rolls over unless someone cancels it. Check it early, because it decides whether silence renews or ends the agreement.
 - **Renewal Notice Days**, Whole number — How many days' notice either side must give. It decides when the renewal work has to start.
 
 ### Signature — Who signed for the customer and when; the contract is not in force until both are set.
-- **Signed By Id**, Lookup, points at User — The user who countersigned on your side.
-- **Signed At**, Date and time — When it was signed.
+- **Signed By Id**, Lookup, points at User — The user who countersigned on your side. It names who bound your company to the terms.
+- **Signed At**, Date and time — When it was signed. Record the date on the signed document, not the date it was filed.
 
 ### Progress — When this contract reached each status, stamped by the application as the record moves; the status itself is shown in the header.
 - **In Approval At**, Date and time — When this contract moved to in approval. Stamped by the application when the move is made; nobody types it.
@@ -37,7 +37,7 @@ Opened in the **Contract** window, on the **Contract** tab.
 - **Expired At**, Date and time — When this contract moved to expired. Stamped by the application when the move is made; nobody types it.
 
 ### Other — Fields the model did not place in a section.
-- **Status**, Choice, required, one of Draft, In approval, Active, Expiring, Renewed, Expired, Terminated — Where the agreement is — drafted, out for signature, active, expired.
+- **Status**, Choice, required, one of Draft, In approval, Active, Expiring, Renewed, Expired, Terminated — Where the agreement is — drafted, out for signature, active, expired. Only the buttons on the contract change it, in the order the lifecycle allows.
 
 ## Related records
 - Belongs to one Account.

@@ -6199,6 +6199,60 @@ var init_sections = __esm(() => {
   DIRECTIVE4 = /^\s*%%section\b\s*(.*)$/i;
 });
 
+// common/language/help.ts
+function add(map, key, text, line) {
+  const known = map.get(key);
+  if (known)
+    known.text = `${known.text}
+
+${text}`;
+  else
+    map.set(key, { text, line });
+}
+function readHelp(source) {
+  const application = [];
+  const entities = new Map;
+  const tabs = new Map;
+  const fields = new Map;
+  for (const [index, text] of source.split(`
+`).entries()) {
+    const line = index + 1;
+    let found = APPLICATION.exec(text);
+    if (found) {
+      application.push(found[1]);
+      continue;
+    }
+    found = ENTITY.exec(text);
+    if (found) {
+      add(entities, found[1], found[2], line);
+      continue;
+    }
+    found = TAB.exec(text);
+    if (found) {
+      add(tabs, found[1], found[2], line);
+      continue;
+    }
+    found = FIELD.exec(text);
+    if (found)
+      add(fields, found[1], found[2], line);
+  }
+  return {
+    application: application.length > 0 ? application.join(`
+
+`) : undefined,
+    entities,
+    tabs,
+    fields
+  };
+}
+var APPLICATION, ENTITY, TAB, FIELD;
+var init_help = __esm(() => {
+  APPLICATION = /^\s*%%meta\s+help\s*:\s*(.+?)\s*$/;
+  ENTITY = /^\s*%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+?)\s*$/;
+  TAB = /^\s*%%tab\s+([A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+  FIELD = /^\s*%%field\s+([A-Za-z_]\w*\.[A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+});
+
 // common/language/translations.ts
 function displayName(name) {
   return name.replace(/[_\s-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim().split(/\s+/).filter(Boolean).map((word) => /^[A-Z0-9]+$/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
@@ -6255,6 +6309,11 @@ function sentences(text) {
 }
 function modelHelpSentences(source, model) {
   const texts = [];
+  const written = readHelp(source);
+  if (written.application)
+    texts.push(written.application);
+  for (const tab of written.tabs.values())
+    texts.push(tab.text);
   for (const entity of model.entities) {
     if (entity.help)
       texts.push(entity.help);
@@ -6267,7 +6326,7 @@ function modelHelpSentences(source, model) {
     if (section.help)
       texts.push(section.help);
   }
-  return new Set(texts.flatMap(sentences));
+  return new Set(texts.flatMap((text) => text.split(/\n{2,}/).flatMap(sentences)));
 }
 function untranslatedHelp(language, required, translations) {
   const known = translations.help[language] ?? {};
@@ -6347,6 +6406,7 @@ function readTranslations(source) {
 }
 var LANGUAGE, DIRECTIVE5, HELP, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES, BOUNDARY;
 var init_translations = __esm(() => {
+  init_help();
   init_sections();
   LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
   DIRECTIVE5 = /^\s*%%translate\b(.*)$/;
@@ -7248,8 +7308,8 @@ function whereClauseProblems(clause, columns) {
   return problems;
 }
 function readTabValue(key, raw) {
-  if (key === "order" || key === "where") {
-    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  if (key === "order" || key === "where" || key === "help") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a value` };
   }
   if (key === "readOnly" || key === "insert") {
     const bool = readBoolean(raw);
@@ -7358,7 +7418,7 @@ function readBoolean(raw) {
 }
 var TAB_KEYS, TAB_LINE, WHERE_OPERATORS, OPERATOR_SET, ROLE_KEYS, ROLE_LINE, CONFIG_KEYS, SECRET_WORDS, CONFIG_LINE, ENTITY_MOBILE_LINE;
 var init_dictionary_directives = __esm(() => {
-  TAB_KEYS = ["order", "where", "readOnly", "insert"];
+  TAB_KEYS = ["order", "where", "readOnly", "insert", "help"];
   TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
   WHERE_OPERATORS = [
     "equals",
@@ -9246,6 +9306,7 @@ class CheckEngine {
     "entity",
     "stack",
     "description",
+    "help",
     "languages"
   ]);
   validWorkflowKinds = new Set(["hook", "state", "saga"]);
@@ -10646,19 +10707,37 @@ class CheckEngine {
     }
     return;
   }
+  checkHelpDepth(written) {
+    const words = (text) => text.split(/\s+/).filter(Boolean).length;
+    const note = (code, message, line, hint) => this.info(code, message, { line, hint });
+    if (this.model.entities.length === 0)
+      return;
+    if (!written.application || words(written.application) < HELP_WORDS.application) {
+      note("EML645", `The application has no %%meta help: of ${HELP_WORDS.application} words or more.`, undefined, "Add `%%meta help: …` lines: what the business does, who works in the application, how work moves through it.");
+    }
+    for (const entity of this.model.entities) {
+      const window = written.entities.get(entity.name);
+      if (window && words(window.text) < HELP_WORDS.window) {
+        note("EML646", `%%entity ${entity.name} help: is under ${HELP_WORDS.window} words.`, window.line, "Add further `%%entity … help:` lines: what a record is, when one is made and by whom, how it is worked, what depends on it.");
+      }
+      const tab = written.tabs.get(entity.name);
+      if (!tab || words(tab.text) < HELP_WORDS.tab) {
+        note("EML648", `${entity.name} has no %%tab help: of ${HELP_WORDS.tab} words or more.`, tab?.line ?? window?.line, `Add \`%%tab ${entity.name} help: …\`: what a person does on this tab, in what order, and what to check before saving.`);
+      }
+      const slight = entity.attributes.filter((a) => !a.isPrimaryKey && !MANAGED_COLUMN_NAMES2.has(a.name.toLowerCase())).filter((a) => {
+        const field = written.fields.get(`${entity.name}.${a.name}`);
+        return field && words(field.text) < HELP_WORDS.field;
+      }).map((a) => a.name);
+      if (slight.length > 0) {
+        note("EML647", `${entity.name} has ${slight.length} %%field help: under ${HELP_WORDS.field} words: ${slight.slice(0, 6).join(", ")}${slight.length > 6 ? ", …" : ""}.`, window?.line, "Say what is expected in the field, why it matters in this business, and what reads it.");
+      }
+    }
+  }
   checkHelpText() {
-    const entityHelp = new Map;
-    const fieldHelp = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
+    const written = readHelp(this.src.text());
+    const entityHelp = written.entities;
+    const fieldHelp = written.fields;
+    this.checkHelpDepth(written);
     for (const entity of this.model.entities) {
       const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
       const help = entityHelp.get(entity.name);
@@ -12612,8 +12691,9 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES2, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES2, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
+  init_help();
   init_report_aliases();
   init_memory_fs();
   init_node_path();
@@ -12631,6 +12711,7 @@ var init_checker = __esm(() => {
   init_move_facts();
   init_state_field();
   useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  HELP_WORDS = { application: 80, window: 50, tab: 30, field: 12 };
   LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
   MANAGED_COLUMN_NAMES2 = new Set([
     "version",
@@ -14700,18 +14781,19 @@ var appwithai_language_default = {
     reserved: [
       {
         keyword: "%%meta",
-        form: "%%meta <key>: <value>",
+        form: "%%meta <key>: <value>   |   %%meta help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/composer.ts (section classification and round-trip)",
           "packages/generator/src/eml (section extraction via composer)"
         ],
-        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack, help (the application help, one paragraph a line: sys_system.APP_HELP, the ? on the dashboard and the opening of the manual; EML645).",
         examples: [
           "%%meta name: CRM Core",
           "%%meta kind: rules",
           "%%meta entity: Order",
           "%%meta version: 1.0.0",
+          "%%meta help: Sales, delivery and support work in one place. An account is where every deal and case hangs.",
           "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
         ]
       },
@@ -14844,7 +14926,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%tab",
-        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false   |   %%tab <Entity> help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/dictionary-directives.ts (the one reading)",
@@ -14853,12 +14935,13 @@ var appwithai_language_default = {
           "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
           "language/checker.ts (EML620-EML625)"
         ],
-        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins. help: is the exception: each help: line is one paragraph of sys_tab.help, the guidance for working on the tab (EML648).",
         examples: [
           "%%tab ADMISSION order: admitted_at DESC",
           "%%tab ADMISSION where: status=notEquals:CANCELLED",
           "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
+          "%%tab PAYMENT insert: false",
+          "%%tab PAYMENT help: Record money as it arrives, against the invoice it settles. Check the amount against the bank entry before saving."
         ],
         notes: {
           operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
@@ -21625,6 +21708,8 @@ function buildCatalogue(rows, lifecycles = {}) {
   }
   for (const table of rows.tables)
     text(table.key, "about", table.description);
+  if (rows.applicationHelp?.trim())
+    out["application.help"] = { name: rows.applicationHelp };
   for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
     if (!lifecycle.hasMachine)
       continue;
@@ -31071,42 +31156,141 @@ function referenceTarget(column, declared) {
 function declaredNames(model) {
   return new Map(model.entities.map((entity) => [entity.name.toLowerCase().replace(/_/g, ""), entity.name]));
 }
-function fieldRows(entity, declared) {
-  const primaryKey = entity.primaryKey || "id";
-  return entity.attributes.map((attribute) => {
-    const isPrimary = attribute.name === primaryKey;
-    const referenceId = referenceIdFor(attribute, isPrimary);
-    const control = controlFor(attribute, referenceId);
-    const constraints = [];
-    if (isPrimary)
-      constraints.push("key");
-    if (attribute.required && !isPrimary)
-      constraints.push("required");
-    if (attribute.unique)
-      constraints.push("unique");
-    if (attribute.maxLength)
-      constraints.push(`max ${attribute.maxLength}`);
-    const help = attribute.description ? escapeHtml(attribute.description) : '<span class="unset">&mdash;</span>';
-    const detail = [];
-    if (attribute.enumValues?.length) {
-      detail.push(`One of: ${attribute.enumValues.map((value) => `<code>${escapeHtml(value)}</code>`).join(", ")}`);
+function referenceTargets(model, entity, declared) {
+  const declaredNames = new Set(declared.values());
+  const targets = new Map;
+  const unresolved = [];
+  for (const attribute of entity.attributes) {
+    if (!attribute.isForeignKey)
+      continue;
+    const target = referenceTarget(attribute.name, declared);
+    if (target && declaredNames.has(target))
+      targets.set(attribute.name, target);
+    else
+      unresolved.push(attribute.name);
+  }
+  const parents = model.relationships.filter((relationship) => relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany" || relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne").map((relationship) => relationship.targetEntity === entity.name ? relationship.sourceEntity : relationship.targetEntity);
+  const claimed = new Set(targets.values());
+  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
+  if (unresolved.length === 1 && unclaimed.length === 1) {
+    targets.set(unresolved[0], unclaimed[0]);
+  }
+  return targets;
+}
+function prose(text) {
+  return text.split(/\n{2,}/).map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`).join(`
+      `);
+}
+var LOGIC_WORDS = [
+  ["displayLogic", "Shown only when"],
+  ["readOnlyLogic", "Read only when"],
+  ["mandatoryLogic", "Required when"]
+];
+function fieldEntry(entity, attribute, label, targets, labels) {
+  const isPrimary = attribute.name === (entity.primaryKey || "id");
+  const control = controlFor(attribute, referenceIdFor(attribute, isPrimary));
+  const marks = [control];
+  if (attribute.required && !isPrimary)
+    marks.push("Required");
+  if (attribute.unique)
+    marks.push("Unique");
+  if (attribute.maxLength)
+    marks.push(`Up to ${attribute.maxLength} characters`);
+  const detail = [];
+  if (attribute.enumValues?.length) {
+    detail.push(`Choices: ${attribute.enumValues.map((value) => escapeHtml(labels[value] ?? title(value))).join(", ")}.`);
+  }
+  if (attribute.isForeignKey) {
+    const target = targets.get(attribute.name);
+    if (target) {
+      detail.push(`Chosen from <a href="#entity-${slug2(target)}">${escapeHtml(title(target))}</a> records.`);
     }
-    if (attribute.isForeignKey) {
-      const target = referenceTarget(attribute.name, declared);
-      if (target)
-        detail.push(`Points at <b>${escapeHtml(title(target))}</b>`);
-    }
-    const computed = computedSentence(attribute);
-    if (computed)
-      detail.push(escapeHtml(computed));
-    return `        <tr>
-          <td><code>${escapeHtml(attribute.name)}</code></td>
-          <td>${escapeHtml(control)}</td>
-          <td>${constraints.length ? constraints.map((c) => `<span class="tag">${escapeHtml(c)}</span>`).join(" ") : "&mdash;"}</td>
-          <td>${help}${detail.length ? `<div class="detail">${detail.join("<br>")}</div>` : ""}</td>
-        </tr>`;
+  }
+  const computed = computedSentence(attribute);
+  if (computed)
+    detail.push(escapeHtml(computed));
+  for (const [key, words] of LOGIC_WORDS) {
+    const logic = attribute[key];
+    if (logic)
+      detail.push(`${words} <code>${escapeHtml(logic)}</code>.`);
+  }
+  return `        <div class="field">
+          <dt>${escapeHtml(label)} <span class="marks">${marks.map(escapeHtml).join(" &middot; ")}</span></dt>
+          <dd>${attribute.description ? prose(attribute.description) : '<p class="missing">The model gives this field no help.</p>'}${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
+        </div>`;
+}
+function fieldReference(model, entity, layout, declared) {
+  if (!layout)
+    return "";
+  const targets = referenceTargets(model, entity, declared);
+  const attributes = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
+  const labelsOf = (attribute) => model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
+  const groups = new Map(layout.sections.map((section) => [section.name, []]));
+  for (const field of layout.fields) {
+    const attribute = attributes.get(field.column);
+    if (!attribute || !field.onForm || GRID_NOISE.has(field.column))
+      continue;
+    const name = field.section ?? "Fields";
+    const list = groups.get(name) ?? [];
+    list.push(fieldEntry(entity, attribute, field.label, targets, labelsOf(attribute)));
+    groups.set(name, list);
+  }
+  return [...groups].filter(([, fields]) => fields.length > 0).map(([name, fields]) => {
+    const help = layout.sections.find((section) => section.name === name)?.help;
+    return `      <h4>${escapeHtml(name)}</h4>
+${help ? `      <p class="section-help">${escapeHtml(help)}</p>
+` : ""}      <dl class="fields">
+${fields.join(`
+`)}
+      </dl>`;
   }).join(`
 `);
+}
+function atAGlance(model, entity, layout) {
+  const labelOf = new Map(layout?.fields.map((field) => [field.column, field.label]));
+  const label = (column) => labelOf.get(column) ?? title(column);
+  const required = entity.attributes.filter((a) => a.required && a.name !== (entity.primaryKey || "id") && !GRID_NOISE.has(a.name)).map((a) => label(a.name));
+  const lines = model.entities.filter((other) => other.parentEntity === entity.name);
+  const reports = model.reports.filter((report) => report.entity === entity.name);
+  const facts = [];
+  if (entity.identifierColumns?.length) {
+    facts.push(["A record is called by", entity.identifierColumns.map(label).join(", ")]);
+  }
+  if (required.length)
+    facts.push(["Needed to save", required.join(", ")]);
+  if (entity.parentEntity)
+    facts.push(["Kept inside", title(entity.parentEntity)]);
+  if (lines.length)
+    facts.push(["Line items", lines.map((other) => title(other.name)).join(", ")]);
+  if (reports.length)
+    facts.push(["Reports about it", reports.map((r) => r.title).join(", ")]);
+  if (facts.length === 0)
+    return "";
+  return `      <dl class="facts">
+${facts.map(([term, value]) => `        <div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join(`
+`)}
+      </dl>`;
+}
+function reportsSection(model) {
+  if (model.reports.length === 0)
+    return "";
+  const titles = new Map(model.reports.map((report) => [report.name, report.title]));
+  const dashboards = model.dashboards.map((board) => `    <div class="process">
+      <h3>${escapeHtml(board.title)}</h3>
+      ${board.role ? `<p class="meta">For ${escapeHtml(title(board.role))}</p>` : ""}
+      ${board.help ? prose(board.help) : ""}
+      <p class="detail">${board.reports.map((name) => escapeHtml(titles.get(name) ?? title(name))).join(" &middot; ")}</p>
+    </div>`).join(`
+`);
+  return `  <section id="reports">
+    <h2>Reports and dashboards</h2>
+    <p>Each report answers one question about the records described above.</p>
+${dashboards}
+    <dl class="fields">
+${model.reports.map((report) => `      <div class="field"><dt>${escapeHtml(report.title)}${report.entity ? ` <span class="marks">${escapeHtml(title(report.entity))}</span>` : ""}</dt><dd>${report.help ? prose(report.help) : ""}</dd></div>`).join(`
+`)}
+    </dl>
+  </section>`;
 }
 function relationshipPhrase(relationship, entityName) {
   const outgoing = relationship.sourceEntity === entityName;
@@ -31156,14 +31340,16 @@ function screensFor(dictionary, entity) {
           ${layout.sections.map((section) => `<li><b>${escapeHtml(section.name)}</b>${section.help ? ` &mdash; ${escapeHtml(section.help)}` : ""}</li>`).join(`
           `)}
       </ul>` : "";
-  return `      <h4>Where it appears</h4>
+  return `      <details class="layout">
+      <summary>Where it appears</summary>
       <p>The application opens this record in the <b>${escapeHtml(layout.window)}</b> window, on the <b>${escapeHtml(layout.tab)}</b> tab. These are its ${layout.fields.length} field${layout.fields.length === 1 ? "" : "s"} &mdash; what the screen draws, in the order it draws them. An administrator can change any of this in Application Dictionary &rarr; Fields without regenerating the application.</p>${sections}
       <table>
         <thead><tr><th>Column</th><th>Label</th>${sectioned ? "<th>Section</th><th>Place</th>" : ""}<th>On the form</th><th>In the list</th><th>Order</th><th>Read only</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
-      </table>`;
+      </table>
+      </details>`;
 }
 function manualDictionary(model) {
   const context = new DictionaryGenerator({
@@ -31235,12 +31421,16 @@ function workflowFor(model, entity) {
   if (workflows.length === 0)
     return "";
   return workflows.map((workflow) => {
-    const rows = workflow.transitions.map((transition) => `          <tr><td><code>${escapeHtml(transition.from)}</code></td><td><code>${escapeHtml(transition.to)}</code></td><td>${transition.trigger ? `<code>${escapeHtml(transition.trigger)}</code>` : "&mdash;"}</td></tr>`).join(`
+    const pressedBy = (from, to, event) => {
+      const roles = model.rbac.transitions.filter((grant) => grant.entity === entity.name && (grant.transition === event || grant.transition === `${from}->${to}`)).flatMap((grant) => grant.roles);
+      return roles.length > 0 ? [...new Set(roles)].map((role) => escapeHtml(title(role))).join(", ") : "Anyone who may edit the record";
+    };
+    const rows = workflow.transitions.map((transition) => `          <tr><td>${escapeHtml(title(transition.from))}</td><td>${escapeHtml(title(transition.to))}</td><td>${transition.trigger ? escapeHtml(title(transition.trigger)) : "&mdash;"}</td><td>${pressedBy(transition.from, transition.to, transition.trigger)}</td></tr>`).join(`
 `);
     return `      <h4>Lifecycle &mdash; ${escapeHtml(workflow.name)}</h4>
       <p>A record starts at <code>${escapeHtml(workflow.initial ?? "—")}</code>${workflow.terminal.length ? ` and finishes at ${workflow.terminal.map((state) => `<code>${escapeHtml(state)}</code>`).join(" or ")}` : ""}. These are the moves it may make, and no others:</p>
       <table>
-        <thead><tr><th>From</th><th>To</th><th>Event</th></tr></thead>
+        <thead><tr><th>From</th><th>To</th><th>Button</th><th>Who may press it</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
@@ -31308,48 +31498,50 @@ function renderManual(model, options) {
   const entities = [...model.entities].sort((a, b) => a.name.localeCompare(b.name));
   const declared = declaredNames(model);
   const dictionary = manualDictionary(model);
+  const headingOf = (entity) => entity.parentEntity ? title(entity.name) : dictionary.get(entity.name)?.window ?? title(entity.name);
+  const grouped = new Map;
+  for (const entity of entities) {
+    const area = categoryOf.get(entity.name) ?? "Records";
+    grouped.set(area, [...grouped.get(area) ?? [], entity]);
+  }
   const contents = `
-      <nav class="toc" aria-label="Contents">
-        <h2>Contents</h2>
-        <ol>
-          <li><a href="#overview">What this application is</a></li>
-          <li><a href="#signing-in">Signing in, and what each role sees</a></li>
-          <li><a href="#entities">The records it keeps</a>
-            <ul>
-${entities.map((entity) => `              <li><a href="#entity-${slug2(entity.name)}">${escapeHtml(title(entity.name))}</a></li>`).join(`
+  <nav class="toc" aria-label="Contents">
+    <p class="product">${escapeHtml(options.name)}</p>
+    <ul>
+      <li><a href="#overview">About the application</a></li>
+      <li><a href="#working">Working in it</a></li>
+      <li><a href="#signing-in">Signing in and roles</a></li>
+      <li><a href="#concurrent-edits">Two people, one record</a></li>
+${model.rules.length ? `      <li><a href="#rules">Business rules</a></li>
+` : ""}${model.sagas.length ? `      <li><a href="#processes">Processes</a></li>
+` : ""}${model.reports.length ? `      <li><a href="#reports">Reports and dashboards</a></li>
+` : ""}    </ul>
+${[...grouped].map(([area, list]) => `    <p class="area">${escapeHtml(area)}</p>
+    <ul>
+${list.map((entity) => `      <li><a href="#entity-${slug2(entity.name)}">${escapeHtml(headingOf(entity))}</a></li>`).join(`
 `)}
-            </ul>
-          </li>
-          <li><a href="#concurrent-edits">When two people change the same record</a></li>
-${model.rules.length ? `          <li><a href="#rules">The decisions it makes</a></li>
-` : ""}${model.sagas.length ? `          <li><a href="#processes">The processes it runs</a></li>
-` : ""}          <li><a href="#how-it-was-built">How this application was built</a></li>
-        </ol>
-      </nav>`;
+    </ul>`).join(`
+`)}
+  </nav>`;
   const entitySections = entities.map((entity) => {
     const category = categoryOf.get(entity.name);
+    const layout = dictionary.get(entity.name);
     return `    <section id="entity-${slug2(entity.name)}" class="entity">
-      <h3>${escapeHtml(title(entity.name))}${category ? ` <span class="group">${escapeHtml(category)}</span>` : ""}</h3>
-      <p class="lede">${entity.description ? escapeHtml(entity.description) : '<span class="missing">The model gives this entity no description. Add one with <code>%%entity ' + escapeHtml(entity.name) + " help: …</code>.</span>"}</p>
-      <p class="meta">Stored as <code>${escapeHtml(tableNameFor(entity))}</code>, keyed by <code>${escapeHtml(entity.primaryKey || "id")}</code>.</p>
-
-      <h4>Its fields</h4>
-${entity.attributes.some((attribute) => attribute.description) ? "" : `      <p class="missing">No field here carries help text. Add it with <code>%%field ${escapeHtml(entity.name)}.&lt;field&gt; help: …</code> and it appears in this column and in the application itself.</p>
-`}      <table>
-        <thead><tr><th>Field</th><th>Shown as</th><th></th><th>What it is for</th></tr></thead>
-        <tbody>
-${fieldRows(entity, declared)}
-        </tbody>
-      </table>
+      <h3>${escapeHtml(headingOf(entity))}</h3>
+      ${category ? `<p class="meta">${escapeHtml(category)}</p>` : ""}
+      ${entity.description ? prose(entity.description) : `<p class="missing">The model gives this window no help.</p>`}
+      ${entity.tabHelp ? `<h4>Working on the ${escapeHtml(layout?.tab ?? title(entity.name))} tab</h4>
+      ${prose(entity.tabHelp)}` : ""}
 ${[
-      screensFor(dictionary, entity),
-      relationshipsFor(model, entity),
+      atAGlance(model, entity, layout),
+      fieldReference(model, entity, layout, declared),
       workflowFor(model, entity),
       rulesFor(model, entity),
-      accessFor(model, entity, access.entityVisibility)
+      accessFor(model, entity, access.entityVisibility),
+      relationshipsFor(model, entity),
+      screensFor(dictionary, entity)
     ].filter(Boolean).join(`
 `)}
-      <p class="back"><a href="#top">Back to contents</a></p>
     </section>`;
   }).join(`
 
@@ -31364,8 +31556,7 @@ ${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</cod
 `)}
       </tbody>
     </table>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>` : "";
+      </section>` : "";
   const processSection = model.sagas.length ? `  <section id="processes">
     <h2>The processes it runs</h2>
     <p>A process spans more than one record. Its steps run in order and stop at the first failure.</p>
@@ -31378,8 +31569,7 @@ ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="t
       </ol>
     </div>`).join(`
 `)}
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>` : "";
+      </section>` : "";
   const accountRows = access.users.map((user) => `        <tr><td>${escapeHtml(user.roleName)}</td><td><code>${escapeHtml(user.email)}</code></td><td>${user.isAdmin ? `all ${model.entities.length}` : `${access.entityCounts[user.roleName] ?? 0} of ${model.entities.length}`}</td></tr>`).join(`
 `);
   return `<!doctype html>
@@ -31393,79 +31583,85 @@ ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="t
    static directory, and by double-clicking it out of a zip. A stylesheet
    reference survives only the first two. */
 :root {
-  --bg: #ffffff; --surface: #f7f7f6; --border: #e3e3e0; --text: #17171a;
-  --soft: #5f6066; --faint: #8a8b91; --accent: #0d6e6e; --accent-soft: #e6f2f2;
-  --warn: #b45309;
+  --bg: #fafafa; --surface: #ffffff; --muted: #f5f5f5; --border: #e5e5e5;
+  --text: #1a1a1a; --soft: #5c5c5c; --accent: #0d6e6e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17171a; --surface: #1f1f23; --border: #33333a; --text: #ececee;
-    --soft: #a9aab0; --faint: #7e7f86; --accent: #4bb3b3; --accent-soft: #14312f;
-    --warn: #e0a355;
+    --bg: #141416; --surface: #1c1c1f; --muted: #232327; --border: #33333a;
+    --text: #ececee; --soft: #a9aab0; --accent: #5cc2c2;
   }
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.wrap { max-width: 60rem; margin: 0 auto; padding: 40px 24px 96px; }
-header.title { border-bottom: 2px solid var(--accent); padding-bottom: 18px; margin-bottom: 8px; }
-header.title h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.02em; }
-header.title p { margin: 0; color: var(--soft); }
-header.title .stamp { margin-top: 10px; font-size: 12.5px; color: var(--faint); }
-h2 { font-size: 21px; margin: 44px 0 10px; letter-spacing: -0.01em; }
-h3 { font-size: 18px; margin: 34px 0 6px; }
-h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em;
-     color: var(--soft); margin: 24px 0 8px; }
-p { margin: 0 0 12px; }
+.page { display: grid; grid-template-columns: 17rem minmax(0, 1fr); max-width: 80rem; margin: 0 auto; }
+.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+       padding: 24px 16px; border-right: 1px solid var(--border); font-size: 14px; }
+.toc ul { list-style: none; margin: 0 0 16px; padding: 0; }
+.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.toc a:hover { background: var(--muted); color: var(--accent); }
+.toc .product { font-weight: 700; margin: 0 8px 12px; }
+.toc .area { margin: 0 8px 4px; font-weight: 600; color: var(--soft); }
 a { color: var(--accent); }
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 4px; padding: 0.5px 4px;
-}
-.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-       padding: 18px 22px; margin: 26px 0 8px; }
-.toc h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase;
-          letter-spacing: 0.07em; color: var(--soft); }
-.toc ol { margin: 0; padding-left: 20px; }
-.toc ul { margin: 4px 0 8px; padding-left: 18px; list-style: none; }
-.toc ul li { font-size: 14px; }
-.toc li { margin: 3px 0; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { padding: 40px 40px 96px; min-width: 0; }
+main p, main dd { max-width: 46rem; text-wrap: pretty; }
+h1, h2, h3 { font-family: Newsreader, Georgia, "Times New Roman", serif; font-weight: 600;
+             line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 36px; margin: 0 0 12px; }
+h2 { font-size: 28px; margin: 56px 0 12px; }
+h3 { font-size: 26px; margin: 0 0 4px; }
+h4 { font-size: 16px; margin: 32px 0 8px; }
+p { margin: 0 0 12px; }
+.stamp, .meta { font-size: 13px; color: var(--soft); }
 section { scroll-margin-top: 16px; }
-.entity { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 34px; }
-.entity .lede { color: var(--text); }
-.group { font-size: 12px; font-weight: 500; color: var(--accent);
-         background: var(--accent-soft); border-radius: 999px; padding: 2px 9px;
-         vertical-align: middle; margin-left: 6px; }
-.meta { font-size: 13px; color: var(--faint); }
-table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 14.5px; display: block; overflow-x: auto; }
-thead th { text-align: left; background: var(--surface); color: var(--soft);
-           font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
-           padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-tbody tr:last-child td { border-bottom: none; }
-.tag { display: inline-block; font-size: 11.5px; color: var(--soft);
-       background: var(--surface); border: 1px solid var(--border);
-       border-radius: 4px; padding: 1px 6px; margin-right: 3px; }
-.missing { color: var(--muted); font-style: italic; }
-.unset { color: var(--muted); }
-.detail { margin-top: 5px; font-size: 13px; color: var(--soft); }
-.app-overview { margin: 18px 0; padding: 16px 20px; background: var(--surface); border-left: 4px solid var(--accent); border-radius: 4px; font-size: 15px; line-height: 1.7; }
+.entity { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 40px; }
+.facts { margin: 20px 0; padding: 12px 16px; background: var(--muted); border-radius: 8px; }
+.facts div { display: grid; grid-template-columns: 12rem 1fr; gap: 12px; padding: 4px 0; }
+.facts dt { color: var(--soft); }
+.facts dd, .fields dd { margin: 0; }
+.fields { margin: 0; border-top: 1px solid var(--border); }
+.field { display: grid; grid-template-columns: 14rem 1fr; gap: 24px; padding: 12px 0;
+         border-bottom: 1px solid var(--border); }
+.field dt { font-weight: 600; }
+.marks { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+.field dd p { margin: 0 0 6px; }
+.detail, .section-help { font-size: 14px; color: var(--soft); }
+code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.86em;
+       background: var(--muted); border-radius: 4px; padding: 1px 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
+thead th { text-align: left; color: var(--soft); font-weight: 600; padding: 8px 12px 8px 0;
+           border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.layout { margin-top: 32px; }
+.layout summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.missing { color: var(--soft); font-style: italic; }
 ul.plain { margin: 4px 0 12px; padding-left: 20px; }
-.process { border-left: 3px solid var(--border); padding-left: 16px; margin: 18px 0; }
-.back { margin-top: 18px; font-size: 13px; }
-footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border);
-         color: var(--faint); font-size: 13px; }
+.process { margin: 24px 0; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border);
+         color: var(--soft); font-size: 13px; }
+@media (max-width: 52rem) {
+  .page { display: block; }
+  .toc { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  main { padding: 24px 16px 64px; }
+  .field, .facts div { grid-template-columns: 1fr; gap: 4px; }
+}
 @media print {
-  .toc, .back { break-inside: avoid; }
+  .toc { display: none; }
+  .page { display: block; }
+  .entity { break-before: page; }
   a { color: inherit; text-decoration: none; }
 }
 </style>
 </head>
 <body>
-<div class="wrap" id="top">
+<div class="page" id="top">
+${contents}
+<main>
 
   <header class="title">
     <h1>${escapeHtml(options.name)}</h1>
@@ -31477,21 +31673,26 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border
          whenever the pair of runs straddles midnight. -->
     <div class="stamp">Manual for version ${escapeHtml(options.version)} &middot; generated <time datetime="${escapeHtml(generatedAt)}">${escapeHtml(generatedAt)}</time></div>
   </header>
-${contents}
 
   <section id="overview">
-    <h2>What this application is</h2>
-${options.description && options.description !== "Generated application" ? `    <div class="app-overview"><p>${escapeHtml(options.description)}</p></div>
-` : ""}    <p>${escapeHtml(options.name)} keeps ${model.entities.length} kinds of record${model.entities.length === 1 ? "" : "s"}${model.categories.length ? `, grouped into ${model.categories.length} areas of the business` : ""}. Every screen in it &mdash; every list, every form, every field label and every dropdown &mdash; is drawn from a description of those records held in the application itself, so the application can be changed by changing that description rather than by editing code.</p>
-    <p>This manual is generated from the same description. It cannot describe a record type the application does not have, and it cannot miss one it does.</p>
-${model.categories.length ? `    <table>
-      <thead><tr><th>Area</th><th>Records</th></tr></thead>
-      <tbody>
-${model.categories.map((category) => `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities.map((name) => `<a href="#entity-${slug2(name)}">${escapeHtml(title(name))}</a>`).join(", ")}</td></tr>`).join(`
+    <h2>About the application</h2>
+    ${model.applicationHelp ? prose(model.applicationHelp) : `<p>${escapeHtml(options.description)}</p>`}
+    <p>${escapeHtml(options.name)} keeps ${model.entities.length} kinds of record${model.entities.length === 1 ? "" : "s"}${model.categories.length ? ` in ${model.categories.length} areas of the business` : ""}.</p>
+${model.categories.length ? `    <dl class="fields">
+${model.categories.map((category) => `      <div class="field"><dt>${escapeHtml(category.name)}</dt><dd>${category.description ? `<p>${escapeHtml(category.description)}</p>` : ""}<p class="detail">${category.entities.map((name) => `<a href="#entity-${slug2(name)}">${escapeHtml(title(name))}</a>`).join(", ")}</p></dd></div>`).join(`
 `)}
-      </tbody>
-    </table>` : ""}
-    <p class="back"><a href="#top">Back to contents</a></p>
+    </dl>` : ""}
+  </section>
+
+  <section id="working">
+    <h2>Working in it</h2>
+    <dl class="fields">
+      <div class="field"><dt>Finding a record</dt><dd><p>Open its window from the dashboard. The list searches, sorts and filters; selecting a row opens the record.</p></dd></div>
+      <div class="field"><dt>Adding and changing</dt><dd><p>Press New for an empty form. A field marked with an asterisk has to be filled in before the record saves.</p></dd></div>
+      <div class="field"><dt>Saving</dt><dd><p>A save puts the record in Draft and runs its rules and workflows together. If they accept it the record moves on. If one refuses, the record shows the reason and stays open to correct.</p></dd></div>
+      <div class="field"><dt>Status buttons</dt><dd><p>A record with a lifecycle moves only by the buttons on it, and only the moves your role may make are offered. A record in a finished state is locked.</p></dd></div>
+      <div class="field"><dt>Help on screen</dt><dd><p>The ? button on a window opens its help, its tab help and the help of every field.</p></dd></div>
+    </dl>
   </section>
 
   <section id="signing-in">
@@ -31504,12 +31705,11 @@ ${accountRows}
       </tbody>
     </table>
 ${options.adminPassword ? `    <p>Every seeded account uses the password <code>${escapeHtml(options.adminPassword)}</code>. It is demonstration data &mdash; change it before this application holds anything real.</p>` : ""}
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
   <section id="entities">
-    <h2>The records it keeps</h2>
-    <p>One section per record type. For each: what it is, every field it has and what that field is for, the records it connects to, the states it moves through, and who may use it.</p>
+    <h2>The windows</h2>
+    <p>One section for each window: what its records are, how they are worked, every field on the form, the moves a record may make, and who may use it.</p>
 
 ${entitySections}
   </section>
@@ -31527,24 +31727,25 @@ ${entitySections}
       </tbody>
     </table>
     <p>Two saves of the same version arriving at the same moment cannot both win: exactly one is applied and the other is offered the same three choices.</p>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
 ${rulesSection}
 
 ${processSection}
+
+${reportsSection(model)}
 
   <section id="how-it-was-built">
     <h2>How this application was built</h2>
     <p>It was generated from a single model file &mdash; a Mermaid document describing the records, the rules and the processes above. The generator read that file and wrote the database schema, the API, the screens and this manual from it.</p>
     <p>The same model produces two applications, and this is the <b>${options.stack === "browser" ? "browser build</b>: a runtime that boots in a tab with no install and no build step, with PostgreSQL compiled to WebAssembly underneath it" : "deployable build</b>: NestJS and TanStack Start source you can read, edit and deploy, with a <code>docker-compose.yml</code> that brings up PostgreSQL, the API and the web front end together"}.</p>
     <p>Regenerating from an amended model rewrites all of it, this manual included. Nothing here is maintained by hand, which is why it cannot fall out of step with the application it describes.</p>
-    <p class="back"><a href="#top">Back to contents</a></p>
-  </section>
+      </section>
 
   <footer>
     ${escapeHtml(options.name)} ${escapeHtml(options.version)} &middot; ${model.entities.length} record types &middot; ${model.rules.length} rules &middot; ${model.workflows.length + model.sagas.length} processes
   </footer>
+</main>
 </div>
 </body>
 </html>
@@ -31586,27 +31787,6 @@ function reportsByTable(pack) {
   for (const chart of pack.charts)
     add(`Chart (${chart.chartType})`, chart.name, chart.queryKey);
   return byTable;
-}
-function referenceTargets(model, entity, declared) {
-  const declaredNames = new Set(declared.values());
-  const targets = new Map;
-  const unresolved = [];
-  for (const attribute of entity.attributes) {
-    if (!attribute.isForeignKey)
-      continue;
-    const target = referenceTarget(attribute.name, declared);
-    if (target && declaredNames.has(target))
-      targets.set(attribute.name, target);
-    else
-      unresolved.push(attribute.name);
-  }
-  const parents = model.relationships.filter((relationship) => relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany" || relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne").map((relationship) => relationship.targetEntity === entity.name ? relationship.sourceEntity : relationship.targetEntity);
-  const claimed = new Set(targets.values());
-  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
-  if (unresolved.length === 1 && unclaimed.length === 1) {
-    targets.set(unresolved[0], unclaimed[0]);
-  }
-  return targets;
 }
 function renderSkills(model, options) {
   const access = deriveAccess(model.rbac, {
@@ -32665,6 +32845,9 @@ var NO_LOG = {
   event() {}
 };
 
+// packages/generator/src/pipeline/parse-model.ts
+init_help();
+
 // packages/generator/src/parsers/category.parser.ts
 function slugifyCategory(name) {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
@@ -32782,6 +32965,7 @@ function resolveCategories(source, entityNames) {
 }
 
 // packages/generator/src/parsers/mermaid.parser.ts
+init_help();
 init_field_compute();
 init_field_properties();
 init_dictionary_directives();
@@ -32828,10 +33012,8 @@ class MermaidParser {
     const declaredEnums = new Map;
     const enumLabels = new Map;
     const enumBindings = [];
-    const fieldHelpText = [];
     const fieldComputed = [];
     const fieldLogic = [];
-    const entityHelpText = new Map;
     const entityIcons = new Map;
     const entityIdentifiers = new Map;
     const entityParents = new Map;
@@ -32853,18 +33035,12 @@ class MermaidParser {
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding)
           enumBindings.push(binding);
-        const fieldHelp = this.parseFieldHelpDirective(trimmed);
-        if (fieldHelp)
-          fieldHelpText.push(fieldHelp);
         const logic = this.parseFieldLogicDirective(trimmed);
         if (logic)
           fieldLogic.push(logic);
         const computed = this.parseFieldComputeDirective(trimmed);
         if (computed)
           fieldComputed.push(computed);
-        const entityHelp = this.parseEntityHelpDirective(trimmed);
-        if (entityHelp)
-          entityHelpText.set(entityHelp.entity, entityHelp.help);
         const entityIcon = this.parseEntityIconDirective(trimmed);
         if (entityIcon)
           entityIcons.set(entityIcon.entity, entityIcon.icon);
@@ -32914,7 +33090,7 @@ class MermaidParser {
       entities.push(this.completeEntity(currentEntity, currentAttributes));
     }
     this.attachIndexes(entities, declaredIndexes);
-    this.attachHelp(entities, fieldHelpText, entityHelpText);
+    this.attachHelp(entities, readHelp(normalizedContent));
     this.attachFieldLogic(entities, fieldLogic);
     this.attachIcons(entities, entityIcons);
     this.attachIdentifiers(entities, entityIdentifiers);
@@ -32928,16 +33104,19 @@ class MermaidParser {
     });
     return { entities, relationships, enums };
   }
-  attachHelp(entities, fieldHelp, entityHelp) {
-    for (const [name, help] of entityHelp) {
-      const entity = entities.find((candidate) => candidate.name === name);
-      if (entity)
+  attachHelp(entities, written) {
+    for (const entity of entities) {
+      const help = written.entities.get(entity.name)?.text;
+      if (help)
         entity.description = help;
-    }
-    for (const { entity: name, column, help } of fieldHelp) {
-      const attribute = entities.find((candidate) => candidate.name === name)?.attributes.find((candidate) => candidate.name === column);
-      if (attribute)
-        attribute.description = help;
+      const tab = written.tabs.get(entity.name)?.text;
+      if (tab)
+        entity.tabHelp = tab;
+      for (const attribute of entity.attributes) {
+        const field = written.fields.get(`${entity.name}.${attribute.name}`)?.text;
+        if (field)
+          attribute.description = field;
+      }
     }
   }
   attachIcons(entities, icons) {
@@ -33028,13 +33207,6 @@ class MermaidParser {
     if (!match?.[1] || !match[2] || !match[3])
       return null;
     return { entity: match[1], column: match[2], enumName: match[3] };
-  }
-  parseFieldHelpDirective(line) {
-    const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+help\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2] || !match[3])
-      return null;
-    const help = match[3].trim();
-    return help ? { entity: match[1], column: match[2], help } : null;
   }
   parseFieldLogicDirective(line) {
     const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+(display|readonly|mandatory)\s*:\s*(.+)$/);
@@ -33161,13 +33333,6 @@ class MermaidParser {
       else
         attribute.mandatoryLogic = expression;
     }
-  }
-  parseEntityHelpDirective(line) {
-    const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2])
-      return null;
-    const help = match[2].trim();
-    return help ? { entity: match[1], help } : null;
   }
   parseEntityIconDirective(line) {
     const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+icon\s*:\s*(.+)$/);
@@ -34063,6 +34228,7 @@ function parseModel(sources) {
     rbac,
     reports,
     dashboards,
+    applicationHelp: readHelp(joined).application,
     config: application.config
   };
 }
@@ -34113,7 +34279,7 @@ function buildGeneratorOptions(model, settings) {
     compiledSagas: model.sagas,
     compiledRbac: model.rbac,
     compiledReports: model.reports,
-    modelConfig: model.config,
+    modelConfig: model.applicationHelp ? { ...model.config, APP_HELP: model.applicationHelp } : model.config,
     reportingPack: buildReportingPack(model, {
       projectName: settings.projectName,
       projectDescription: settings.projectDescription,

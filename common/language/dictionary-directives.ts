@@ -7,6 +7,7 @@
  *   %%tab Admission where: status=notEquals:cancelled
  *   %%tab AuditEntry readOnly: true
  *   %%tab Payment insert: false
+ *   %%tab Payment help: Where money received is recorded against an invoice.
  *   %%role billing_clerk help: Raises invoices and records payments at the front desk.
  *   %%role chief_medical_officer master: true
  *   %%config CHAT_ENABLED: false
@@ -35,7 +36,7 @@
 // %%tab
 // ---------------------------------------------------------------------------
 
-export const TAB_KEYS = ["order", "where", "readOnly", "insert"] as const;
+export const TAB_KEYS = ["order", "where", "readOnly", "insert", "help"] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
 export interface TabSettings {
@@ -47,6 +48,8 @@ export interface TabSettings {
   readOnly?: boolean;
   /** sys_tab.is_insert_record — false: every create refused (403). */
   insert?: boolean;
+  /** sys_tab.help — written by `help.ts`, which reads every paragraph. */
+  help?: string;
 }
 
 export interface TabLine {
@@ -161,8 +164,8 @@ export function readTabValue(
   key: string,
   raw: string
 ): { ok: true; value: string | boolean } | { ok: false; reason: string } {
-  if (key === "order" || key === "where") {
-    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  if (key === "order" || key === "where" || key === "help") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a value` };
   }
   if (key === "readOnly" || key === "insert") {
     const bool = readBoolean(raw);

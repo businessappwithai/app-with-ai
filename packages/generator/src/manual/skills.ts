@@ -44,7 +44,7 @@ import {
   controlFor,
   declaredNames,
   manualDictionary,
-  referenceTarget,
+  referenceTargets,
   title,
 } from "./index";
 
@@ -114,49 +114,6 @@ function reportsByTable(pack: ReportingPack | null): Map<string, string[]> {
   for (const report of pack.reports) add("Report", report.name, report.queryKey);
   for (const chart of pack.charts) add(`Chart (${chart.chartType})`, chart.name, chart.queryKey);
   return byTable;
-}
-
-/**
- * The entity each reference column points at.
- *
- * A column named after its parent (`party_id`) resolves by name. One that is not
- * (`owner_id`, whose parent is `User`) cannot be resolved that way, and the
- * parsed relationship's `foreignKey` is not reliable either (it reads `user_id`
- * there). So a column left unresolved is paired with the parent no other column
- * claimed — when exactly one of each is left. Anything still ambiguous is left
- * unresolved rather than guessed.
- */
-function referenceTargets(
-  model: ParsedModel,
-  entity: Entity,
-  declared: Map<string, string>
-): Map<string, string> {
-  const declaredNames = new Set(declared.values());
-  const targets = new Map<string, string>();
-  const unresolved: string[] = [];
-  for (const attribute of entity.attributes) {
-    if (!attribute.isForeignKey) continue;
-    const target = referenceTarget(attribute.name, declared);
-    if (target && declaredNames.has(target)) targets.set(attribute.name, target);
-    else unresolved.push(attribute.name);
-  }
-  const parents = model.relationships
-    .filter(
-      (relationship) =>
-        (relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany") ||
-        (relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne")
-    )
-    .map((relationship) =>
-      relationship.targetEntity === entity.name
-        ? relationship.sourceEntity
-        : relationship.targetEntity
-    );
-  const claimed = new Set(targets.values());
-  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
-  if (unresolved.length === 1 && unclaimed.length === 1) {
-    targets.set(unresolved[0] as string, unclaimed[0] as string);
-  }
-  return targets;
 }
 
 /**

@@ -30,6 +30,7 @@ import {
   storedLanguages,
   storedTranslations,
   writeStoredTranslations,
+  syncHelpTranslations,
 } from "../../common/i18n-translations";
 import { getLogger } from "../../common/logging/logger.service";
 import { forgetWords, haveWords, say } from "../../common/say";
@@ -247,7 +248,9 @@ export class I18nCatalogueService implements OnModuleInit {
     this.checkedAt = Date.now();
     const rows = await readDictionary(this.db);
     const derived = JSON.stringify(buildCatalogue(rows, this.lifecycles.effective()));
-    if (derived !== this.derived) await this.refresh();
+    if (derived === this.derived) return;
+    await this.refresh();
+    await syncHelpTranslations(this.db, this.root);
   }
 
   /** The default language and every one the database holds. */
@@ -659,6 +662,8 @@ function audienceOf(rows: DictionaryRows, flows: Record<string, LifecycleStates>
     if (row.key) out.set(row.key, table ? [table] : null);
   }
   for (const row of [...rows.categories, ...rows.values]) if (row.key) out.set(row.key, []);
+  // The application's own help, which everybody who is signed in may read.
+  out.set("application", []);
   for (const [table, flow] of Object.entries(flows)) {
     out.set(reopenKey(table), [table]);
     for (const state of flow.values) out.set(stateKey(table, state), [table]);

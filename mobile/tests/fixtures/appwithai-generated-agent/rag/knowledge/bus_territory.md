@@ -1,6 +1,6 @@
 # Territory
 
-A slice of the market — a region, a country, a company-size band — that accounts are assigned to.
+A slice of the market — a region, a country, a company-size band — that accounts are assigned to. Define one when the business decides that a distinct market needs its own accountable person, giving its region, country where it applies and the range of company sizes it is meant to take.
 
 ## Finding one
 A Territory is known by **Name**. Ask to find Territory and give that value, then open the match.
@@ -10,9 +10,9 @@ Opened in the **Territory** window, on the **Territory** tab.
 
 ### Territory — The patch of the market this territory covers and the manager accounts in it report to.
 - **Name**, Text, required — What this territory is called when an account is assigned to it.
-- **Manager**, Lookup, points at another record (see Related records) — The user accountable for everything in this territory.
-- **Region**, Text, required — The geography this territory covers.
-- **Country Code**, Text — The ISO country code, when the territory is a single country.
+- **Manager**, Lookup, points at another record (see Related records) — The user accountable for everything in this territory. Questions about which account belongs where are settled by this person.
+- **Region**, Text, required — The geography this territory covers. Account coverage and territory reports are read by this value.
+- **Country Code**, Text — The ISO country code, when the territory is a single country. Leave it empty when the territory covers several countries or a whole region.
 - **Is Active**, Yes / No, required — Clear this to stop new accounts being assigned here without disturbing the ones already in it.
 
 ### Account size — The band of company sizes routed here — accounts outside it belong to another territory.

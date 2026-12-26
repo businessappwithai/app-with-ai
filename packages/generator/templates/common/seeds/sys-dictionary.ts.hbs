@@ -57,6 +57,8 @@ interface HelpEntity {
   columns: HelpColumn[];
   /** `%%entity <E> help:` — what the modeller said this entity is for. */
   help?: string;
+  /** `%%tab <E> help:` — what a person does on the tab. */
+  tabHelp?: string;
 }
 
 /** Columns the framework maintains; never described as user input. */
@@ -184,8 +186,7 @@ function tabHelpText(entity: HelpEntity): string {
   const required = entity.columns.filter((c) => c.isMandatory && !isAuditColumn(c));
   const lookups = entity.columns.filter((c) => c.fkTarget);
   const sentences: string[] = [];
-
-  if (entity.help) sentences.push(entity.help);
+  const written = entity.tabHelp ?? entity.help;
 
   sentences.push(
     `Shows one ${label} at a time. Fields are grouped: General carries the identifying fields and Details ` +
@@ -207,7 +208,8 @@ function tabHelpText(entity: HelpEntity): string {
     `Any field showing a ? beside its label has help of its own; click it for the rules that apply there.`,
   );
 
-  return sentences.join(' ');
+  const derived = sentences.join(' ');
+  return written ? `${written}\n\n${derived}` : derived;
 }
 
 function fieldTypeSentence(entity: HelpEntity, col: HelpColumn): string {
@@ -322,6 +324,7 @@ const dictionaryHelpEntities: HelpEntity[] = [
     tableName: '{{tableName}}',
     stem: '{{snakeCase name}}',
     {{#if description}}help: {{tsString description}},
+    {{/if}}{{#if tabHelp}}tabHelp: {{tsString tabHelp}},
     {{/if}}columns: [
       {{#each attributes}}
       { columnName: '{{columnName}}', displayName: '{{displayName}}', type: '{{type}}', isMandatory: {{#if (or (eq columnName 'created_at') (eq columnName 'updated_at') (eq columnName 'deleted_at'))}}false{{else}}{{#if required}}true{{else}}false{{/if}}{{/if}}, isUnique: {{#if unique}}true{{else}}false{{/if}}, isForeignKey: {{#if isForeignKey}}true{{else}}false{{/if}}{{#if maxLength}}, maxLength: {{maxLength}}{{/if}}{{#if description}}, help: {{tsString description}}{{/if}} },

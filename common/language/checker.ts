@@ -22,6 +22,7 @@
  *   2  bad invocation / file not found
  */
 
+import { type ModelHelp, readHelp } from "./help";
 import { MANAGED_REPORT_COLUMNS, reportOutputs } from "./report-aliases";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -176,6 +177,9 @@ function withoutOtherTables(sql: string, table: string, column: string): string 
   }
   return rest;
 }
+
+/** The fewest words a help text is worked from, by what it explains (EML645-EML648). */
+export const HELP_WORDS = { application: 80, window: 50, tab: 30, field: 12 } as const;
 
 class SourceIndex {
   private lines: string[];
@@ -477,6 +481,7 @@ class CheckEngine {
     "entity",
     "stack",
     "description",
+    "help",
     "languages",
   ]);
   private validWorkflowKinds = new Set(["hook", "state", "saga"]);
@@ -2683,23 +2688,72 @@ class CheckEngine {
     return undefined;
   }
 
+  /*
+   * EML645-EML648: help that is there but too slight to be worked from. A
+   * reader of the application has nothing but this text, so a window wants
+   * what its records are, when one is made and how it is worked.
+   */
+  private checkHelpDepth(written: ModelHelp): void {
+    const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+    const note = (code: string, message: string, line: number | undefined, hint: string) =>
+      this.info(code, message, { line, hint });
+
+    if (this.model.entities.length === 0) return;
+    if (!written.application || words(written.application) < HELP_WORDS.application) {
+      note(
+        "EML645",
+        `The application has no %%meta help: of ${HELP_WORDS.application} words or more.`,
+        undefined,
+        "Add `%%meta help: …` lines: what the business does, who works in the application, how work moves through it."
+      );
+    }
+    for (const entity of this.model.entities) {
+      const window = written.entities.get(entity.name);
+      if (window && words(window.text) < HELP_WORDS.window) {
+        note(
+          "EML646",
+          `%%entity ${entity.name} help: is under ${HELP_WORDS.window} words.`,
+          window.line,
+          "Add further `%%entity … help:` lines: what a record is, when one is made and by whom, how it is worked, what depends on it."
+        );
+      }
+      const tab = written.tabs.get(entity.name);
+      if (!tab || words(tab.text) < HELP_WORDS.tab) {
+        note(
+          "EML648",
+          `${entity.name} has no %%tab help: of ${HELP_WORDS.tab} words or more.`,
+          tab?.line ?? window?.line,
+          `Add \`%%tab ${entity.name} help: …\`: what a person does on this tab, in what order, and what to check before saving.`
+        );
+      }
+      const slight = entity.attributes
+        .filter((a) => !a.isPrimaryKey && !MANAGED_COLUMN_NAMES.has(a.name.toLowerCase()))
+        .filter((a) => {
+          const field = written.fields.get(`${entity.name}.${a.name}`);
+          return field && words(field.text) < HELP_WORDS.field;
+        })
+        .map((a) => a.name);
+      if (slight.length > 0) {
+        note(
+          "EML647",
+          `${entity.name} has ${slight.length} %%field help: under ${HELP_WORDS.field} words: ${slight.slice(0, 6).join(", ")}${slight.length > 6 ? ", …" : ""}.`,
+          window?.line,
+          "Say what is expected in the field, why it matters in this business, and what reads it."
+        );
+      }
+    }
+  }
+
   private checkHelpText(): void {
     /* The columns the generator adds itself. A model does not describe them —
        EML103 reports declaring one at all — so they are not counted as missing
        help. `id` is the exception the set already handles: a declared primary
        key is the model's own. */
 
-    const entityHelp = new Map<string, { text: string; line: number }>();
-    const fieldHelp = new Map<string, { text: string; line: number }>();
-
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2]) entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2]) fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
+    const written = readHelp(this.src.text());
+    const entityHelp = written.entities;
+    const fieldHelp = written.fields;
+    this.checkHelpDepth(written);
 
     for (const entity of this.model.entities) {
       const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));

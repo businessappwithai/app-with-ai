@@ -210,33 +210,54 @@ else says what choosing one does.
 
 #### 3.7.5 Help — the only explanation the application has
 
-`sys_table.description`, `sys_column.description` and `sys_field_group.description`
-each have exactly one source — the `help:` you write — and they are what every
-field's `?` shows, the sentence under every section heading, and the whole of the
-generated manual's prose:
+The person using the application has no other manual. Write help as the domain
+expert explaining the work to a new colleague: the business words, the reason, the
+sequence, the consequence. It is written in the model, at four levels, and each
+level has its own directive:
+
+| Level | Written as | Shown | Fewest words | Code |
+|---|---|---|---|---|
+| Application | `%%meta help:` | the `?` on the dashboard; opens the manual | 80 | `EML645` |
+| Window | `%%entity <E> help:` | the window's `?`; its chapter of the manual | 50 | `EML646` (`EML152` none) |
+| Tab | `%%tab <E> help:` | the window's `?` under Tabs; "Working on the tab" | 30 | `EML648` |
+| Field | `%%field <E>.<c> help:` | the field's `?` and the line under it; the manual's field reference | 12 | `EML647` (`EML153` none) |
+
+**A line is a paragraph.** Each of the four may be written on several lines, in the
+order they are to be read. One sentence is a label, not an explanation.
 
 ```
-%%entity Contact help: A person at an account. Deals and cases hang off the contact you actually deal with.
-%%field Contact.account_id help: The company this person works for. Leave empty for a personal contact.
-%%field Contact.owner_id help: The salesperson responsible. Reassign when the territory changes.
+%%meta help: This application runs sales and support for a business that sells by subscription. Sales staff move a lead into an account and a deal, support staff work the cases that account raises, and finance bills what the deal agreed.
+%%meta help: Work starts from the account. Contacts, deals, contracts and cases all hang from it, so an account entered twice splits a customer's history in two.
+%%entity Contact help: A person at a customer or prospect who the business actually speaks to. One is added the first time somebody is named in a conversation, a lead conversion or a support request.
+%%entity Contact help: Deals and cases are recorded against the contact who is dealt with, not only the account, so keep the job title and the consent choices current. Do not use a contact for a whole company: that is the account.
+%%tab Contact help: Search the list by name or email before pressing New, because duplicates split the history. Choose the account first, then fill in how to reach the person and what they have agreed to receive.
+%%field Contact.account_id help: The company this person works for. Leave it empty only for a private individual who buys on their own account.
+%%field Contact.owner_id help: The salesperson answerable for the relationship. Reassign it when territories change, or follow-ups go to someone who has left.
 %%section entity: Contact; name: Consent; help: What the person has said they do not want; campaigns must honour both.; rows: email_opt_out, do_not_call
 ```
 
 **Cover every entity, every column but the primary key, and every section —
-without exception**, including the self-evident ones. The bar is *say something
-the name does not*:
+without exception**, including the self-evident ones. Say something the name does
+not:
 
 | Subject | Say | Not |
 |---|---|---|
-| An entity | what the record is for in this business, when one comes into existence, and what it must not be confused with | `A contact record.` |
-| A column | why the value matters, what is expected in it, what reads it downstream | `The contact's email.` |
+| The application | what the business does, who works in it in which role, how work moves from the first record to the last, what to get right first | `A CRM system.` |
+| A window | what a record is, when one is made and by whom, how it moves and finishes, what hangs from it, what it must not be confused with | `A contact record.` |
+| A tab | what a person does here, in what order, what to check before saving, which buttons come next | `The contact tab.` |
+| A column | what is expected, why it matters in this business, what reads it downstream | `The contact's email.` |
 | A reference | what the reference is *for* — `The ward this bed stands in` | `The ward id.` |
-| An enum-bound column | what each value means — for a state field, which recorded fact moves a record into it, since only the workflows set it | `The status.` |
+| An enum-bound column | what each value means — for a state field, which button moves a record into it | `The status.` |
 | A section | what the person filling it in is doing there, and when it is complete | `Contact fields.` |
 
-`EML152` reports an entity with no help, `EML153` names the columns of an entity
-that have none, `EML177` a section with none, and `EML151` help that restates its
-own subject — which is what help written to satisfy a coverage check looks like.
+Write only what is true of this model: name the buttons its state machine draws,
+the rules it declares and the records it relates. Never invent a policy, a figure
+or a step the model does not hold.
+
+`EML177` reports a section with no help, and `EML151` help that restates its own
+subject. `EML645`–`EML648` are notes, and a model is not delivered while any stands.
+Every sentence of all four levels is translated for each declared language
+(`EML693`).
 
 #### 3.7.6 Form layout — sections of two-column rows (mandatory)
 
@@ -330,12 +351,13 @@ Fields without regenerating, which is the point of the dictionary being data.
 #### 3.7.7 The manual, and the rest of what is derived
 
 **The generated manual is the second reader of everything above.** Generation
-writes `manual.html` beside the application — a section per entity with every
-field's control type, constraints, enumerated values and help, then **where it
+writes `manual.html` beside the application — the application help, a chapter per
+window with its window help, tab help and every field's control type, choices and
+help, then **where it
 appears**: the window, the tab, the sections with their help, and every field
 with its section and place (`row 2, right`, `row 3, full width`) — then the
 entity's relationships, state machine, rules and the roles that may see it. It can
-only report the help you wrote: where a column has none it prints a dash.
+only report the help you wrote: where there is none it says so.
 
 The rest of the dictionary follows the same way: `%%index` becomes real indexes,
 and `%%category` (§3.6) becomes the dashboard grouping — a model that declares

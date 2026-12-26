@@ -19,6 +19,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { APP_NAME } from "@/lib/app-meta";
 import { useLabels } from "@/lib/labels";
+import { HelpButton, HelpText } from "@/components/help/help-toaster";
 import { localizeDashboard } from "@/lib/localize-dashboard";
 import { entityPath } from "@/lib/utils";
 import { ADMIN_PAGES } from '@/components/admin/admin-pages';
@@ -48,6 +49,26 @@ interface CategoryGroup {
   icon: string | null;
   color: string | null;
   entities: TableMetadata[];
+}
+
+/** The `?` for the application itself: what it is for and how work moves through it. */
+function ApplicationHelp() {
+  const labels = useLabels();
+  const { data } = useQuery({
+    queryKey: ['app-info'],
+    queryFn: () => apiClient.get<{ help: string }>('/sys/app-info'),
+  });
+  const help = labels.text('application', 'help', data?.help);
+  if (!help) return null;
+  return (
+    <div className="flex items-center justify-end">
+      <HelpButton
+        size="md"
+        label={APP_NAME}
+        topic={{ key: 'application', title: APP_NAME, body: <HelpText>{help}</HelpText> }}
+      />
+    </div>
+  );
 }
 
 /**
@@ -275,6 +296,7 @@ function DashboardPage() {
 
       <div className="container-swiss py-8 space-y-10">
         <h1 className="sr-only">{t('common.dashboard')}</h1>
+        <ApplicationHelp />
         {/* The card filter. Its own control on the page rather than chrome in
             a header, because that is what it is: it narrows what is shown
             below and means nothing anywhere else in the application. */}

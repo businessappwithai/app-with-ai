@@ -35,6 +35,60 @@ var init_node_path = __esm(() => {
 var fileURLToPath = (url) => String(url).replace(/^file:\/\//, "");
 var init_node_url = () => {};
 
+// common/language/help.ts
+function add(map, key, text, line) {
+  const known = map.get(key);
+  if (known)
+    known.text = `${known.text}
+
+${text}`;
+  else
+    map.set(key, { text, line });
+}
+function readHelp(source) {
+  const application = [];
+  const entities = new Map;
+  const tabs = new Map;
+  const fields = new Map;
+  for (const [index, text] of source.split(`
+`).entries()) {
+    const line = index + 1;
+    let found = APPLICATION.exec(text);
+    if (found) {
+      application.push(found[1]);
+      continue;
+    }
+    found = ENTITY.exec(text);
+    if (found) {
+      add(entities, found[1], found[2], line);
+      continue;
+    }
+    found = TAB.exec(text);
+    if (found) {
+      add(tabs, found[1], found[2], line);
+      continue;
+    }
+    found = FIELD.exec(text);
+    if (found)
+      add(fields, found[1], found[2], line);
+  }
+  return {
+    application: application.length > 0 ? application.join(`
+
+`) : undefined,
+    entities,
+    tabs,
+    fields
+  };
+}
+var APPLICATION, ENTITY, TAB, FIELD;
+var init_help = __esm(() => {
+  APPLICATION = /^\s*%%meta\s+help\s*:\s*(.+?)\s*$/;
+  ENTITY = /^\s*%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+?)\s*$/;
+  TAB = /^\s*%%tab\s+([A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+  FIELD = /^\s*%%field\s+([A-Za-z_]\w*\.[A-Za-z_]\w*)\s+help\s*:\s*(.+?)\s*$/;
+});
+
 // common/language/report-aliases.ts
 function sqlTokens(sql) {
   const tokens = [];
@@ -368,6 +422,11 @@ function sentences(text) {
 }
 function modelHelpSentences(source, model) {
   const texts = [];
+  const written = readHelp(source);
+  if (written.application)
+    texts.push(written.application);
+  for (const tab of written.tabs.values())
+    texts.push(tab.text);
   for (const entity of model.entities) {
     if (entity.help)
       texts.push(entity.help);
@@ -380,7 +439,7 @@ function modelHelpSentences(source, model) {
     if (section.help)
       texts.push(section.help);
   }
-  return new Set(texts.flatMap(sentences));
+  return new Set(texts.flatMap((text) => text.split(/\n{2,}/).flatMap(sentences)));
 }
 function untranslatedHelp(language, required, translations) {
   const known = translations.help[language] ?? {};
@@ -460,6 +519,7 @@ function readTranslations(source) {
 }
 var LANGUAGE, DIRECTIVE2, HELP, DECLARED, SYSTEM_LABELS, MANAGED_COLUMNS, SHIPPED_LANGUAGES, BOUNDARY;
 var init_translations = __esm(() => {
+  init_help();
   init_sections();
   LANGUAGE = /^[a-z]{2,3}(-[A-Za-z]{2}|-[A-Z][a-z]{3})?$/;
   DIRECTIVE2 = /^\s*%%translate\b(.*)$/;
@@ -579,8 +639,8 @@ function whereClauseProblems(clause, columns) {
   return problems;
 }
 function readTabValue(key, raw) {
-  if (key === "order" || key === "where") {
-    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  if (key === "order" || key === "where" || key === "help") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a value` };
   }
   if (key === "readOnly" || key === "insert") {
     const bool = readBoolean(raw);
@@ -689,7 +749,7 @@ function readBoolean(raw) {
 }
 var TAB_KEYS, TAB_LINE, WHERE_OPERATORS, OPERATOR_SET, ROLE_KEYS, ROLE_LINE, CONFIG_KEYS, SECRET_WORDS, CONFIG_LINE, ENTITY_MOBILE_LINE;
 var init_dictionary_directives = __esm(() => {
-  TAB_KEYS = ["order", "where", "readOnly", "insert"];
+  TAB_KEYS = ["order", "where", "readOnly", "insert", "help"];
   TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
   WHERE_OPERATORS = [
     "equals",
@@ -3392,6 +3452,7 @@ class CheckEngine {
     "entity",
     "stack",
     "description",
+    "help",
     "languages"
   ]);
   validWorkflowKinds = new Set(["hook", "state", "saga"]);
@@ -4792,19 +4853,37 @@ class CheckEngine {
     }
     return;
   }
+  checkHelpDepth(written) {
+    const words = (text) => text.split(/\s+/).filter(Boolean).length;
+    const note = (code, message, line, hint) => this.info(code, message, { line, hint });
+    if (this.model.entities.length === 0)
+      return;
+    if (!written.application || words(written.application) < HELP_WORDS.application) {
+      note("EML645", `The application has no %%meta help: of ${HELP_WORDS.application} words or more.`, undefined, "Add `%%meta help: …` lines: what the business does, who works in the application, how work moves through it.");
+    }
+    for (const entity of this.model.entities) {
+      const window = written.entities.get(entity.name);
+      if (window && words(window.text) < HELP_WORDS.window) {
+        note("EML646", `%%entity ${entity.name} help: is under ${HELP_WORDS.window} words.`, window.line, "Add further `%%entity … help:` lines: what a record is, when one is made and by whom, how it is worked, what depends on it.");
+      }
+      const tab = written.tabs.get(entity.name);
+      if (!tab || words(tab.text) < HELP_WORDS.tab) {
+        note("EML648", `${entity.name} has no %%tab help: of ${HELP_WORDS.tab} words or more.`, tab?.line ?? window?.line, `Add \`%%tab ${entity.name} help: …\`: what a person does on this tab, in what order, and what to check before saving.`);
+      }
+      const slight = entity.attributes.filter((a) => !a.isPrimaryKey && !MANAGED_COLUMN_NAMES.has(a.name.toLowerCase())).filter((a) => {
+        const field = written.fields.get(`${entity.name}.${a.name}`);
+        return field && words(field.text) < HELP_WORDS.field;
+      }).map((a) => a.name);
+      if (slight.length > 0) {
+        note("EML647", `${entity.name} has ${slight.length} %%field help: under ${HELP_WORDS.field} words: ${slight.slice(0, 6).join(", ")}${slight.length > 6 ? ", …" : ""}.`, window?.line, "Say what is expected in the field, why it matters in this business, and what reads it.");
+      }
+    }
+  }
   checkHelpText() {
-    const entityHelp = new Map;
-    const fieldHelp = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
+    const written = readHelp(this.src.text());
+    const entityHelp = written.entities;
+    const fieldHelp = written.fields;
+    this.checkHelpDepth(written);
     for (const entity of this.model.entities) {
       const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
       const help = entityHelp.get(entity.name);
@@ -6758,8 +6837,9 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
+  init_help();
   init_report_aliases();
   init_node_fs();
   init_node_path();
@@ -6777,6 +6857,7 @@ var init_checker = __esm(() => {
   init_move_facts();
   init_state_field();
   useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  HELP_WORDS = { application: 80, window: 50, tab: 30, field: 12 };
   LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
   MANAGED_COLUMN_NAMES = new Set([
     "version",
@@ -7812,6 +7893,12 @@ function readDocument(source) {
         const [, subject = "", rawKey = "", value = ""] = m;
         const key = rawKey === "description" ? "help" : rawKey;
         const label = squash(`${keyword} ${subject} ${key}`);
+        const before = key === "help" ? facts.get(label) : undefined;
+        if (before) {
+          before.value = `${before.value}
+${squash(value)}`;
+          return;
+        }
         add({
           id: label,
           kind: keyword,
@@ -8169,7 +8256,8 @@ function difference(baseSource, nextSource) {
     const now = next.facts.get(fact.id);
     if (!now)
       missing.push(fact);
-    else if (now.value !== fact.value && !(isHelp(fact) && now.value.includes(fact.value)))
+    else if (now.value !== fact.value && !(isHelp(fact) && fact.value.split(`
+`).every((paragraph) => now.value.includes(paragraph))))
       changed.push({ fact, now });
   }
   let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));
@@ -9858,18 +9946,19 @@ var appwithai_language_default = {
     reserved: [
       {
         keyword: "%%meta",
-        form: "%%meta <key>: <value>",
+        form: "%%meta <key>: <value>   |   %%meta help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/composer.ts (section classification and round-trip)",
           "packages/generator/src/eml (section extraction via composer)"
         ],
-        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack, help (the application help, one paragraph a line: sys_system.APP_HELP, the ? on the dashboard and the opening of the manual; EML645).",
         examples: [
           "%%meta name: CRM Core",
           "%%meta kind: rules",
           "%%meta entity: Order",
           "%%meta version: 1.0.0",
+          "%%meta help: Sales, delivery and support work in one place. An account is where every deal and case hangs.",
           "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
         ]
       },
@@ -10002,7 +10091,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%tab",
-        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false   |   %%tab <Entity> help: <paragraph>",
         status: "compiled",
         consumedBy: [
           "language/dictionary-directives.ts (the one reading)",
@@ -10011,12 +10100,13 @@ var appwithai_language_default = {
           "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
           "language/checker.ts (EML620-EML625)"
         ],
-        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins. help: is the exception: each help: line is one paragraph of sys_tab.help, the guidance for working on the tab (EML648).",
         examples: [
           "%%tab ADMISSION order: admitted_at DESC",
           "%%tab ADMISSION where: status=notEquals:CANCELLED",
           "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
+          "%%tab PAYMENT insert: false",
+          "%%tab PAYMENT help: Record money as it arrives, against the invoice it settles. Check the amount against the bank entry before saving."
         ],
         notes: {
           operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
@@ -10949,6 +11039,9 @@ globalThis.EMLChecker = {
   AUTO_FIXABLE,
   LANGUAGE_VERSION
 };
+// packages/generator/src/pipeline/parse-model.ts
+init_help();
+
 // packages/generator/src/hooks/index.ts
 var HOOK_TYPES = [
   "beforeCreate",
@@ -11212,6 +11305,9 @@ function resolveCategories(source, entityNames) {
   }
   return declared;
 }
+
+// packages/generator/src/parsers/mermaid.parser.ts
+init_help();
 // packages/core/src/utils/naming.ts
 function snakeCase2(str) {
   if (!str)
@@ -15267,10 +15363,8 @@ class MermaidParser {
     const declaredEnums = new Map;
     const enumLabels = new Map;
     const enumBindings = [];
-    const fieldHelpText = [];
     const fieldComputed = [];
     const fieldLogic = [];
-    const entityHelpText = new Map;
     const entityIcons = new Map;
     const entityIdentifiers = new Map;
     const entityParents = new Map;
@@ -15292,18 +15386,12 @@ class MermaidParser {
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding)
           enumBindings.push(binding);
-        const fieldHelp = this.parseFieldHelpDirective(trimmed);
-        if (fieldHelp)
-          fieldHelpText.push(fieldHelp);
         const logic = this.parseFieldLogicDirective(trimmed);
         if (logic)
           fieldLogic.push(logic);
         const computed = this.parseFieldComputeDirective(trimmed);
         if (computed)
           fieldComputed.push(computed);
-        const entityHelp = this.parseEntityHelpDirective(trimmed);
-        if (entityHelp)
-          entityHelpText.set(entityHelp.entity, entityHelp.help);
         const entityIcon = this.parseEntityIconDirective(trimmed);
         if (entityIcon)
           entityIcons.set(entityIcon.entity, entityIcon.icon);
@@ -15353,7 +15441,7 @@ class MermaidParser {
       entities.push(this.completeEntity(currentEntity, currentAttributes));
     }
     this.attachIndexes(entities, declaredIndexes);
-    this.attachHelp(entities, fieldHelpText, entityHelpText);
+    this.attachHelp(entities, readHelp(normalizedContent));
     this.attachFieldLogic(entities, fieldLogic);
     this.attachIcons(entities, entityIcons);
     this.attachIdentifiers(entities, entityIdentifiers);
@@ -15367,16 +15455,19 @@ class MermaidParser {
     });
     return { entities, relationships, enums };
   }
-  attachHelp(entities, fieldHelp, entityHelp) {
-    for (const [name, help] of entityHelp) {
-      const entity = entities.find((candidate) => candidate.name === name);
-      if (entity)
+  attachHelp(entities, written) {
+    for (const entity of entities) {
+      const help = written.entities.get(entity.name)?.text;
+      if (help)
         entity.description = help;
-    }
-    for (const { entity: name, column, help } of fieldHelp) {
-      const attribute = entities.find((candidate) => candidate.name === name)?.attributes.find((candidate) => candidate.name === column);
-      if (attribute)
-        attribute.description = help;
+      const tab = written.tabs.get(entity.name)?.text;
+      if (tab)
+        entity.tabHelp = tab;
+      for (const attribute of entity.attributes) {
+        const field = written.fields.get(`${entity.name}.${attribute.name}`)?.text;
+        if (field)
+          attribute.description = field;
+      }
     }
   }
   attachIcons(entities, icons) {
@@ -15467,13 +15558,6 @@ class MermaidParser {
     if (!match?.[1] || !match[2] || !match[3])
       return null;
     return { entity: match[1], column: match[2], enumName: match[3] };
-  }
-  parseFieldHelpDirective(line) {
-    const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+help\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2] || !match[3])
-      return null;
-    const help = match[3].trim();
-    return help ? { entity: match[1], column: match[2], help } : null;
   }
   parseFieldLogicDirective(line) {
     const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+(display|readonly|mandatory)\s*:\s*(.+)$/);
@@ -15600,13 +15684,6 @@ class MermaidParser {
       else
         attribute.mandatoryLogic = expression;
     }
-  }
-  parseEntityHelpDirective(line) {
-    const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+(?:help|description)\s*:\s*(.+)$/);
-    if (!match?.[1] || !match[2])
-      return null;
-    const help = match[2].trim();
-    return help ? { entity: match[1], help } : null;
   }
   parseEntityIconDirective(line) {
     const match = line.match(/^%%entity\s+([A-Za-z_]\w*)\s+icon\s*:\s*(.+)$/);
@@ -17125,6 +17202,7 @@ function parseModel(sources) {
     rbac,
     reports,
     dashboards,
+    applicationHelp: readHelp(joined).application,
     config: application.config
   };
 }

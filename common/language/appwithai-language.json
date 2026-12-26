@@ -1261,18 +1261,19 @@
     "reserved": [
       {
         "keyword": "%%meta",
-        "form": "%%meta <key>: <value>",
+        "form": "%%meta <key>: <value>   |   %%meta help: <paragraph>",
         "status": "compiled",
         "consumedBy": [
           "language/composer.ts (section classification and round-trip)",
           "packages/generator/src/eml (section extraction via composer)"
         ],
-        "purpose": "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        "purpose": "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack, help (the application help, one paragraph a line: sys_system.APP_HELP, the ? on the dashboard and the opening of the manual; EML645).",
         "examples": [
           "%%meta name: CRM Core",
           "%%meta kind: rules",
           "%%meta entity: Order",
           "%%meta version: 1.0.0",
+          "%%meta help: Sales, delivery and support work in one place. An account is where every deal and case hangs.",
           "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
         ]
       },
@@ -1405,7 +1406,7 @@
       },
       {
         "keyword": "%%tab",
-        "form": "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        "form": "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false   |   %%tab <Entity> help: <paragraph>",
         "status": "compiled",
         "consumedBy": [
           "language/dictionary-directives.ts (the one reading)",
@@ -1414,12 +1415,13 @@
           "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
           "language/checker.ts (EML620-EML625)"
         ],
-        "purpose": "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        "purpose": "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins. help: is the exception: each help: line is one paragraph of sys_tab.help, the guidance for working on the tab (EML648).",
         "examples": [
           "%%tab ADMISSION order: admitted_at DESC",
           "%%tab ADMISSION where: status=notEquals:CANCELLED",
           "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
+          "%%tab PAYMENT insert: false",
+          "%%tab PAYMENT help: Record money as it arrives, against the invoice it settles. Check the amount against the bank entry before saving."
         ],
         "notes": {
           "operators": "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",

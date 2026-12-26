@@ -72,7 +72,11 @@ export async function readDictionary(db: Kysely<any>): Promise<DictionaryRows> {
        WHERE l.sys_reference_id >= 1000
        ORDER BY l.sys_reference_id, l.value`),
   ]);
-  return { windows, tables, tabs, fields, groups, categories, values };
+  const { rows: help } = await sql<{ value: string | null }>`
+    SELECT config_value AS value FROM sys_system
+     WHERE config_key = 'APP_HELP' AND is_active`.execute(db);
+  const applicationHelp = help[0]?.value ?? null;
+  return { windows, tables, tabs, fields, groups, categories, values, applicationHelp };
 }
 
 /** Give every row without a key its key. */

@@ -50,9 +50,11 @@ export interface DictionaryRows {
   groups: Array<Row & { tabId: string }>;
   categories: Array<Row & { code: string }>;
   values: Array<Row & { list: string; value: string }>;
+  /** The APP_HELP setting: help for the application itself, filed as `application.help`. */
+  applicationHelp?: string | null;
 }
 
-export type RowKind = keyof DictionaryRows;
+export type RowKind = Exclude<keyof DictionaryRows, "applicationHelp">;
 
 /** What a status flow contributes: the values its column may hold. */
 export interface LifecycleStates {
@@ -219,6 +221,7 @@ export function buildCatalogue(
     }
   }
   for (const table of rows.tables) text(table.key, "about", table.description);
+  if (rows.applicationHelp?.trim()) out["application.help"] = { name: rows.applicationHelp };
   for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
     if (!lifecycle.hasMachine) continue;
     for (const state of lifecycle.values) {

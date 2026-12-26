@@ -11,11 +11,14 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { type Kysely, sql } from 'kysely';
 import {
+  buildCatalogue,
   DEFAULT_LOCALE,
   type LabelCatalogue,
   parseCatalogue,
   parseMessages,
 } from './i18n-catalogue';
+import { helpTranslator } from './i18n-help';
+import { readDictionary } from './i18n-store';
 
 export type Scope = 'dictionary' | 'ui' | 'api';
 const SCOPES: readonly Scope[] = ['dictionary', 'ui', 'api'];
@@ -165,4 +168,61 @@ export async function importTranslations(
     }
   }
   return { languages, texts };
+}
+
+/** A dictionary key that holds help rather than a label. */
+const HELP_KEY = /\.(help|description|about)$/;
+
+/**
+ * Every help text the dictionary holds, put into each language and stored in
+ * `sys_translation`, from the sentences and patterns in `i18n/<language>/help.json`
+ * and the labels already stored. A row somebody translated or cleared in the
+ * application is left as it is.
+ */
+export async function syncHelpTranslations(db: Kysely<any>, root: string): Promise<number> {
+  const english = buildCatalogue(await readDictionary(db));
+  const helps = Object.entries(english).filter(([key]) => HELP_KEY.test(key));
+  let written = 0;
+  for (const locale of await storedLanguages(db)) {
+    if (locale === DEFAULT_LOCALE) continue;
+    const file = path.join(root, locale, 'help.json');
+    const text = await fs.readFile(file, 'utf-8').catch(() => null);
+    if (text === null) continue;
+    let memory: Record<string, string>;
+    try {
+      memory = parseMessages(text);
+    } catch (error) {
+      console.warn(`✗ ${file} was not loaded: ${(error as Error).message}`);
+      continue;
+    }
+    const labels = new Map<string, string>();
+    for (const row of await storedTranslations(db, locale)) {
+      const own = english[row.key];
+      if (row.scope !== 'dictionary' || !own || !row.text || HELP_KEY.test(row.key)) continue;
+      labels.set(own.name.toLowerCase(), row.text);
+      if (own.plural && row.plural) labels.set(own.plural.toLowerCase(), row.plural);
+    }
+    const translate = helpTranslator(locale, memory, (word) => labels.get(word.toLowerCase()));
+    const values = [];
+    for (const [key, entry] of helps) {
+      const translated = translate(entry.name);
+      if (!translated) continue;
+      values.push(
+        sql`(${locale}, 'dictionary', ${key}, ${translated}, NULL, ${entry.name}, ${translated}, NULL)`,
+      );
+    }
+    const untouched = sql`(t.text IS NOT DISTINCT FROM t.delivered AND t.plural IS NOT DISTINCT FROM t.delivered_plural)`;
+    for (let at = 0; at < values.length; at += BATCH) {
+      await sql`
+        INSERT INTO sys_translation AS t
+          (locale, scope, i18n_key, text, plural, source, delivered, delivered_plural)
+        VALUES ${sql.join(values.slice(at, at + BATCH))}
+        ON CONFLICT (locale, scope, i18n_key) DO UPDATE
+           SET text = CASE WHEN ${untouched} THEN EXCLUDED.text ELSE t.text END,
+               source = CASE WHEN ${untouched} THEN EXCLUDED.source ELSE t.source END,
+               delivered = EXCLUDED.delivered`.execute(db);
+    }
+    written += values.length;
+  }
+  return written;
 }

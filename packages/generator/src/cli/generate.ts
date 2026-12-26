@@ -27,6 +27,7 @@ import { generateApplication, readModelSources } from "../pipeline";
 import { cliLogger } from "../pipeline/logger-port";
 import { compileRbac } from "../rbac";
 import { readApplicationDirectives } from "../../../../common/language/dictionary-directives";
+import { readHelp } from "../../../../common/language/help";
 import { compileDashboards, compileReports } from "../reports";
 import { compileRules } from "../rules";
 import { createDbTarget, readEnvFile } from "./setup-env";
@@ -825,6 +826,8 @@ program
           dashboards: compiledDashboards,
           // `%%config` — the same reading parseModel takes.
           config: application.config,
+          // `%%meta help:` — what the application is for, seeded as APP_HELP.
+          applicationHelp: readHelp(ruleSources.join("\n")).application,
         },
         stackOption,
         projectName: options.name,

@@ -1,6 +1,6 @@
 # Quote
 
-A priced, versioned offer to an account for one opportunity. A quote is what gets approved and sent.
+A priced, versioned offer to an account for one opportunity. A quote is what gets approved and sent. It is raised from an opportunity, submitted for approval, approved or rejected by a manager, then presented to the customer, who accepts it, renegotiates it or lets it expire. Open it to see what was offered, who approved it and until when the price holds.
 
 ## Finding one
 A Quote is known by **Name**. Ask to find Quote and give that value, then open the match.
@@ -9,25 +9,25 @@ A Quote is known by **Name**. Ask to find Quote and give that value, then open t
 Opened in the **Quote** window, on the **Quote** tab.
 
 ### Quote — Which quote this is, the deal and account it prices, where it stands, and how long it is valid.
-- **Quote Number**, Text, unique — The reference the customer will quote back at you. Unique.
+- **Quote Number**, Text, unique — The reference the customer will quote back at you. Unique. Never reuse a number, even for a quote that was rejected.
 - **Version Number**, Whole number, required — Which revision this is. A new version is raised rather than an old one edited.
 - **Name**, Text, required — A short title for this quote, so several versions can be told apart.
-- **Opportunity**, Lookup, required, points at Opportunity — The deal this quote prices.
-- **Account**, Lookup, required, points at Account — The company the quote is addressed to.
-- **Owner**, Lookup, required, points at another record (see Related records) — The user who raised this quote.
-- **Valid Until**, Date — The day this offer expires.
+- **Opportunity**, Lookup, required, points at Opportunity — The deal this quote prices. The quote is judged and reported as part of that deal.
+- **Account**, Lookup, required, points at Account — The company the quote is addressed to. It should be the same company as on the opportunity being priced.
+- **Owner**, Lookup, required, points at another record (see Related records) — The user who raised this quote. That person follows the customer until the quote is accepted or lapses.
+- **Valid Until**, Date — The day this offer expires. After it a presented quote can be marked as expired.
 
 ### Totals — What the customer is asked to pay — the lines' subtotal, the discount, tax, and the grand total.
-- **Subtotal**, Computed (read only), read only, Computed on screen, not stored: the total of Line Total over its Quote Line Item rows. — The line items added up, before discount and tax.
+- **Subtotal**, Computed (read only), read only, Computed on screen, not stored: the total of Line Total over its Quote Line Item rows. — The line items added up, before discount and tax. Check it against the lines before asking for approval.
 - **Discount Percent**, Amount — A discount across the whole quote. Past the approval threshold it needs a manager.
 - **Discount Amount**, Amount — The discount in money, where it was agreed as an amount rather than a percentage.
-- **Tax Amount**, Amount — Tax on the discounted subtotal.
+- **Tax Amount**, Amount — Tax on the discounted subtotal. Use the rate that applies where the customer is billed.
 - **Grand Total**, Computed (read only), read only, Computed on screen, not stored: = @subtotal@ - coalesce(@discount_amount@, 0) + coalesce(@tax_amount@, 0) — What the customer will actually pay: the line items, less the discount, plus tax.
 
 ### Approval — Who signed off a discount beyond a rep's authority, when, and on what grounds.
-- **Approved By Id**, Lookup, points at User — The manager who approved this quote's discount. Empty until one does.
-- **Approved At**, Date and time — When approval was given.
-- **Approval Notes**, Long text — What the approver said — the conditions, or why they refused.
+- **Approved By Id**, Lookup, points at User — The manager who approved this quote's discount. Empty until one does. It records who accepted responsibility for the price offered.
+- **Approved At**, Date and time — When approval was given. A quote presented to a customer should carry an approval date before the presentation.
+- **Approval Notes**, Long text — What the approver said — the conditions, or why they refused. The person who raised the quote reads it to know what to change.
 
 ### Progress — When this quote reached each status, stamped by the application as the record moves; the status itself is shown in the header.
 - **Rejected At**, Date and time — When this quote moved to rejected. Stamped by the application when the move is made; nobody types it.

@@ -12,6 +12,7 @@
  * from there had to change.
  */
 
+import { readHelp } from "../../../../common/language/help";
 import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
 import { extractRuleSections } from "../eml";
 import type { StackOption } from "../generators/stack-option";
@@ -66,6 +67,8 @@ export interface ParsedModel {
    * unknown settings are never here: the checker refuses them.
    */
   config: Record<string, string>;
+  /** `%%meta help:` — what the application is for, one paragraph a line. */
+  applicationHelp?: string;
 }
 
 export interface GenerationSettings {
@@ -275,6 +278,7 @@ export function parseModel(sources: string | string[]): ParsedModel {
     rbac,
     reports,
     dashboards,
+    applicationHelp: readHelp(joined).application,
     config: application.config,
   };
 }

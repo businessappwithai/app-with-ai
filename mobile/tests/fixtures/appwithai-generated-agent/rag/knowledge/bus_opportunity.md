@@ -1,6 +1,6 @@
 # Opportunity
 
-A deal in progress against an account, with an amount, a stage and a close date. The pipeline is the sum of these.
+A deal in progress against an account, with an amount, a stage and a close date. The pipeline is the sum of these. One is opened when a real buying need is identified, it advances from prospecting to negotiation only by its buttons, and it ends as closed won or closed lost, after which it is locked.
 
 ## Finding one
 An Opportunity is known by **Name**. Ask to find Opportunity and give that value, then open the match.
@@ -10,23 +10,23 @@ Opened in the **Opportunity** window, on the **Opportunity** tab.
 
 ### Deal — What is being sold, to which account and buyer, and who is selling it.
 - **Name**, Text, required — A short description of what is being bought, as it reads in the pipeline list.
-- **Owner**, Lookup, required, points at User — The user selling this deal.
-- **Account**, Lookup, required, points at Account — The company this deal is with.
-- **Contact**, Lookup, points at Contact — The person championing this deal inside the account.
+- **Owner**, Lookup, required, points at User — The user selling this deal. The pipeline and results of this deal are credited to that person.
+- **Account**, Lookup, required, points at Account — The company this deal is with. The deal appears in that account’s history and in its value.
+- **Contact**, Lookup, points at Contact — The person championing this deal inside the account. Choose someone who works at the account named on this deal.
 - **Description**, Long text — The detail — what they need, what you proposed, what is still open.
 
 ### Value — What the deal is worth and in which currency — the figure the forecast adds up.
 - **Amount**, Amount — The value of this deal. It should agree with its line items.
-- **Currency Code**, Text, required — The currency the amount is in.
+- **Currency Code**, Text, required — The currency the amount is in. Use the same currency for the amount and every line of the deal.
 
 ### Pipeline — How far the deal has got and when it is expected to close; probability and forecast follow from the stage.
 - **Probability**, Whole number — The 0-100 chance of winning. The forecasting rule derives it from the stage.
 - **Forecast Category**, Choice, one of Pipeline, Best case, Commit, Closed, Omitted — Which forecast bucket this deal falls in — pipeline, best case, commit.
 - **Expected Close Date**, Date — When you expect to win it. Moving this date is the single most watched change on a deal.
-- **Next Step**, Text — The one thing that has to happen next, and by when.
+- **Next Step**, Text — The one thing that has to happen next, and by when. Rewrite it after every meeting so a stalled deal is visible at once.
 
 ### Origin — Where the deal came from, so marketing is credited with what it produced.
-- **Lead Source**, Choice, one of Web, Inbound call, Referral, Event, Partner, Outbound, Advertisement — Where the deal originally came from.
+- **Lead Source**, Choice, one of Web, Inbound call, Referral, Event, Partner, Outbound, Advertisement — Where the deal originally came from. It shows which channels actually produce revenue.
 - **Campaign**, Lookup, points at Campaign — The campaign this deal can be attributed to, where there is one.
 
 ### Outcome — When the deal closed and, if it was lost, the reason — what the win-loss review is built on.
