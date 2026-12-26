@@ -1762,52 +1762,55 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrderDiagnosis.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrderDiagnosis.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrderDiagnosis.update
-%%entity ReturnOrder help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit.
+%%entity ReturnOrder help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. The lines show what was expected and received and what is to happen to each item.
+%%tab ReturnOrder help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives.
 %%entity ReturnOrder icon: PackageOpen
 %%entity ReturnOrder identifier: account_id, asset_id
-%%field ReturnOrder.id help: System identifier for this return order; use the business name or number in searches.
-%%field ReturnOrder.account_id help: Customer or partner sending the return.
-%%field ReturnOrder.asset_id help: Serialized asset being returned when applicable.
+%%field ReturnOrder.id help: The application assigns this value to identify the Return Order record and never changes it. Find and quote the record by its business name or number instead.
+%%field ReturnOrder.account_id help: Customer or partner sending the return. The return is listed on that account.
+%%field ReturnOrder.asset_id help: Serialized asset being returned when applicable. Leave it empty for unserialised goods.
 %%field ReturnOrder.status enum: ReturnStatus
-%%field ReturnOrder.status help: Lifecycle position controlled by return action buttons.
-%%field ReturnOrder.return_number help: Reference printed on labels and receiving documents.
-%%field ReturnOrder.reason help: Business and technical reason the return was authorised.
-%%field ReturnOrder.expected_on help: Date the depot expects to receive the item.
-%%field ReturnOrder.received_on help: Date receiving accepted custody of the item.
-%%section entity: ReturnOrder; name: Return Order; help: Record the business facts employees need to create, review, and act on this return order.; rows: account_id, asset_id | return_number, reason | expected_on, received_on
+%%field ReturnOrder.status help: Lifecycle position controlled by return action buttons. The buttons move it from authorised to closed.
+%%field ReturnOrder.return_number help: Reference printed on labels and receiving documents. Ask the sender to write it on the parcel.
+%%field ReturnOrder.reason help: Business and technical reason the return was authorised. It decides how the depot treats the goods.
+%%field ReturnOrder.expected_on help: Date the depot expects to receive the item. The depot plans bench time around it.
+%%field ReturnOrder.received_on help: Date receiving accepted custody of the item. Leave it empty until it is in the building.
+%%section entity: ReturnOrder; name: Return Order; help: Who returns what, under which number, why and when it arrived.; rows: account_id, asset_id | return_number, reason | expected_on, received_on
 %%index ReturnOrder(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrder.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrder.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrder.update
-%%entity ReturnOrderLine help: A product, serial, quantity, and disposition line received or expected within a return order.
+%%entity ReturnOrderLine help: A product, serial, quantity, and disposition line received or expected within a return order. List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. Receiving compares these figures with the parcel.
+%%tab ReturnOrderLine help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. Never merge different serial numbers.
 %%entity ReturnOrderLine icon: PackageSearch
 %%entity ReturnOrderLine identifier: return_order_id, product_id
 %%entity ReturnOrderLine parent: ReturnOrder
-%%field ReturnOrderLine.id help: System identifier for this return order line; use the business name or number in searches.
-%%field ReturnOrderLine.return_order_id help: Return authorisation that owns this line.
-%%field ReturnOrderLine.product_id help: Product expected or received.
-%%field ReturnOrderLine.serial_number help: Serial number when the returned unit is individually tracked.
-%%field ReturnOrderLine.expected_quantity help: Quantity authorised for return.
-%%field ReturnOrderLine.received_quantity help: Quantity accepted by receiving.
-%%field ReturnOrderLine.disposition help: Repair, replace, credit, scrap, return-to-customer, or investigation decision.
-%%section entity: ReturnOrderLine; name: Return Order Line; help: Record the business facts employees need to create, review, and act on this return order line.; rows: return_order_id, product_id | serial_number, expected_quantity | received_quantity, disposition
+%%field ReturnOrderLine.id help: The application assigns this value to identify the Return Order Line record and never changes it. Find and quote the record by its business name or number instead.
+%%field ReturnOrderLine.return_order_id help: Return authorisation that owns this line. The line is listed on that return.
+%%field ReturnOrderLine.product_id help: Product expected or received. It identifies what is to be received. Choose the exact variant.
+%%field ReturnOrderLine.serial_number help: Serial number when the returned unit is individually tracked. Leave it empty for goods counted in bulk.
+%%field ReturnOrderLine.expected_quantity help: Quantity authorised for return. It is what the authorisation allows back. Enter whole units.
+%%field ReturnOrderLine.received_quantity help: Quantity accepted by receiving. A difference from expected needs explaining. Count on arrival.
+%%field ReturnOrderLine.disposition help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. It decides where the item goes next.
+%%section entity: ReturnOrderLine; name: Return Order Line; help: The product, serial, expected and received quantities and what happens to it.; rows: return_order_id, product_id | serial_number, expected_quantity | received_quantity, disposition
 %%index ReturnOrderLine(return_order_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrderLine.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrderLine.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ReturnOrderLine.update
-%%entity DepotRepair help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion.
+%%entity DepotRepair help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. It closes the loop between the return and the work order that authorised it.
+%%tab DepotRepair help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit.
 %%entity DepotRepair icon: Hammer
 %%entity DepotRepair identifier: return_order_id, work_order_id
-%%field DepotRepair.id help: System identifier for this depot repair; use the business name or number in searches.
-%%field DepotRepair.return_order_id help: Received return that initiated the repair.
-%%field DepotRepair.work_order_id help: Work order authorising labour, parts, and cost.
+%%field DepotRepair.id help: The application assigns this value to identify the Depot Repair record and never changes it. Find and quote the record by its business name or number instead.
+%%field DepotRepair.return_order_id help: Received return that initiated the repair. The repair is listed against that return.
+%%field DepotRepair.work_order_id help: Work order authorising labour, parts, and cost. It approves the hours and parts used.
 %%field DepotRepair.status enum: RepairStatus
-%%field DepotRepair.status help: Lifecycle position controlled by repair action buttons.
-%%field DepotRepair.diagnosis help: Verified failure mechanism and affected components.
-%%field DepotRepair.repair_action help: Work performed to correct the failure.
-%%field DepotRepair.test_result help: Evidence that the repaired item met release criteria.
-%%field DepotRepair.repair_cost help: Final labour and parts cost of the depot job.
-%%section entity: DepotRepair; name: Depot Repair; help: Record the business facts employees need to create, review, and act on this depot repair.; rows: return_order_id, work_order_id | diagnosis, repair_action | test_result, repair_cost
+%%field DepotRepair.status help: Lifecycle position controlled by repair action buttons. The buttons move it from diagnosis to release.
+%%field DepotRepair.diagnosis help: Verified failure mechanism and affected components. Name the parts that were found faulty.
+%%field DepotRepair.repair_action help: Work performed to correct the failure. Record it even if nothing was replaced.
+%%field DepotRepair.test_result help: Evidence that the repaired item met release criteria. Without it the unit should not be released.
+%%field DepotRepair.repair_cost help: Final labour and parts cost of the depot job. It feeds warranty and recovery accounting.
+%%section entity: DepotRepair; name: Depot Repair; help: The return repaired, the fault, the work, the test proof and cost.; rows: return_order_id, work_order_id | diagnosis, repair_action | test_result, repair_cost
 %%index DepotRepair(return_order_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on DepotRepair.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on DepotRepair.create
@@ -9787,15 +9790,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Repair, replacement, configuration, or monitoring action proposed. => الإصلاح أو الاستبدال أو الضبط أو المراقبة المقترحة.
 %%translate ar help: Say what should happen next. => اذكر الخطوة التالية.
 %%translate es help: The application assigns this value to identify the Work Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Orden de trabajo» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Work Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ordre de travail » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Work Order record and never changes it. => 应用分配此值用于标识“工单”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Work Order record and never changes it. => एप्लिकेशन “वर्क ऑर्डर” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Work Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أمر العمل» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Service Case record and never changes it. => La aplicación asigna este valor para identificar el registro de «Caso de servicio» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Service Case record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Dossier de service » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Service Case record and never changes it. => 应用分配此值用于标识“服务案例”记录，且永不更改。
@@ -9806,3 +9804,318 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => 应用分配此值用于标识“工单诊断”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => एप्लिकेशन “वर्क ऑर्डर निदान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تشخيص أمر العمل» ولا يغيّرها أبداً.
+%%translate es help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. => Autorización y ciclo de recepción de producto devuelto para reparación, sustitución, abono o baja.
+%%translate es help: Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. => Autorice la devolución antes de que el cliente envíe nada, facilítele el número y registre la fecha real de llegada.
+%%translate es help: The lines show what was expected and received and what is to happen to each item. => Las líneas muestran lo esperado y lo recibido y qué se hará con cada artículo.
+%%translate fr help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. => Autorisation et cycle de réception d’un produit retourné pour réparation, remplacement, avoir ou mise au rebut.
+%%translate fr help: Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. => Autorisez le retour avant tout envoi du client, communiquez-lui son numéro et consignez la date réelle d’arrivée.
+%%translate fr help: The lines show what was expected and received and what is to happen to each item. => Les lignes indiquent l’attendu, le reçu et le sort de chaque article.
+%%translate zh help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. => 产品退回以维修、更换、抵扣或处置的授权与收货流程。
+%%translate zh help: Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. => 客户寄出前先授权退货并告知编号，记录实际到货日期。
+%%translate zh help: The lines show what was expected and received and what is to happen to each item. => 明细显示应收与实收数量以及每件物品的处置方式。
+%%translate hi help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. => मरम्मत, बदलाव, क्रेडिट या निपटान हेतु लौटाए उत्पाद का प्राधिकरण और प्राप्ति चक्र।
+%%translate hi help: Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. => ग्राहक के कुछ भेजने से पहले वापसी स्वीकृत करें, उसका क्रमांक दें और वास्तविक आगमन तिथि दर्ज करें।
+%%translate hi help: The lines show what was expected and received and what is to happen to each item. => पंक्तियाँ अपेक्षित, प्राप्त और हर वस्तु का आगे क्या होगा, दिखाती हैं।
+%%translate ar help: Authorisation and receipt record for a product or part returned for inspection, repair, replacement, or credit. => تفويض ودورة استلام منتج مرتجع للإصلاح أو الاستبدال أو القيد الدائن أو التخلص.
+%%translate ar help: Authorise a return before the customer sends anything, give them its number, and record the date it actually arrives. => صرّح بالإرجاع قبل أن يرسل العميل شيئاً، وأعطه رقمه، وسجّل تاريخ وصوله الفعلي.
+%%translate ar help: The lines show what was expected and received and what is to happen to each item. => تبيّن السطور المتوقع والمستلم ومصير كل صنف.
+%%translate es help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives. => Elija la cuenta y el activo si está serializado, indique motivo y fecha prevista, añada los artículos en líneas, autorícela con los botones y registre la fecha de recepción al llegar.
+%%translate fr help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives. => Choisissez le compte et l’équipement s’il est sérialisé, indiquez motif et date prévue, ajoutez les articles en lignes, autorisez avec les boutons et consignez la date de réception à l’arrivée.
+%%translate zh help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives. => 选择客户，序列号产品则选资产，填写原因和预计日期，在明细中添加物品，用按钮授权，到货时记录收货日期。
+%%translate hi help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives. => खाता और क्रमांकित हो तो परिसंपत्ति चुनें, कारण और अपेक्षित तिथि लिखें, पंक्तियों में वस्तुएँ जोड़ें, बटनों से स्वीकृत करें और पहुँचने पर प्राप्ति तिथि दर्ज करें।
+%%translate ar help: Choose the account and the asset if serialised, state the reason and expected date, add the items on lines, authorise it with the buttons and record the receiving date when it arrives. => اختر الحساب والأصل إن كان مرقّماً، واذكر السبب والموعد المتوقع، وأضف الأصناف في السطور، وصرّح به بالأزرار، وسجّل تاريخ الاستلام عند وصوله.
+%%translate es help: Who returns what, under which number, why and when it arrived. => Quién devuelve qué, con qué número, por qué y cuándo llegó.
+%%translate fr help: Who returns what, under which number, why and when it arrived. => Qui retourne quoi, sous quel numéro, pourquoi et quand c’est arrivé.
+%%translate zh help: Who returns what, under which number, why and when it arrived. => 谁退回何物、编号、原因及到货时间。
+%%translate hi help: Who returns what, under which number, why and when it arrived. => कौन क्या लौटाता है, किस क्रमांक से, क्यों और कब पहुँचा।
+%%translate ar help: Who returns what, under which number, why and when it arrived. => من يرجع ماذا وبأي رقم ولماذا ومتى وصل.
+%%translate es help: Customer or partner sending the return. => Cliente o socio que envía la devolución.
+%%translate es help: The return is listed on that account. => La devolución se lista en esa cuenta.
+%%translate fr help: Customer or partner sending the return. => Client ou partenaire qui expédie le retour.
+%%translate fr help: The return is listed on that account. => Le retour est listé sur ce compte.
+%%translate zh help: Customer or partner sending the return. => 发出退货的客户或伙伴。
+%%translate zh help: The return is listed on that account. => 退货列在该客户下。
+%%translate hi help: Customer or partner sending the return. => वापसी भेजने वाला ग्राहक या भागीदार।
+%%translate hi help: The return is listed on that account. => वापसी उसी खाते पर सूचीबद्ध होती है।
+%%translate ar help: Customer or partner sending the return. => العميل أو الشريك المرسل للإرجاع.
+%%translate ar help: The return is listed on that account. => يُدرج الإرجاع في ذلك الحساب.
+%%translate es help: Serialized asset being returned when applicable. => Activo serializado devuelto cuando proceda.
+%%translate es help: Leave it empty for unserialised goods. => Déjelo vacío en mercancía sin serie.
+%%translate fr help: Serialized asset being returned when applicable. => Équipement sérialisé retourné le cas échéant.
+%%translate fr help: Leave it empty for unserialised goods. => Laissez-le vide pour des biens non sérialisés.
+%%translate zh help: Serialized asset being returned when applicable. => 适用时退回的序列号资产。
+%%translate zh help: Leave it empty for unserialised goods. => 非序列号货物请留空。
+%%translate hi help: Serialized asset being returned when applicable. => लागू होने पर लौटाई जा रही क्रमांकित परिसंपत्ति।
+%%translate hi help: Leave it empty for unserialised goods. => बिना क्रमांक वस्तु में खाली छोड़ें।
+%%translate ar help: Serialized asset being returned when applicable. => الأصل المرقّم المرتجع عند الاقتضاء.
+%%translate ar help: Leave it empty for unserialised goods. => اتركه فارغاً للبضائع غير المرقّمة.
+%%translate es help: Lifecycle position controlled by return action buttons. => Posición del ciclo de vida que controlan los botones de la devolución.
+%%translate es help: The buttons move it from authorised to closed. => Los botones la llevan de autorizada a cerrada.
+%%translate fr help: Lifecycle position controlled by return action buttons. => Étape du cycle de vie commandée par les boutons du retour.
+%%translate fr help: The buttons move it from authorised to closed. => Les boutons le font passer d’autorisé à clos.
+%%translate zh help: Lifecycle position controlled by return action buttons. => 由退货操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from authorised to closed. => 按钮将其从授权推进到关闭。
+%%translate hi help: Lifecycle position controlled by return action buttons. => वापसी के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from authorised to closed. => बटन इसे स्वीकृत से बंद तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by return action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الإرجاع.
+%%translate ar help: The buttons move it from authorised to closed. => تنقله الأزرار من مصرح إلى مغلق.
+%%translate es help: Reference printed on labels and receiving documents. => Referencia impresa en etiquetas y documentos de recepción.
+%%translate es help: Ask the sender to write it on the parcel. => Pida al remitente que la anote en el paquete.
+%%translate fr help: Reference printed on labels and receiving documents. => Référence imprimée sur les étiquettes et bons de réception.
+%%translate fr help: Ask the sender to write it on the parcel. => Demandez à l’expéditeur de l’inscrire sur le colis.
+%%translate zh help: Reference printed on labels and receiving documents. => 标签和收货单据上打印的编号。
+%%translate zh help: Ask the sender to write it on the parcel. => 请寄件人写在包裹上。
+%%translate hi help: Reference printed on labels and receiving documents. => लेबल और प्राप्ति दस्तावेज़ पर छपा संदर्भ।
+%%translate hi help: Ask the sender to write it on the parcel. => भेजने वाले से इसे पार्सल पर लिखवाएँ।
+%%translate ar help: Reference printed on labels and receiving documents. => المرجع المطبوع على الملصقات ومستندات الاستلام.
+%%translate ar help: Ask the sender to write it on the parcel. => اطلب من المرسل كتابته على الطرد.
+%%translate es help: Business and technical reason the return was authorised. => Motivo comercial y técnico por el que se autorizó.
+%%translate es help: It decides how the depot treats the goods. => Determina cómo trata el depósito la mercancía.
+%%translate fr help: Business and technical reason the return was authorised. => Motif commercial et technique de l’autorisation.
+%%translate fr help: It decides how the depot treats the goods. => Il détermine le traitement du produit au dépôt.
+%%translate zh help: Business and technical reason the return was authorised. => 授权退货的商业和技术原因。
+%%translate zh help: It decides how the depot treats the goods. => 它决定维修中心如何处理货物。
+%%translate hi help: Business and technical reason the return was authorised. => वापसी की अनुमति का व्यावसायिक और तकनीकी कारण।
+%%translate hi help: It decides how the depot treats the goods. => डिपो वस्तु से कैसे पेश आए, यह इसी से तय होता है।
+%%translate ar help: Business and technical reason the return was authorised. => المبرر التجاري والفني للتصريح.
+%%translate ar help: It decides how the depot treats the goods. => يحدد كيف يعالج المستودع البضاعة.
+%%translate es help: Date the depot expects to receive the item. => Fecha en que el depósito espera recibir el artículo.
+%%translate es help: The depot plans bench time around it. => El depósito planifica el taller en función de ella.
+%%translate fr help: Date the depot expects to receive the item. => Date à laquelle le dépôt attend l’article.
+%%translate fr help: The depot plans bench time around it. => Le dépôt planifie l’atelier en fonction d’elle.
+%%translate zh help: Date the depot expects to receive the item. => 维修中心预计收到物品的日期。
+%%translate zh help: The depot plans bench time around it. => 维修中心据此安排工位。
+%%translate hi help: Date the depot expects to receive the item. => वह तिथि जब डिपो वस्तु मिलने की अपेक्षा करता है।
+%%translate hi help: The depot plans bench time around it. => डिपो इसी के अनुसार काम की योजना बनाता है।
+%%translate ar help: Date the depot expects to receive the item. => التاريخ المتوقع لوصول الصنف إلى المستودع.
+%%translate ar help: The depot plans bench time around it. => يخطط المستودع ورشته وفقه.
+%%translate es help: Date receiving accepted custody of the item. => Fecha en que recepción asumió la custodia del artículo.
+%%translate es help: Leave it empty until it is in the building. => Déjela vacía hasta que llegue físicamente.
+%%translate fr help: Date receiving accepted custody of the item. => Date à laquelle la réception a pris l’article en charge.
+%%translate fr help: Leave it empty until it is in the building. => Laissez-la vide tant qu’il n’est pas arrivé.
+%%translate zh help: Date receiving accepted custody of the item. => 收货方接管物品的日期。
+%%translate zh help: Leave it empty until it is in the building. => 实物到达前请留空。
+%%translate hi help: Date receiving accepted custody of the item. => प्राप्ति विभाग द्वारा वस्तु संभालने की तिथि।
+%%translate hi help: Leave it empty until it is in the building. => भौतिक रूप से पहुँचने तक खाली छोड़ें।
+%%translate ar help: Date receiving accepted custody of the item. => تاريخ تسلّم الاستلام للصنف.
+%%translate ar help: Leave it empty until it is in the building. => اتركه فارغاً حتى يصل فعلياً.
+%%translate es help: A product, serial, quantity, and disposition line received or expected within a return order. => Artículo y cantidad esperados, recibidos y destinados dentro de una autorización de devolución.
+%%translate es help: List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. => Ponga una línea por producto, o por número de serie cuando se siga cada unidad, para decidir recepción y destino artículo a artículo y ajustar bien las existencias.
+%%translate es help: Receiving compares these figures with the parcel. => Recepción compara estas cifras con el paquete.
+%%translate fr help: A product, serial, quantity, and disposition line received or expected within a return order. => Article et quantité attendus, reçus et orientés au sein d’une autorisation de retour.
+%%translate fr help: List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. => Saisissez une ligne par produit, ou par numéro de série pour les unités suivies, afin de décider réception et sort article par article et d’ajuster correctement le stock.
+%%translate fr help: Receiving compares these figures with the parcel. => La réception compare ces chiffres avec le colis.
+%%translate zh help: A product, serial, quantity, and disposition line received or expected within a return order. => 退货授权内预计、实收和处置的物品及数量。
+%%translate zh help: List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. => 每个产品一行，逐台跟踪时按序列号分行，使收货和处置能逐项决定并正确调整库存。
+%%translate zh help: Receiving compares these figures with the parcel. => 收货时将这些数字与包裹实物核对。
+%%translate hi help: A product, serial, quantity, and disposition line received or expected within a return order. => वापसी प्राधिकरण में अपेक्षित, प्राप्त और निपटाई गई वस्तु व मात्रा।
+%%translate hi help: List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. => हर उत्पाद की एक पंक्ति रखें, या अलग-अलग इकाई पर नज़र हो तो हर क्रमांक की, ताकि प्राप्ति और निर्णय वस्तु-दर-वस्तु हो और भंडार सही बदले।
+%%translate hi help: Receiving compares these figures with the parcel. => प्राप्ति विभाग इन आँकड़ों का पार्सल से मिलान करता है।
+%%translate ar help: A product, serial, quantity, and disposition line received or expected within a return order. => صنف وكمية متوقعة ومستلمة ومقرر مصيرها ضمن تصريح إرجاع.
+%%translate ar help: List one line per product, or per serial number when units are tracked individually, so that receipt and disposition can be decided item by item and stock is adjusted correctly. => أدرج سطراً لكل منتج، أو لكل رقم تسلسلي عند تتبع الوحدات، ليُقرر الاستلام والمصير صنفاً صنفاً ويُعدَّل المخزون بدقة.
+%%translate ar help: Receiving compares these figures with the parcel. => يقارن الاستلام هذه الأرقام بمحتوى الطرد.
+%%translate es help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. => Abra la devolución, añada producto y cantidad esperada, introduzca el número de serie si se sigue, registre lo recibido y elija su destino tras inspeccionarlo.
+%%translate es help: Never merge different serial numbers. => Nunca junte números de serie distintos.
+%%translate fr help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. => Ouvrez le retour, ajoutez le produit et la quantité attendue, saisissez le numéro de série s’il est suivi, consignez ce qui est reçu et choisissez son sort après contrôle.
+%%translate fr help: Never merge different serial numbers. => Ne regroupez jamais des numéros de série différents.
+%%translate zh help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. => 打开退货单，添加产品和预计数量，逐台跟踪时填序列号，记录实收数量，检验后选择处置方式。
+%%translate zh help: Never merge different serial numbers. => 切勿合并不同序列号。
+%%translate hi help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. => वापसी खोलें, उत्पाद और अपेक्षित मात्रा जोड़ें, क्रमांक हो तो भरें, वास्तव में पहुँची मात्रा दर्ज करें और जाँच के बाद निर्णय चुनें।
+%%translate hi help: Never merge different serial numbers. => अलग क्रमांकों को कभी एक न करें।
+%%translate ar help: Open the return, add the product and expected quantity, enter the serial number when tracked, record what actually arrived and choose its disposition once inspected. => افتح الإرجاع، وأضف المنتج والكمية المتوقعة، وأدخل الرقم التسلسلي عند التتبع، وسجّل ما وصل فعلاً واختر مصيره بعد الفحص.
+%%translate ar help: Never merge different serial numbers. => لا تدمج أرقاماً تسلسلية مختلفة.
+%%translate es help: The product, serial, expected and received quantities and what happens to it. => El producto, serie, cantidades esperada y recibida y su destino.
+%%translate fr help: The product, serial, expected and received quantities and what happens to it. => Le produit, le numéro de série, les quantités attendue et reçue et son sort.
+%%translate zh help: The product, serial, expected and received quantities and what happens to it. => 产品、序列号、应收与实收数量及处置方式。
+%%translate hi help: The product, serial, expected and received quantities and what happens to it. => उत्पाद, क्रमांक, अपेक्षित व प्राप्त मात्रा और आगे की कार्रवाई।
+%%translate ar help: The product, serial, expected and received quantities and what happens to it. => المنتج والرقم التسلسلي والكميتان ومصيره.
+%%translate es help: Return authorisation that owns this line. => Autorización de devolución a la que pertenece la línea.
+%%translate es help: The line is listed on that return. => La línea se lista en esa devolución.
+%%translate fr help: Return authorisation that owns this line. => Autorisation de retour à laquelle appartient la ligne.
+%%translate fr help: The line is listed on that return. => La ligne est listée sur ce retour.
+%%translate zh help: Return authorisation that owns this line. => 拥有该行的退货授权。
+%%translate zh help: The line is listed on that return. => 该行列在此退货单下。
+%%translate hi help: Return authorisation that owns this line. => वह वापसी प्राधिकरण जिसकी यह पंक्ति है।
+%%translate hi help: The line is listed on that return. => पंक्ति उसी वापसी पर सूचीबद्ध होती है।
+%%translate ar help: Return authorisation that owns this line. => تصريح الإرجاع المالك لهذا السطر.
+%%translate ar help: The line is listed on that return. => يُدرج السطر في ذلك الإرجاع.
+%%translate es help: Product expected or received. => Producto esperado o recibido.
+%%translate es help: It identifies what is to be received. => Identifica lo que debe recibirse.
+%%translate es help: Choose the exact variant. => Elija la variante exacta.
+%%translate fr help: Product expected or received. => Produit attendu ou reçu.
+%%translate fr help: It identifies what is to be received. => Il identifie ce qui doit être réceptionné.
+%%translate fr help: Choose the exact variant. => Choisissez la variante exacte.
+%%translate zh help: Product expected or received. => 预计或实收的产品。
+%%translate zh help: It identifies what is to be received. => 用于确定应收何物。
+%%translate zh help: Choose the exact variant. => 请选择确切型号。
+%%translate hi help: Product expected or received. => अपेक्षित या प्राप्त उत्पाद।
+%%translate hi help: It identifies what is to be received. => इससे पता चलता है कि क्या प्राप्त होना है।
+%%translate hi help: Choose the exact variant. => सटीक संस्करण चुनें।
+%%translate ar help: Product expected or received. => المنتج المتوقع أو المستلم.
+%%translate ar help: It identifies what is to be received. => يحدد ما يجب استلامه.
+%%translate ar help: Choose the exact variant. => اختر الطراز بدقة.
+%%translate es help: Serial number when the returned unit is individually tracked. => Número de serie cuando la unidad se sigue individualmente.
+%%translate es help: Leave it empty for goods counted in bulk. => Déjelo vacío en mercancía contada a granel.
+%%translate fr help: Serial number when the returned unit is individually tracked. => Numéro de série lorsque l’unité est suivie individuellement.
+%%translate fr help: Leave it empty for goods counted in bulk. => Laissez-le vide pour les biens comptés en vrac.
+%%translate zh help: Serial number when the returned unit is individually tracked. => 单独跟踪时退回设备的序列号。
+%%translate zh help: Leave it empty for goods counted in bulk. => 按数量清点的货物请留空。
+%%translate hi help: Serial number when the returned unit is individually tracked. => अलग से नज़र रखी इकाई का क्रमांक।
+%%translate hi help: Leave it empty for goods counted in bulk. => थोक में गिनी वस्तु में खाली छोड़ें।
+%%translate ar help: Serial number when the returned unit is individually tracked. => الرقم التسلسلي عند تتبع الوحدة فردياً.
+%%translate ar help: Leave it empty for goods counted in bulk. => اتركه فارغاً للبضائع المعدودة بالجملة.
+%%translate es help: Quantity authorised for return. => Cantidad autorizada para la devolución.
+%%translate es help: It is what the authorisation allows back. => Es lo que la autorización permite devolver.
+%%translate es help: Enter whole units. => Introduzca unidades enteras.
+%%translate fr help: Quantity authorised for return. => Quantité autorisée au retour.
+%%translate fr help: It is what the authorisation allows back. => C’est ce que l’autorisation permet de renvoyer.
+%%translate fr help: Enter whole units. => Saisissez des unités entières.
+%%translate zh help: Quantity authorised for return. => 授权退回的数量。
+%%translate zh help: It is what the authorisation allows back. => 即授权允许退回的数量。
+%%translate zh help: Enter whole units. => 请填整数。
+%%translate hi help: Quantity authorised for return. => वापसी के लिए स्वीकृत मात्रा।
+%%translate hi help: It is what the authorisation allows back. => प्राधिकरण इतनी वापसी की अनुमति देता है।
+%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
+%%translate ar help: Quantity authorised for return. => الكمية المصرح بإرجاعها.
+%%translate ar help: It is what the authorisation allows back. => هي ما يسمح التصريح بإعادته.
+%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
+%%translate es help: Quantity accepted by receiving. => Cantidad aceptada por recepción.
+%%translate es help: A difference from expected needs explaining. => Una diferencia con lo esperado debe explicarse.
+%%translate es help: Count on arrival. => Cuente al recibir.
+%%translate fr help: Quantity accepted by receiving. => Quantité acceptée par la réception.
+%%translate fr help: A difference from expected needs explaining. => Tout écart avec l’attendu doit être expliqué.
+%%translate fr help: Count on arrival. => Comptez à l’arrivée.
+%%translate zh help: Quantity accepted by receiving. => 收货方验收的数量。
+%%translate zh help: A difference from expected needs explaining. => 与预计数量不符需说明原因。
+%%translate zh help: Count on arrival. => 到货时清点。
+%%translate hi help: Quantity accepted by receiving. => प्राप्ति विभाग द्वारा स्वीकृत मात्रा।
+%%translate hi help: A difference from expected needs explaining. => अपेक्षित से अंतर का कारण बताना होता है।
+%%translate hi help: Count on arrival. => आगमन पर गिनें।
+%%translate ar help: Quantity accepted by receiving. => الكمية التي قبلها الاستلام.
+%%translate ar help: A difference from expected needs explaining. => أي فرق عن المتوقع يستدعي تفسيراً.
+%%translate ar help: Count on arrival. => احصِ عند الوصول.
+%%translate es help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. => Reparar, sustituir, abonar, desechar, devolver o investigar.
+%%translate es help: It decides where the item goes next. => Determina el destino siguiente del artículo.
+%%translate fr help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. => Réparer, remplacer, créditer, mettre au rebut, renvoyer ou enquêter.
+%%translate fr help: It decides where the item goes next. => Il détermine la suite donnée à l’article.
+%%translate zh help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. => 维修、更换、抵扣、报废、退还客户或调查。
+%%translate zh help: It decides where the item goes next. => 它决定物品的下一步去向。
+%%translate hi help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. => मरम्मत, बदलाव, क्रेडिट, कबाड़, लौटाना या जाँच।
+%%translate hi help: It decides where the item goes next. => इससे तय होता है कि वस्तु आगे कहाँ जाएगी।
+%%translate ar help: Repair, replace, credit, scrap, return-to-customer, or investigation decision. => إصلاح أو استبدال أو قيد دائن أو إتلاف أو إعادة أو تحقيق.
+%%translate ar help: It decides where the item goes next. => يحدد الوجهة التالية للصنف.
+%%translate es help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. => Actividad de reparación en depósito sobre un activo o repuesto devuelto, con diagnóstico, pruebas y destino.
+%%translate es help: This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. => Es el trabajo de taller sobre una unidad devuelta: qué falló, qué se hizo, las pruebas que la liberaron y su coste.
+%%translate es help: It closes the loop between the return and the work order that authorised it. => Cierra el ciclo entre la devolución y la orden de trabajo que lo autorizó.
+%%translate fr help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. => Activité de réparation en dépôt d’un équipement ou d’une pièce retournée, avec diagnostic, essais et décision.
+%%translate fr help: This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. => C’est l’intervention en atelier sur une unité retournée : la panne, les travaux, les essais de libération et le coût.
+%%translate fr help: It closes the loop between the return and the work order that authorised it. => Elle boucle le cycle entre le retour et l’ordre de travail qui l’a autorisé.
+%%translate zh help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. => 对退回资产或部件的维修中心作业，含诊断、测试和处置。
+%%translate zh help: This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. => 即退回设备的车间维修：故障原因、处理措施、放行测试及费用。
+%%translate zh help: It closes the loop between the return and the work order that authorised it. => 它衔接退货单与授权维修的工单，形成闭环。
+%%translate hi help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. => लौटाई परिसंपत्ति या पुर्ज़े पर निदान, परीक्षण और निर्णय सहित डिपो मरम्मत कार्य।
+%%translate hi help: This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. => यह लौटी इकाई पर कार्यशाला का काम है: क्या खराब हुआ, क्या किया गया, किन परीक्षणों से मंज़ूरी मिली और लागत कितनी रही।
+%%translate hi help: It closes the loop between the return and the work order that authorised it. => यह वापसी और उसे अधिकृत करने वाले कार्य आदेश के बीच का चक्र पूरा करता है।
+%%translate ar help: A depot repair job created from a received return and tracked through diagnosis, repair, test, and completion. => نشاط إصلاح في المستودع لأصل أو قطعة مرتجعة مع التشخيص والاختبار والقرار.
+%%translate ar help: This is the workshop job on a returned unit: what failed, what was done, the tests that released it and what it cost. => هو عمل الورشة على وحدة مرتجعة: ما تعطل وما أُنجز والاختبارات التي أجازتها وتكلفتها.
+%%translate ar help: It closes the loop between the return and the work order that authorised it. => ويغلق الحلقة بين الإرجاع وأمر العمل الذي صرّح به.
+%%translate es help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit. => Elija la devolución recibida y la orden, registre el diagnóstico verificado, la reparación y los resultados de las pruebas, introduzca el coste final y libere la unidad con los botones.
+%%translate fr help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit. => Choisissez le retour reçu et l’ordre de travail, consignez le diagnostic vérifié, la réparation et les résultats d’essais, saisissez le coût final et libérez l’unité avec les boutons.
+%%translate zh help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit. => 选择已收货的退货单和工单，记录核实的诊断、维修内容和测试结果，填写最终费用，用按钮放行设备。
+%%translate hi help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit. => प्राप्त वापसी और कार्य आदेश चुनें, सत्यापित निदान, की गई मरम्मत और परीक्षण परिणाम दर्ज करें, अंतिम लागत भरें और बटनों से इकाई मुक्त करें।
+%%translate ar help: Choose the received return and work order, record the verified diagnosis, the repair performed and the test results, enter the final cost and use the buttons to release the unit. => اختر الإرجاع المستلم وأمر العمل، وسجّل التشخيص المتحقق منه والإصلاح ونتائج الاختبار، وأدخل التكلفة النهائية، وأفرج عن الوحدة بالأزرار.
+%%translate es help: The return repaired, the fault, the work, the test proof and cost. => La devolución reparada, el fallo, el trabajo, la prueba y el coste.
+%%translate fr help: The return repaired, the fault, the work, the test proof and cost. => Le retour réparé, la panne, le travail, les essais et le coût.
+%%translate zh help: The return repaired, the fault, the work, the test proof and cost. => 维修的退货、故障、工作、测试证据和费用。
+%%translate hi help: The return repaired, the fault, the work, the test proof and cost. => मरम्मत की वापसी, खराबी, काम, परीक्षण प्रमाण और लागत।
+%%translate ar help: The return repaired, the fault, the work, the test proof and cost. => الإرجاع المُصلَّح والعطل والعمل ودليل الاختبار والتكلفة.
+%%translate es help: Received return that initiated the repair. => Devolución recibida que originó la reparación.
+%%translate es help: The repair is listed against that return. => La reparación queda ligada a esa devolución.
+%%translate fr help: Received return that initiated the repair. => Retour reçu à l’origine de la réparation.
+%%translate fr help: The repair is listed against that return. => La réparation est rattachée à ce retour.
+%%translate zh help: Received return that initiated the repair. => 触发维修的已收货退货单。
+%%translate zh help: The repair is listed against that return. => 维修记录在该退货单下。
+%%translate hi help: Received return that initiated the repair. => मरम्मत शुरू करने वाली प्राप्त वापसी।
+%%translate hi help: The repair is listed against that return. => मरम्मत उसी वापसी पर दर्ज होती है।
+%%translate ar help: Received return that initiated the repair. => الإرجاع المستلم الذي بدأ الإصلاح.
+%%translate ar help: The repair is listed against that return. => يُسجل الإصلاح على ذلك الإرجاع.
+%%translate es help: Work order authorising labour, parts, and cost. => Orden que autoriza mano de obra, piezas y coste.
+%%translate es help: It approves the hours and parts used. => Aprueba las horas y piezas utilizadas.
+%%translate fr help: Work order authorising labour, parts, and cost. => Ordre de travail autorisant main-d’œuvre, pièces et coût.
+%%translate fr help: It approves the hours and parts used. => Il approuve les heures et pièces utilisées.
+%%translate zh help: Work order authorising labour, parts, and cost. => 授权工时、零件和费用的工单。
+%%translate zh help: It approves the hours and parts used. => 它批准所用工时和零件。
+%%translate hi help: Work order authorising labour, parts, and cost. => श्रम, पुर्ज़े और लागत अधिकृत करने वाला कार्य आदेश।
+%%translate hi help: It approves the hours and parts used. => प्रयुक्त घंटे और पुर्ज़े इसी से स्वीकृत होते हैं।
+%%translate ar help: Work order authorising labour, parts, and cost. => أمر العمل المصرح بأجور العمل والقطع والتكلفة.
+%%translate ar help: It approves the hours and parts used. => يعتمد الساعات والقطع المستخدمة.
+%%translate es help: Lifecycle position controlled by repair action buttons. => Posición del ciclo de vida que controlan los botones de la reparación.
+%%translate es help: The buttons move it from diagnosis to release. => Los botones la llevan del diagnóstico a la liberación.
+%%translate fr help: Lifecycle position controlled by repair action buttons. => Étape du cycle de vie commandée par les boutons de la réparation.
+%%translate fr help: The buttons move it from diagnosis to release. => Les boutons la font passer du diagnostic à la libération.
+%%translate zh help: Lifecycle position controlled by repair action buttons. => 由维修操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from diagnosis to release. => 按钮将其从诊断推进到放行。
+%%translate hi help: Lifecycle position controlled by repair action buttons. => मरम्मत के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from diagnosis to release. => बटन इसे निदान से मुक्ति तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by repair action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الإصلاح.
+%%translate ar help: The buttons move it from diagnosis to release. => تنقلها الأزرار من التشخيص إلى الإفراج.
+%%translate es help: Verified failure mechanism and affected components. => Mecanismo de fallo verificado y componentes afectados.
+%%translate es help: Name the parts that were found faulty. => Nombre las piezas que resultaron defectuosas.
+%%translate fr help: Verified failure mechanism and affected components. => Mécanisme de panne vérifié et composants touchés.
+%%translate fr help: Name the parts that were found faulty. => Nommez les pièces reconnues défectueuses.
+%%translate zh help: Verified failure mechanism and affected components. => 已核实的故障机理和受影响部件。
+%%translate zh help: Name the parts that were found faulty. => 请写明发现有故障的零件。
+%%translate hi help: Verified failure mechanism and affected components. => सत्यापित खराबी का कारण और प्रभावित घटक।
+%%translate hi help: Name the parts that were found faulty. => जो पुर्ज़े खराब मिले उनके नाम लिखें।
+%%translate ar help: Verified failure mechanism and affected components. => آلية العطل المتحقق منها والمكونات المتأثرة.
+%%translate ar help: Name the parts that were found faulty. => سمِّ القطع التي تبيّن عطبها.
+%%translate es help: Work performed to correct the failure. => Trabajo realizado para corregir el fallo.
+%%translate es help: Record it even if nothing was replaced. => Regístrelo aunque no se sustituya nada.
+%%translate fr help: Work performed to correct the failure. => Travaux effectués pour corriger la panne.
+%%translate fr help: Record it even if nothing was replaced. => Consignez-les même sans remplacement de pièce.
+%%translate zh help: Work performed to correct the failure. => 为排除故障实施的工作。
+%%translate zh help: Record it even if nothing was replaced. => 即使未更换零件也要记录。
+%%translate hi help: Work performed to correct the failure. => खराबी दूर करने के लिए किया गया काम।
+%%translate hi help: Record it even if nothing was replaced. => कुछ न बदला हो तब भी दर्ज करें।
+%%translate ar help: Work performed to correct the failure. => العمل المنفذ لتصحيح العطل.
+%%translate ar help: Record it even if nothing was replaced. => سجّله حتى لو لم يُستبدل شيء.
+%%translate es help: Evidence that the repaired item met release criteria. => Evidencia de que la unidad reparada cumple los criterios.
+%%translate es help: Without it the unit should not be released. => Sin ella no debe liberarse la unidad.
+%%translate fr help: Evidence that the repaired item met release criteria. => Preuve que l’article réparé respecte les critères de libération.
+%%translate fr help: Without it the unit should not be released. => Sans elle, l’unité ne doit pas être libérée.
+%%translate zh help: Evidence that the repaired item met release criteria. => 维修品达到放行标准的证据。
+%%translate zh help: Without it the unit should not be released. => 缺少它不应放行设备。
+%%translate hi help: Evidence that the repaired item met release criteria. => मरम्मत की वस्तु के मानदंड पूरा करने का प्रमाण।
+%%translate hi help: Without it the unit should not be released. => इसके बिना इकाई मुक्त न करें।
+%%translate ar help: Evidence that the repaired item met release criteria. => دليل استيفاء الصنف المُصلَّح لمعايير الإفراج.
+%%translate ar help: Without it the unit should not be released. => دونه لا ينبغي الإفراج عن الوحدة.
+%%translate es help: Final labour and parts cost of the depot job. => Coste final de mano de obra y piezas del trabajo.
+%%translate es help: It feeds warranty and recovery accounting. => Alimenta la contabilidad de garantías y recuperaciones.
+%%translate fr help: Final labour and parts cost of the depot job. => Coût final de main-d’œuvre et de pièces de l’intervention.
+%%translate fr help: It feeds warranty and recovery accounting. => Il alimente la comptabilité des garanties et recours.
+%%translate zh help: Final labour and parts cost of the depot job. => 维修作业的最终工时和零件费用。
+%%translate zh help: It feeds warranty and recovery accounting. => 它用于质保和追偿核算。
+%%translate hi help: Final labour and parts cost of the depot job. => डिपो कार्य की अंतिम श्रम और पुर्ज़ा लागत।
+%%translate hi help: It feeds warranty and recovery accounting. => यह वारंटी और वसूली लेखा में जाती है।
+%%translate ar help: Final labour and parts cost of the depot job. => التكلفة النهائية لأجور العمل والقطع.
+%%translate ar help: It feeds warranty and recovery accounting. => تغذي محاسبة الضمان والاسترداد.
+%%translate es help: The application assigns this value to identify the Depot Repair record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reparación en depósito» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Depot Repair record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Réparation en dépôt » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Depot Repair record and never changes it. => 应用分配此值用于标识“堆场修理”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Depot Repair record and never changes it. => एप्लिकेशन “डिपो मरम्मत” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Depot Repair record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «إصلاح في المستودع» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Return Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pedido de devolución» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Return Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ordre de retour » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Return Order record and never changes it. => 应用分配此值用于标识“退货订单”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Return Order record and never changes it. => एप्लिकेशन “वापसी आदेश” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Return Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أمر الإرجاع» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Return Order Line record and never changes it. => La aplicación asigna este valor para identificar el registro de «Línea de pedido de devolución» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Return Order Line record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne d’ordre de retour » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Return Order Line record and never changes it. => 应用分配此值用于标识“退货订单行”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Return Order Line record and never changes it. => एप्लिकेशन “वापसी आदेश पंक्ति” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Return Order Line record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند أمر الإرجاع» ولا يغيّرها أبداً.
