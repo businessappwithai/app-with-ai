@@ -100,7 +100,7 @@ export function RuleGraphEditor({
   return (
     <div className="p-4">
       <Suspense
-        fallback={<div className="py-8 text-center text-sm text-muted-foreground">Loading editor…</div>}
+        fallback={<div className="py-8 text-center text-sm text-muted-foreground">{t('common.loading')}</div>}
       >
         <GoRulesEditorPanel
           jdmGraph={current}
