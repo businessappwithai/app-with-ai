@@ -971,7 +971,7 @@ function ComputedFieldView({ field, label }: { field: FieldMetadata; label: stri
           className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
           title={`${rollup ? t("form.rollup") : t("form.calculated")}: ${field.computed_expression ?? ""}`}
         >
-          {rollup ? "Σ Rollup" : "ƒx Calculated"}
+          {rollup ? `Σ ${t("form.rollup")}` : `ƒx ${t("form.calculated")}`}
         </span>
         {(field.help || field.description) && (
           <FieldHelpButton help={field.help || field.description || ""} fieldName={label} />

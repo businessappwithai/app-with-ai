@@ -269,5 +269,6 @@
  "a6a4c8bdab": "PostgreSQL tourne dans cet onglet, compilé en WebAssembly. L’exécution crée la base, applique les migrations et précharge le dictionnaire et les enregistrements d’exemple.",
  "2c86e16093": "Cliquez sur « Run the application »",
  "1845fb887c": "Best CRM est en marche",
- "487fa88173": "L’application a démarré dans le cadre. Elle a créé neuf comptes : un par rôle déclaré par le modèle, plus l’administrateur. Ouvrez-la en plein écran pour en voir plus."
+ "487fa88173": "L’application a démarré dans le cadre. Elle a créé neuf comptes : un par rôle déclaré par le modèle, plus l’administrateur. Ouvrez-la en plein écran pour en voir plus.",
+ "8cb900544b": "L’application est présentée dans cette langue. Les rapports, l’assistant de discussion et l’application mobile sont présentés en anglais."
 }

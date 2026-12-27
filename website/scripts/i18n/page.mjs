@@ -1,6 +1,7 @@
 // One page in another language: its <head> and <body> with translated words, links
 // that stay in that language, and assets that still resolve from /<lang>/….
 
+import { picturePath } from "../../src/showcase/pictures.mjs";
 import { LANGUAGES } from "./languages.mjs";
 import { mapAttrs, rewrite, TEXT_ATTRS } from "./html.mjs";
 import { MEDIA_NOTE, PRIVACY_NOTE } from "./notes.mjs";
@@ -65,6 +66,9 @@ export function relocate(value, rel, lang, base, pages) {
   const url = new URL(value, `https://x/${rel}`);
   const target = url.pathname.slice(1);
   const page = [target, `${target}index.html`, `${target}/index.html`, `${target}.html`].find((p) => pages.has(p));
+  // A banner of a translated application is the one taken in this language.
+  const banner = target.match(/^(showcase-img\/[\w-]+)\/(home-card)\.webp$/);
+  if (banner) return `${base}${picturePath(banner[1], banner[2], lang)}`;
   return `${base}${page ? `${lang}/` : ""}${target}${url.search}${url.hash}`;
 }
 

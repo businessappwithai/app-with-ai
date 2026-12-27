@@ -318,7 +318,7 @@ function AdminWorkflowsPage() {
                     <div className="col-span-2">
                       <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 border ${getStatusBadge(wf.status)}`}>
                         {getStatusIcon(wf.status)}
-                        {wf.status === 'draft' ? t('workflowRuns.running') : wf.status}
+                        {wf.status === 'draft' ? t('workflowRuns.running') : wf.status === 'success' ? t('workflowRuns.success') : wf.status === 'failed' ? t('common.failed') : wf.status}
                       </span>
                     </div>
 

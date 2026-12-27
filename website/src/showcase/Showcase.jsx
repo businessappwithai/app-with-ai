@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import hospital from "./hospital.jsx";
 import { localize, useI18n } from "./i18n";
 import LanguageSwitch from "./LanguageSwitch";
+import { MEDIA_NOTE, TRANSLATED_STORY_NOTE } from "../../scripts/i18n/notes.mjs";
+import { picturePath, TRANSLATED_STORIES } from "./pictures.mjs";
 import "./showcase.css";
 
 // A story is one set of pages: where they live, its chapters and the words that are
@@ -16,9 +18,11 @@ function A({ to, ...rest }) {
   return <a href={useBaseUrl(lang === "en" ? to : `${lang}/${to}`)} {...rest} />;
 }
 
+const pictureNote = (dir) => (TRANSLATED_STORIES.includes(dir) ? TRANSLATED_STORY_NOTE : MEDIA_NOTE);
+
 function Fig({ img, w, h, title, dir }) {
-  const src = useBaseUrl(`${dir}/${img}.webp`);
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const src = useBaseUrl(picturePath(dir, img, lang));
   return (
     <figure className={img.startsWith("m-") ? "sc-phone" : "sc-shot"}>
       <a href={src} title={t("Open the full picture")}>
@@ -157,7 +161,7 @@ export default function Showcase({ of = hospital, ...props }) {
         <main className="sc-main">
           {lang !== "en" && (
             <p className="i18n-note">
-              {t("Screenshots, videos and the generated applications shown here are in English.")}
+              {t(pictureNote(book.images))}
             </p>
           )}
           <Steps story={book} page={page} />
