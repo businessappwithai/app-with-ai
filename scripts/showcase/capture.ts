@@ -13,6 +13,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright";
 import { crmStory } from "./shots/crm";
+import { hospitalStory } from "./shots/hospital";
 import { Story } from "./story";
 
 export interface Shot {
@@ -28,7 +29,7 @@ export interface ShowcaseStory {
   prepare: (story: Story) => Promise<Shot[]>;
 }
 
-const STORIES: Record<string, ShowcaseStory> = { crm: crmStory };
+const STORIES: Record<string, ShowcaseStory> = { crm: crmStory, hospital: hospitalStory };
 const APP = "http://localhost:4000";
 const SIZE = { width: 1600, height: 1000 };
 
