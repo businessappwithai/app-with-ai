@@ -109,7 +109,7 @@ describe("users and roles", () => {
       console.log(`    registered ${succeeded}/${config.usersToCreate} users`);
       expect(succeeded).toBeGreaterThan(0);
     },
-    Math.max(60_000, config.usersToCreate * 3000)
+    Math.max(config.usersTimeoutMs, config.usersToCreate * 3000)
   );
 
   it("signs in as a registered user", async () => {

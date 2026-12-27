@@ -50,11 +50,16 @@ export async function waitForServer(
   );
 }
 
-/** True when something is already serving the health endpoint. */
+/**
+ * True when something is already serving the health endpoint.
+ *
+ * A busy server answers late, and reading that as "not running" skips the suites: it waits as long
+ * as any request may. Where nothing listens the connection is refused at once.
+ */
 export async function isServerUp(): Promise<boolean> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2000);
+    const timer = setTimeout(() => controller.abort(), config.requestTimeoutMs);
     const response = await fetch(`${config.baseUrl}${HEALTH_PATH}`, { signal: controller.signal });
     clearTimeout(timer);
     return response.ok;

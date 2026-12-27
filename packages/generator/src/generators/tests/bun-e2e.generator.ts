@@ -244,6 +244,23 @@ const ROOT_FILES = [
 /** The browser layer: Playwright specs and the helpers they share. */
 const UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
 
+/**
+ * The limits that have to grow with the model.
+ *
+ * Every saved or deleted rule rewrites the application's copy of the model on the thread that
+ * serves requests, and both the file and the number of rules grow with the model. Suite 07 saves a
+ * rule per record type and deletes them again, so it, the suites that run while those rewrites
+ * drain, and each request among them take longer the larger the model is. Measured: suite 07 needed
+ * 790s on 194 record types and 720s on 169; suite 08 needed 93s; one request passed 30s.
+ */
+export function modelSizedLimits(recordTypes: number) {
+  return {
+    chaosTimeoutMs: Math.max(150_000, recordTypes * 10_000),
+    usersTimeoutMs: Math.max(75_000, recordTypes * 1_000),
+    requestTimeoutMs: Math.max(30_000, recordTypes * 500),
+  };
+}
+
 /** Files made executable after writing. */
 const EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
 
@@ -467,6 +484,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
         // A file-level budget: the per-entity suites make several round trips
         // per entity, so a 90-entity model needs more than a 19-entity one.
         suiteTimeoutMs: Math.max(180_000, entities.length * 6_000),
+        ...modelSizedLimits(entities.length),
       },
       entities,
       relationships,

@@ -29274,6 +29274,13 @@ var ROOT_FILES2 = [
   ".dockerignore"
 ];
 var UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
+function modelSizedLimits(recordTypes) {
+  return {
+    chaosTimeoutMs: Math.max(150000, recordTypes * 1e4),
+    usersTimeoutMs: Math.max(75000, recordTypes * 1000),
+    requestTimeoutMs: Math.max(30000, recordTypes * 500)
+  };
+}
 var EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
 
 class BunE2ETestGenerator extends BaseGenerator {
@@ -29413,7 +29420,8 @@ class BunE2ETestGenerator extends BaseGenerator {
         port: this.options.port,
         frontendPort: this.options.frontendPort,
         recordsPerEntity: this.options.recordsPerEntity ?? 1000,
-        suiteTimeoutMs: Math.max(180000, entities.length * 6000)
+        suiteTimeoutMs: Math.max(180000, entities.length * 6000),
+        ...modelSizedLimits(entities.length)
       },
       entities,
       relationships,
