@@ -62,3 +62,12 @@ describe("labels come from the i18n files", () => {
     expect(read(`${at}compile.ts`)).toContain('"i18n"');
   });
 });
+
+describe("an English ending is only ever put on English", () => {
+  it("leaves a translated label as it is", () => {
+    document.documentElement.lang = "zh";
+    expect(screenPlural("窗口")).toBe("窗口");
+    document.documentElement.lang = "en";
+    expect(screenPlural("Window")).toBe("Windows");
+  });
+});

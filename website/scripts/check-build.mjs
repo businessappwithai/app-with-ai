@@ -91,7 +91,7 @@ for (const [base, chapters] of [
     const built = path.join(BUILD, rel);
     const html = existsSync(built) ? readFileSync(built, "utf8") : "";
     const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
-    const pictures = [...html.matchAll(/showcase-img\/(?:(?:crm|manufacturing|construction)\/)?[\w-]+\.webp/g)].map((m) => m[0]);
+    const pictures = [...html.matchAll(/showcase-img\/(?:(?:crm|manufacturing|construction)\/)?(?:(?:zh|hi|es|fr|ar)\/)?[\w-]+\.webp/g)].map((m) => m[0]);
     held(
       lines(head).slice(0, tagLines.length).join("\n") === tagLines.join("\n") &&
         pictures.length > 0 &&
@@ -103,6 +103,11 @@ for (const [base, chapters] of [
 
 console.log("\n6. The other languages");
 for (const { code } of TRANSLATED) {
+  const unpictured = pages
+    .filter(({ rel }) => rel.startsWith("showcase/") && existsSync(path.join(BUILD, code, rel)))
+    .flatMap(({ rel }) => [...readFileSync(path.join(BUILD, code, rel), "utf8").matchAll(/showcase-img\/[\w/-]+\.webp/g)].map((m) => m[0]))
+    .filter((picture) => !existsSync(path.join(BUILD, picture)));
+  held(unpictured.length === 0, `/${code}/ showcases have every picture they name${unpictured.length ? `: missing ${unpictured[0]}` : ""}`);
   const missing = pages.filter(({ rel }) => !existsSync(path.join(BUILD, code, rel)));
   held(missing.length === 0, `/${code}/ has every page${missing.length ? `: missing ${missing[0].rel}` : ""}`);
 }

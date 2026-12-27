@@ -167,7 +167,7 @@ describe("randomised workflow chaos", () => {
 
       expect(operations).toHaveLength(config.randomWorkflowOps);
     },
-    Math.max(120_000, config.randomWorkflowOps * 3000)
+    Math.max(config.chaosTimeoutMs, config.randomWorkflowOps * 3000)
   );
 
   it("never responds with a server error", () => {

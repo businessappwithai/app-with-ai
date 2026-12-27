@@ -28,7 +28,8 @@ jobs:
   qa:
     name: ${{ matrix.model }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # The largest models run their API suites twice and need more than two and a half hours.
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:

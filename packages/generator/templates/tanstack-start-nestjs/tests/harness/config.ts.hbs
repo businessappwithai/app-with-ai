@@ -76,7 +76,13 @@ export const config = {
   serverReadyTimeoutMs: int("E2E_SERVER_READY_TIMEOUT_MS", 120_000),
 
   /** Per-request timeout. */
-  requestTimeoutMs: int("E2E_REQUEST_TIMEOUT_MS", 30_000),
+  requestTimeoutMs: int("E2E_REQUEST_TIMEOUT_MS", {{config.requestTimeoutMs}}),
+
+  /** Limit for the random writes of the workflow chaos suite; grows with the model. */
+  chaosTimeoutMs: int("E2E_CHAOS_TIMEOUT_MS", {{config.chaosTimeoutMs}}),
+
+  /** Limit for registering the extra users, which may wait behind earlier suites' work. */
+  usersTimeoutMs: int("E2E_USERS_TIMEOUT_MS", {{config.usersTimeoutMs}}),
 
   /**
    * Default per-test timeout, handed to whichever runner the suite runs under.
