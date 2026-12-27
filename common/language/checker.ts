@@ -178,6 +178,67 @@ function withoutOtherTables(sql: string, table: string, column: string): string 
   return rest;
 }
 
+/** A move's name that says nothing about what is done (EML429). */
+const GENERIC_EVENTS = new Set([
+  "advance",
+  "next",
+  "proceed",
+  "step",
+  "move",
+  "transition",
+  "change",
+  "update",
+]);
+
+/** States that record that something did not come off (EML440, EML442). */
+const FAILED_OUTCOMES = new Set([
+  "cancelled",
+  "canceled",
+  "rejected",
+  "refused",
+  "declined",
+  "denied",
+  "withdrawn",
+  "no_show",
+  "void",
+  "voided",
+  "abandoned",
+  "lost",
+  "failed",
+  "expired",
+  "terminated",
+]);
+
+/** States in which the work has been done (EML441). */
+const FINISHED_STATES = new Set([
+  "completed",
+  "complete",
+  "fulfilled",
+  "discharged",
+  "finished",
+  "delivered",
+]);
+
+/** States that say the work never happened (EML441). */
+const NEVER_HAPPENED = new Set(["cancelled", "canceled", "no_show", "abandoned"]);
+
+/** States a record is meant to get to (EML442). */
+const SUCCESS_STATES = new Set([
+  ...FINISHED_STATES,
+  "approved",
+  "accepted",
+  "paid",
+  "closed",
+  "received",
+  "settled",
+  "resolved",
+  "converted",
+  "won",
+]);
+
+/** States of a thing waiting to be used, which it goes back to (EML443). */
+const FREE_STATES = new Set(["available", "vacant", "free", "idle"]);
+
 /** The fewest words a help text is worked from, by what it explains (EML645-EML648). */
 export const HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 } as const;
 
@@ -5594,6 +5655,8 @@ class CheckEngine {
       }
     }
 
+    this.checkFlowLogic(wf, reachableStates);
+
     // EML425: Transition events should be valid identifiers
     for (const t of wf.transitions) {
       if (t.event && !this.identRe.test(t.event.replace(/[- ]/g, "_"))) {
@@ -5679,6 +5742,157 @@ class CheckEngine {
     }
   }
 
+  /** The lines of a `%%workflow <name>` section: from its header to the next section. */
+  private workflowSection(name: string): { start: number; lines: string[] } | undefined {
+    const all = this.src.text().split("\n");
+    const header = new RegExp(`^\\s*%%workflow\\s+${escapeRe(name)}\\s`);
+    const start = all.findIndex((line) => header.test(line));
+    if (start < 0) return undefined;
+    let end = start + 1;
+    while (end < all.length && !/^\s*(%%workflow\s|%%rule\s|erDiagram\b)/.test(all[end]!)) end++;
+    return { start: start + 1, lines: all.slice(start, end) };
+  }
+
+  /*
+   * EML429, EML440-EML443: a state machine that parses and reaches its end can
+   * still describe something no business does. These are the faults that can be
+   * told from the drawing itself, whatever the domain.
+   */
+  private checkFlowLogic(wf: EmlWorkflow, reachable: Set<string>): void {
+    const section = this.workflowSection(wf.name);
+    const lineOf = (from: string, to: string): number | undefined => {
+      if (!section) return undefined;
+      const edge = new RegExp(`^\\s*${escapeRe(from)}\\s*-->\\s*${escapeRe(to)}\\b`);
+      const at = section.lines.findIndex((line) => edge.test(line));
+      return at < 0 ? section.start : section.start + at;
+    };
+    const moves = wf.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]");
+    const forward = moves.filter((t) => !/^reopen$/i.test(t.event ?? ""));
+    const is = (set: Set<string>, state: string) => set.has(state.toLowerCase());
+
+    const generic = moves.filter((t) => GENERIC_EVENTS.has((t.event ?? "").toLowerCase()));
+    const first = generic[0];
+    if (first) {
+      this.warn(
+        "EML429",
+        `State workflow "${wf.name}": ${generic.length} move(s) are called "${first.event}", which does not say what is being done.`,
+        {
+          line: lineOf(first.from, first.to),
+          hint: "Name each move for what the person does: submit, approve, admit, dispatch, settle. %%rbac grants a move by that name.",
+        }
+      );
+    }
+
+    for (const t of forward) {
+      const edge = `"${t.from} --> ${t.to}"`;
+      if (is(FAILED_OUTCOMES, t.from) && is(FAILED_OUTCOMES, t.to) && t.from !== "failed") {
+        this.warn(
+          "EML440",
+          `State workflow "${wf.name}": ${edge} leads from one failed outcome to another.`,
+          {
+            line: lineOf(t.from, t.to),
+            hint: `Remove the move and draw "${t.to}" from the working state where it really happens.`,
+          }
+        );
+      } else if (is(FINISHED_STATES, t.from) && is(NEVER_HAPPENED, t.to)) {
+        this.warn(
+          "EML441",
+          `State workflow "${wf.name}": ${edge} cancels work that is already finished.`,
+          {
+            line: lineOf(t.from, t.to),
+            hint: `Draw "${t.to}" from the states before "${t.from}". Undoing finished work is its own state, such as reversed or returned.`,
+          }
+        );
+      }
+    }
+
+    // What can be reached without ever passing through a failed outcome.
+    const clean = new Set<string>();
+    const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
+    while (queue.length > 0) {
+      const state = queue.shift()!;
+      if (state === "[*]" || clean.has(state) || is(FAILED_OUTCOMES, state)) continue;
+      clean.add(state);
+      for (const t of wf.transitions) if (t.from === state) queue.push(t.to);
+    }
+    for (const state of reachable) {
+      if (!is(SUCCESS_STATES, state) || clean.has(state)) continue;
+      const into = moves.find((t) => t.to === state);
+      this.warn(
+        "EML442",
+        `State workflow "${wf.name}": "${state}" can only be reached through a failed outcome.`,
+        {
+          line: into ? lineOf(into.from, into.to) : section?.start,
+          hint: `Draw the move into "${state}" from the working state that leads to it when all goes well.`,
+        }
+      );
+    }
+
+    for (const state of reachable) {
+      if (!is(FREE_STATES, state)) continue;
+      const out = moves.find((t) => t.from === state);
+      if (!out || moves.some((t) => t.to === state && t.from !== state)) continue;
+      this.warn(
+        "EML443",
+        `State workflow "${wf.name}": nothing returns to "${state}", so a record is used once and never again.`,
+        {
+          line: lineOf(out.from, out.to),
+          hint: `Draw the move back to "${state}" from the state in which the record is given up or made ready again.`,
+        }
+      );
+    }
+  }
+
+  /*
+   * EML431, EML432: in a saga's chart every box between its start and its end
+   * does something, and every step is on a path from the start.
+   */
+  private checkSagaChart(wf: EmlWorkflow): void {
+    const section = this.workflowSection(wf.name);
+    if (!section) return;
+    const steps = new Map<string, number>();
+    const nodes = new Map<string, { shape: string; line: number }>();
+    const edges: Array<[string, string]> = [];
+    for (const [index, raw] of section.lines.entries()) {
+      const text = raw.trim();
+      const line = section.start + index;
+      const step = /^%%step\s+(\w+)\s/.exec(text);
+      if (step) steps.set(step[1]!, line);
+      if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text)) continue;
+      for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
+        if (!nodes.has(found[1]!)) nodes.set(found[1]!, { shape: found[2]!, line });
+      }
+      const ids = text
+        .replace(/\|[^|]*\|/g, "")
+        .replace(/(\(\[|\[|\{|\(\().*?(\]\)|\]|\}|\)\))/g, "")
+        .split(/\s*(?:-->|-\.->|==>)\s*/)
+        .map((id) => id.trim());
+      for (let i = 0; i + 1 < ids.length; i++) edges.push([ids[i]!, ids[i + 1]!]);
+    }
+    if (steps.size === 0) return;
+    const sources = new Set(edges.map((edge) => edge[0]));
+    const targets = new Set(edges.map((edge) => edge[1]));
+    for (const [id, node] of nodes) {
+      const terminal =
+        node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
+      if (terminal || steps.has(id)) continue;
+      this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
+        line: node.line,
+        hint: `Add  %%step ${id} <type> …  saying what the box does, or take the box out of the chart.`,
+      });
+    }
+    const reached = new Set([...sources].filter((id) => !targets.has(id)));
+    for (const id of reached) for (const [from, to] of edges) if (from === id) reached.add(to);
+    for (const [id, line] of steps) {
+      if (!nodes.has(id) || reached.has(id)) continue;
+      this.warn(
+        "EML432",
+        `Workflow "${wf.name}": step "${id}" is on no path from the start of the chart.`,
+        { line, hint: `Join "${id}" to the chart from the step it follows.` }
+      );
+    }
+  }
+
   private reachableStates(wf: EmlWorkflow): Set<string> {
     const visited = new Set<string>();
     const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
@@ -5715,6 +5929,8 @@ class CheckEngine {
   }
 
   private checkSagaWorkflow(wf: EmlWorkflow): void {
+    this.checkSagaChart(wf);
+
     // EML430: a saga's steps come from %%step directives. It used to be checked
     // for %%hook directives instead, from when saga was a documented-but-unbuilt
     // kind — a saga with steps and no hooks is the normal case now.

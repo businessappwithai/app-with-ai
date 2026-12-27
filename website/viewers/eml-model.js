@@ -6599,6 +6599,7 @@ class CheckEngine {
         });
       }
     }
+    this.checkFlowLogic(wf, reachableStates);
     for (const t of wf.transitions) {
       if (t.event && !this.identRe.test(t.event.replace(/[- ]/g, "_"))) {
         this.warn("EML425", `State workflow "${wf.name}": transition event "${t.event}" may not be a valid identifier.`, {
@@ -6645,6 +6646,131 @@ class CheckEngine {
       }
     }
   }
+  workflowSection(name) {
+    const all = this.src.text().split(`
+`);
+    const header = new RegExp(`^\\s*%%workflow\\s+${escapeRe(name)}\\s`);
+    const start = all.findIndex((line) => header.test(line));
+    if (start < 0)
+      return;
+    let end = start + 1;
+    while (end < all.length && !/^\s*(%%workflow\s|%%rule\s|erDiagram\b)/.test(all[end]))
+      end++;
+    return { start: start + 1, lines: all.slice(start, end) };
+  }
+  checkFlowLogic(wf, reachable) {
+    const section = this.workflowSection(wf.name);
+    const lineOf = (from, to) => {
+      if (!section)
+        return;
+      const edge = new RegExp(`^\\s*${escapeRe(from)}\\s*-->\\s*${escapeRe(to)}\\b`);
+      const at = section.lines.findIndex((line) => edge.test(line));
+      return at < 0 ? section.start : section.start + at;
+    };
+    const moves = wf.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]");
+    const forward = moves.filter((t) => !/^reopen$/i.test(t.event ?? ""));
+    const is = (set, state) => set.has(state.toLowerCase());
+    const generic = moves.filter((t) => GENERIC_EVENTS.has((t.event ?? "").toLowerCase()));
+    const first = generic[0];
+    if (first) {
+      this.warn("EML429", `State workflow "${wf.name}": ${generic.length} move(s) are called "${first.event}", which does not say what is being done.`, {
+        line: lineOf(first.from, first.to),
+        hint: "Name each move for what the person does: submit, approve, admit, dispatch, settle. %%rbac grants a move by that name."
+      });
+    }
+    for (const t of forward) {
+      const edge = `"${t.from} --> ${t.to}"`;
+      if (is(FAILED_OUTCOMES, t.from) && is(FAILED_OUTCOMES, t.to) && t.from !== "failed") {
+        this.warn("EML440", `State workflow "${wf.name}": ${edge} leads from one failed outcome to another.`, {
+          line: lineOf(t.from, t.to),
+          hint: `Remove the move and draw "${t.to}" from the working state where it really happens.`
+        });
+      } else if (is(FINISHED_STATES, t.from) && is(NEVER_HAPPENED, t.to)) {
+        this.warn("EML441", `State workflow "${wf.name}": ${edge} cancels work that is already finished.`, {
+          line: lineOf(t.from, t.to),
+          hint: `Draw "${t.to}" from the states before "${t.from}". Undoing finished work is its own state, such as reversed or returned.`
+        });
+      }
+    }
+    const clean = new Set;
+    const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
+    while (queue.length > 0) {
+      const state = queue.shift();
+      if (state === "[*]" || clean.has(state) || is(FAILED_OUTCOMES, state))
+        continue;
+      clean.add(state);
+      for (const t of wf.transitions)
+        if (t.from === state)
+          queue.push(t.to);
+    }
+    for (const state of reachable) {
+      if (!is(SUCCESS_STATES, state) || clean.has(state))
+        continue;
+      const into = moves.find((t) => t.to === state);
+      this.warn("EML442", `State workflow "${wf.name}": "${state}" can only be reached through a failed outcome.`, {
+        line: into ? lineOf(into.from, into.to) : section?.start,
+        hint: `Draw the move into "${state}" from the working state that leads to it when all goes well.`
+      });
+    }
+    for (const state of reachable) {
+      if (!is(FREE_STATES, state))
+        continue;
+      const out = moves.find((t) => t.from === state);
+      if (!out || moves.some((t) => t.to === state && t.from !== state))
+        continue;
+      this.warn("EML443", `State workflow "${wf.name}": nothing returns to "${state}", so a record is used once and never again.`, {
+        line: lineOf(out.from, out.to),
+        hint: `Draw the move back to "${state}" from the state in which the record is given up or made ready again.`
+      });
+    }
+  }
+  checkSagaChart(wf) {
+    const section = this.workflowSection(wf.name);
+    if (!section)
+      return;
+    const steps = new Map;
+    const nodes = new Map;
+    const edges = [];
+    for (const [index, raw] of section.lines.entries()) {
+      const text = raw.trim();
+      const line = section.start + index;
+      const step = /^%%step\s+(\w+)\s/.exec(text);
+      if (step)
+        steps.set(step[1], line);
+      if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text))
+        continue;
+      for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
+        if (!nodes.has(found[1]))
+          nodes.set(found[1], { shape: found[2], line });
+      }
+      const ids = text.replace(/\|[^|]*\|/g, "").replace(/(\(\[|\[|\{|\(\().*?(\]\)|\]|\}|\)\))/g, "").split(/\s*(?:-->|-\.->|==>)\s*/).map((id) => id.trim());
+      for (let i = 0;i + 1 < ids.length; i++)
+        edges.push([ids[i], ids[i + 1]]);
+    }
+    if (steps.size === 0)
+      return;
+    const sources = new Set(edges.map((edge) => edge[0]));
+    const targets = new Set(edges.map((edge) => edge[1]));
+    for (const [id, node] of nodes) {
+      const terminal = node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
+      if (terminal || steps.has(id))
+        continue;
+      this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
+        line: node.line,
+        hint: `Add  %%step ${id} <type> …  saying what the box does, or take the box out of the chart.`
+      });
+    }
+    const reached = new Set([...sources].filter((id) => !targets.has(id)));
+    for (const id of reached)
+      for (const [from, to] of edges)
+        if (from === id)
+          reached.add(to);
+    for (const [id, line] of steps) {
+      if (!nodes.has(id) || reached.has(id))
+        continue;
+      this.warn("EML432", `Workflow "${wf.name}": step "${id}" is on no path from the start of the chart.`, { line, hint: `Join "${id}" to the chart from the step it follows.` });
+    }
+  }
   reachableStates(wf) {
     const visited = new Set;
     const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
@@ -6679,6 +6805,7 @@ class CheckEngine {
     return canReach;
   }
   checkSagaWorkflow(wf) {
+    this.checkSagaChart(wf);
     const declared = this.sagaSections().find((section) => section.name === wf.name);
     if (declared && declared.steps.length === 0 && wf.hooks.length === 0) {
       this.warn("EML430", `Saga workflow "${wf.name}" declares no steps.`, {
@@ -6839,7 +6966,7 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, GENERIC_EVENTS, FAILED_OUTCOMES, FINISHED_STATES, NEVER_HAPPENED, SUCCESS_STATES, FREE_STATES, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
   init_help();
   init_report_aliases();
@@ -6859,6 +6986,55 @@ var init_checker = __esm(() => {
   init_move_facts();
   init_state_field();
   useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  GENERIC_EVENTS = new Set([
+    "advance",
+    "next",
+    "proceed",
+    "step",
+    "move",
+    "transition",
+    "change",
+    "update"
+  ]);
+  FAILED_OUTCOMES = new Set([
+    "cancelled",
+    "canceled",
+    "rejected",
+    "refused",
+    "declined",
+    "denied",
+    "withdrawn",
+    "no_show",
+    "void",
+    "voided",
+    "abandoned",
+    "lost",
+    "failed",
+    "expired",
+    "terminated"
+  ]);
+  FINISHED_STATES = new Set([
+    "completed",
+    "complete",
+    "fulfilled",
+    "discharged",
+    "finished",
+    "delivered"
+  ]);
+  NEVER_HAPPENED = new Set(["cancelled", "canceled", "no_show", "abandoned"]);
+  SUCCESS_STATES = new Set([
+    ...FINISHED_STATES,
+    "approved",
+    "accepted",
+    "paid",
+    "closed",
+    "received",
+    "settled",
+    "resolved",
+    "converted",
+    "won"
+  ]);
+  FREE_STATES = new Set(["available", "vacant", "free", "idle"]);
   HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 };
   LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
   MANAGED_COLUMN_NAMES = new Set([
@@ -7899,6 +8075,7 @@ function readDocument(source) {
         if (before) {
           before.value = `${before.value}
 ${squash(value)}`;
+          before.more = [...before.more ?? [], line];
           return;
         }
         add({
@@ -8398,6 +8575,27 @@ function baseFaults(baseSource, nextSource, tools) {
     const entity = column ? about : now?.[1] ?? "";
     return cleared().find((issue) => issue.code === "EML247" && Boolean(started) && issue.message.includes(`"${started}"`) || issue.code === "EML246" && issue.message.startsWith(`"${entity}" keeps`))?.code;
   };
+  const flowRedrawn = (fact) => {
+    const faulty = cleared().filter((issue) => /^EML4(29|40|41|42|43)$/.test(issue.code));
+    if (faulty.length === 0)
+      return [];
+    const lines = baseSource.split(`
+`);
+    const text = lineOf(fact);
+    const granted = text.match(/^%%rbac\b.*\bon\s+(\w+)\.(\w+(?:->\w+)?)/);
+    let workflow;
+    if (granted) {
+      workflow = baseSource.match(new RegExp(`^\\s*%%workflow\\s+(\\w+)\\s+entity:\\s*${granted[1]}\\s+kind:\\s*state\\b`, "m"))?.[1];
+    } else if (text.includes("-->")) {
+      for (let at = fact.line - 1;at >= 0 && !workflow; at--) {
+        workflow = lines[at]?.match(/^\s*%%workflow\s+(\w+)/)?.[1];
+      }
+    }
+    if (!workflow)
+      return [];
+    const named = faulty.filter((issue) => issue.message.includes(`"${workflow}"`));
+    return [...new Set(named.map((issue) => issue.code))].sort();
+  };
   const repairs = ({ fact, now }) => {
     const { facts, fixes } = auto();
     const fixed = facts.get(fact.id);
@@ -8410,6 +8608,9 @@ function baseFaults(baseSource, nextSource, tools) {
     const flow = flowGiven(fact);
     if (flow)
       return [flow];
+    const redrawn = flowRedrawn(fact);
+    if (redrawn.length > 0)
+      return redrawn;
     const names = (issue) => Boolean(fact.subject?.includes(".")) && issue.message.includes(`"${fact.subject}"`);
     const codes = cleared().filter((issue) => {
       if (now) {
@@ -10717,7 +10918,14 @@ var appwithai_language_default = {
       EML426: "warning - a state its enum does not list.",
       EML427: "info - an enum value the state machine never uses.",
       EML428: "warning - a state machine whose states no enum declares.",
+      EML429: "warning - a move named advance, next or the like, which does not say what is done.",
       EML430: "warning - a saga with no %%step.",
+      EML431: "warning - a box in a saga's chart with no %%step, so it does nothing.",
+      EML432: "warning - a saga step on no path from the start of its chart.",
+      EML440: "warning - a move from one failed outcome to another.",
+      EML441: "warning - a move that cancels work already finished.",
+      EML442: "warning - a success state reachable only through a failed outcome.",
+      EML443: "warning - an available, vacant, free or idle state that nothing returns to.",
       EML501: "warning - an attribute naming an enum that is not declared.",
       EML502: "info - an FK column with no relationship line.",
       EML503: "info - an entity with no relationships.",
@@ -10963,6 +11171,10 @@ function formatNextSteps(report) {
   if (flows > 0) {
     steps.push(`${flows} of the warnings (EML246, EML247) ${flows === 1 ? "is" : "are"} about state flows. Every ` + `record with a status has its flow drawn, from how the business really moves it, and every workflow on ` + `such a record names the state it runs in. Only an entity with no flow has a workflow attached directly. ` + `In a model you were given, keep each workflow's steps and change only what starts it.`);
   }
+  const faults = report.issues.filter((issue) => FLOW_FAULTS.has(issue.code)).length;
+  if (faults > 0) {
+    steps.push(`${faults} of the warnings are flows or workflows that no business runs as drawn. Walk each record ` + `from how it really moves and redraw the whole machine or chart, not only the reported line, then ` + `update the %%rbac lines and help that name the old moves.`);
+  }
   return ["next steps", ...steps.map((step, index) => `  ${index + 1}. ${wrap(step)}`)].join(`
 `);
 }
@@ -10986,6 +11198,7 @@ var DICTIONARY_COMPLETENESS = new Set([
 var REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
 var TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
 var STATE_FLOWS = new Set(["EML246", "EML247"]);
+var FLOW_FAULTS = new Set(["EML429", "EML431", "EML432", "EML440", "EML441", "EML442", "EML443"]);
 var STORED_TOTALS = new Set(["EML198"]);
 var KEEP_GOING = `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` + `${MAX_FIX_CYCLES} cycles of fixing and checking.`;
 function wrap(text, width = 74) {
