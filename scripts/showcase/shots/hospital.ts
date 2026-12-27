@@ -14,7 +14,7 @@ export const hospitalStory: ShowcaseStory = {
       at("app-new-appointment", "/appointment?new=1", "form"),
       at("app-new-patient", "/patient?new=1", "form"),
       searched("app-quicksearch", "/patient", "Aarav"),
-      searchPanel("app-searchpanel", "/patient"),
+      searchPanel("app-searchpanel", "/patient", "gender"),
       at("app-record-admission-top", `/admission/${records.admission}`),
       at("app-record-appointment", `/appointment/${records.appointment}`),
       at("app-record-patient", `/patient/${records.patient}`),

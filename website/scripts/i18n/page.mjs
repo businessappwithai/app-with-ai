@@ -66,9 +66,9 @@ export function relocate(value, rel, lang, base, pages) {
   const url = new URL(value, `https://x/${rel}`);
   const target = url.pathname.slice(1);
   const page = [target, `${target}index.html`, `${target}/index.html`, `${target}.html`].find((p) => pages.has(p));
-  // A banner of a translated application is the one taken in this language.
-  const banner = target.match(/^(showcase-img\/[\w-]+)\/(home-card)\.webp$/);
-  if (banner) return `${base}${picturePath(banner[1], banner[2], lang)}`;
+  // A picture of a translated application is the one taken in this language.
+  const picture = target.match(/^(showcase-img(?:\/[\w-]+)?)\/([\w-]+)\.webp$/);
+  if (picture) return `${base}${picturePath(picture[1], picture[2], lang)}`;
   return `${base}${page ? `${lang}/` : ""}${target}${url.search}${url.hash}`;
 }
 

@@ -39,13 +39,17 @@ export const searched = (name: string, route: string, words: string): Shot => ({
   },
 });
 
-/** A list with its search panel open. */
-export const searchPanel = (name: string, route: string): Shot => ({
+/** A list with its search panel open, empty or with one row asking about a column. */
+export const searchPanel = (name: string, route: string, column?: string): Shot => ({
   name,
   async show(page) {
     await open(page, route, ROWS);
     // Inside the page itself: a sidebar entry may carry the same icon.
     await page.locator("main button:has(svg.lucide-sliders-horizontal)").first().click();
-    await page.locator("main select").first().waitFor();
+    const add = page.locator("main button.h-7:has(svg.lucide-plus)");
+    await add.waitFor();
+    if (!column) return;
+    await add.click();
+    await page.locator("main select").first().selectOption(column);
   },
 });

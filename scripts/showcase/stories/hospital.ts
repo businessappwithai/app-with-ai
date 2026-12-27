@@ -42,6 +42,8 @@ const FIRST = [
   "Ananya",
   "Deepa",
 ];
+/** Given names of emergency contacts: not the one the patient search is about. */
+const CONTACTS = FIRST.filter((name) => name !== "Aarav");
 const LAST = [
   "Banerjee",
   "Fernandes",
@@ -228,7 +230,7 @@ export async function loadHospital(story: Story): Promise<HospitalRecords> {
         ? "+91 98661 56670"
         : `+91 9${random.int(8000, 8999)} ${random.int(10000, 99999)}`,
       email: `${first}.${family}${index}@example.com`.toLowerCase(),
-      emergency_contact: headline ? "Joseph Das" : `${random.pick(FIRST)} ${random.pick(LAST)}`,
+      emergency_contact: headline ? "Joseph Das" : `${random.pick(CONTACTS)} ${random.pick(LAST)}`,
       emergency_contact_number: headline
         ? "+91 98448 36038"
         : `+91 9${random.int(8000, 8999)} ${random.int(10000, 99999)}`,
