@@ -93,5 +93,6 @@
  "fe8fa77c97": "Les types sont précis : <x1/>, <x2/>, <x3/>, <x4/>, <x5/> — chacun choisit son propre contrôle de saisie.",
  "c6d6b5fb48": "Les entités et les colonnes non évidentes portent <x1/> — c’est la seule aide qu’auront jamais vos utilisateurs.",
  "276b0a5835": "Le vérificateur signale les quatre. <g1>La section 3.7 de llms.txt</g1> explique pourquoi chacun compte.",
- "12fb4fd835": "Vérifiez le fichier avant de lui faire confiance"
+ "12fb4fd835": "Vérifiez le fichier avant de lui faire confiance",
+ "4eb0ad6d6c": "&#11015; ZIP Docker Compose"
 }

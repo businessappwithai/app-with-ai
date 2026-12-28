@@ -107,6 +107,7 @@ describe("the env text", () => {
   it("keeps what is set and adds what is missing", () => {
     expect(chatEnvLines("CHAT_BRIDGE_SECRET=keep-me\nGATEWAY_PORT=9000\n", "x")).toEqual([
       "COMPOSE_FILE=docker-compose.yml:assistant/deploy/docker-compose.chat.yml",
+      "COMPOSE_PATH_SEPARATOR=:",
       "COMPOSE_PROFILES=chat",
       "PUBLIC_ORIGIN=http://localhost:4080",
       "E2E_REPORT_URL=http://report:3000/report",

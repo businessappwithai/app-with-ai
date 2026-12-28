@@ -93,5 +93,6 @@
  "fe8fa77c97": "Los tipos son específicos: <x1/>, <x2/>, <x3/>, <x4/>, <x5/>; cada uno elige su propio control de entrada.",
  "c6d6b5fb48": "Las entidades y las columnas no evidentes llevan <x1/>: es la única ayuda que tendrán tus usuarios.",
  "276b0a5835": "El validador informa de las cuatro. <g1>La sección 3.7 de llms.txt</g1> explica por qué importa cada una.",
- "12fb4fd835": "Comprueba el archivo antes de fiarte de él"
+ "12fb4fd835": "Comprueba el archivo antes de fiarte de él",
+ "4eb0ad6d6c": "&#11015; ZIP de Docker Compose"
 }

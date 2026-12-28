@@ -93,6 +93,8 @@ export function chatEnvLines(existing: string, secret: string = newSecret()): st
   const has = (name: string) => envValue(existing, name) !== null;
   const lines: string[] = [];
   if (!has("COMPOSE_FILE")) lines.push(`COMPOSE_FILE=${CHAT_COMPOSE_FILE}`);
+  // Windows separates the files with ";" unless told otherwise, and then finds none of them.
+  if (!has("COMPOSE_PATH_SEPARATOR")) lines.push("COMPOSE_PATH_SEPARATOR=:");
   // The overlay's services are behind this profile, so that a plain `docker compose up` starts them too.
   if (!has("COMPOSE_PROFILES")) lines.push("COMPOSE_PROFILES=chat");
   if (!has("CHAT_BRIDGE_SECRET")) lines.push(`CHAT_BRIDGE_SECRET=${secret}`);
