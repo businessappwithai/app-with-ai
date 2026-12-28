@@ -4,7 +4,7 @@
 import { picturePath } from "../../src/showcase/pictures.mjs";
 import { LANGUAGES } from "./languages.mjs";
 import { mapAttrs, rewrite, TEXT_ATTRS } from "./html.mjs";
-import { MEDIA_NOTE, PRIVACY_NOTE } from "./notes.mjs";
+import { HOME_NOTE, MEDIA_NOTE, PRIVACY_NOTE } from "./notes.mjs";
 
 const HOST = "https://www.appwithai.org";
 const URL_ATTRS = ["href", "src", "poster", "srcset"];
@@ -38,7 +38,8 @@ export function withSwitcher(body, rel, lang, base) {
 
 // What a reader of a translation has to be told, under the page's header.
 function withNote(body, rel, t) {
-  const note = rel === "privacy.html" ? PRIVACY_NOTE : /<(img|video)\b|data-video/.test(body) ? MEDIA_NOTE : null;
+  const pictured = /<(img|video)\b|data-video/.test(body) ? MEDIA_NOTE : null;
+  const note = rel === "privacy.html" ? PRIVACY_NOTE : rel === "index.html" ? HOME_NOTE : pictured;
   const at = body.indexOf("</header>");
   if (!note || at < 0) return body;
   const end = at + "</header>".length;
