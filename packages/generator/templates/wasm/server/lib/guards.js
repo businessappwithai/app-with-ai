@@ -17,13 +17,14 @@
 import { forbidden, unauthorized } from "./http.js";
 import { say } from "./say.js";
 
-const normalize = (value) => String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+/** A role name as it is compared: case, spaces and hyphens folded. */
+export const roleKey = (value) => String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 
 export function holdsRole(user, roleNames) {
   if (!user) return false;
   if (user.isAdmin) return true;
-  const held = new Set((user.roles || []).map(normalize));
-  return roleNames.some((role) => held.has(normalize(role)));
+  const held = new Set((user.roles || []).map(roleKey));
+  return roleNames.some((role) => held.has(roleKey(role)));
 }
 
 /**

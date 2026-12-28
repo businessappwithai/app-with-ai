@@ -16713,6 +16713,25 @@ CREATE TABLE IF NOT EXISTS sys_transition_access (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- A record sent to one person or to one role, with a note. Open until \`done_at\`: it is on
+-- the recipient's Pending list (server/lib/sends.js). \`sent_to_role\` is the role's folded name.
+CREATE TABLE IF NOT EXISTS sys_record_send (
+  sys_record_send_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_name VARCHAR(100) NOT NULL,
+  record_id UUID NOT NULL,
+  note TEXT,
+  sent_by UUID NOT NULL,
+  sent_by_name VARCHAR(255),
+  sent_to UUID,
+  sent_to_role VARCHAR(100),
+  sent_to_role_name VARCHAR(100),
+  done_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CHECK ((sent_to IS NULL) <> (sent_to_role IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_sys_record_send_open
+  ON sys_record_send (table_name, record_id) WHERE done_at IS NULL;
+
 -- The \`%%report\` questions this application answers about itself.
 --
 -- These were served from \`model.json\` in memory until now, which made them the
@@ -20009,13 +20028,14 @@ export function logicViolations(fields, record, changes, stored) {
 import { forbidden, unauthorized } from "./http.js";
 import { say } from "./say.js";
 
-const normalize = (value) => String(value ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+/** A role name as it is compared: case, spaces and hyphens folded. */
+export const roleKey = (value) => String(value ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
 
 export function holdsRole(user, roleNames) {
   if (!user) return false;
   if (user.isAdmin) return true;
-  const held = new Set((user.roles || []).map(normalize));
-  return roleNames.some((role) => held.has(normalize(role)));
+  const held = new Set((user.roles || []).map(roleKey));
+  return roleNames.some((role) => held.has(roleKey(role)));
 }
 
 /**
@@ -21631,6 +21651,194 @@ export function placeholders(text) {
   return [...new Set([...text.matchAll(/\\{(\\w+)\\}/g)].map((match) => match[1]))];
 }
 `,
+  "server/lib/sends.js": `/**
+ * A record sent to somebody, with a note, and the Pending list it appears on.
+ *
+ * The same contract as the NestJS stack's \`record-send.service.ts\`: a record goes
+ * to one person or to one role, only to somebody who may read it, and stays on
+ * their Pending list until they mark it done or move the record. A send to a role
+ * ends for the whole role with the first who does. Sending gives nobody access.
+ *
+ * \`sys_role\` has no key here, so a role is kept under its folded name
+ * (\`roleKey\`), the way \`%%rbac\` matches one.
+ */
+
+import { badRequest, conflict } from "./http.js";
+import { ident } from "./db.js";
+import { checkOperationAccess, holdsRole, roleKey } from "./guards.js";
+import { isLocked, lifecycleOf, mayPress, movesFrom } from "./lifecycle.js";
+import { say } from "./say.js";
+
+const SHOWN = 50;
+const NOTE_LIMIT = 2000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Everybody but \`me\` who may read the table, with the roles they hold. */
+async function readers(db, tableName, me) {
+  const allowed = (
+    await db.query(
+      \`SELECT role_name FROM sys_operation_access
+        WHERE table_name = $1 AND operation IN ('read', '*') AND is_active = true\`,
+      [tableName]
+    )
+  ).map((row) => row.role_name);
+  const held = await db.query(
+    \`SELECT u.sys_user_id AS id, u.name, u.email, r.name AS role, r.is_admin
+       FROM sys_user u
+       LEFT JOIN sys_user_roles ur ON ur.user_id = u.sys_user_id AND ur.is_active = true
+       LEFT JOIN sys_role r ON r.sys_role_id = ur.role_id
+      WHERE u.is_active IS NOT FALSE AND u.sys_user_id <> $1
+      ORDER BY u.name, u.email, r.name\`,
+    [me]
+  );
+  const mayRead = (roles, isAdmin) => allowed.length === 0 || holdsRole({ roles, isAdmin }, allowed);
+
+  const people = new Map();
+  const roles = new Map();
+  for (const row of held) {
+    const person = people.get(row.id) ?? {
+      id: row.id, name: row.name, email: row.email, roles: [], isAdmin: false,
+    };
+    people.set(row.id, person);
+    if (!row.role) continue;
+    person.roles.push(row.role);
+    if (row.is_admin) person.isAdmin = true;
+    if (!mayRead([row.role], row.is_admin === true)) continue;
+    const key = roleKey(row.role);
+    const role = roles.get(key) ?? { key, name: row.role, people: 0 };
+    role.people += 1;
+    roles.set(key, role);
+  }
+  return {
+    people: [...people.values()]
+      .filter((person) => mayRead(person.roles, person.isAdmin))
+      .map(({ isAdmin: _isAdmin, ...person }) => person),
+    roles: [...roles.values()].sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** Who this record can be sent to: people (\`data\`) and roles, but never the caller. */
+export async function recipients(db, tableName, user, search = "") {
+  const wanted = search.trim().toLowerCase();
+  const has = (...texts) => texts.some((text) => String(text ?? "").toLowerCase().includes(wanted));
+  const { people, roles } = await readers(db, tableName, user.id);
+  const found = people.filter((person) => has(person.name, person.email, ...person.roles));
+  return {
+    data: found.slice(0, SHOWN),
+    more: found.length > SHOWN,
+    roles: roles.filter((role) => has(role.name)),
+  };
+}
+
+/** Send \`record\` to \`{ to }\` or \`{ toRole }\`, with a \`{ note }\`. */
+export async function sendRecord(db, model, tableName, record, user, body) {
+  const to = typeof body?.to === "string" ? body.to.toLowerCase() : "";
+  const toRole = typeof body?.toRole === "string" ? body.toRole : "";
+  // One or the other: a send to both would be two, each finished on its own.
+  if (toRole ? to : !UUID.test(to)) throw badRequest(say("bus.sendChooseSomeone"));
+  if (to === user.id) throw badRequest(say("bus.sendNotToYourself"));
+  const note = typeof body?.note === "string" ? body.note.trim() : "";
+  if (note.length > NOTE_LIMIT) throw badRequest(say("bus.sendNoteTooLong", { limit: NOTE_LIMIT }));
+  const lifecycle = lifecycleOf(model, tableName);
+  if (lifecycle && isLocked(lifecycle, record[lifecycle.column])) {
+    throw conflict(say("bus.sendRecordClosed"));
+  }
+
+  const open = await readers(db, tableName, user.id);
+  const role = toRole ? open.roles.find((item) => item.key === toRole) : null;
+  if (toRole && !role) throw badRequest(say("bus.sendRoleCannotOpen"));
+  const person = toRole ? null : open.people.find((item) => item.id === to);
+  if (!toRole && !person) throw badRequest(say("bus.sendPersonCannotOpen"));
+
+  await db.insert("sys_record_send", {
+    table_name: tableName,
+    record_id: record.id,
+    note: note || null,
+    sent_by: user.id,
+    sent_by_name: user.name ?? null,
+    sent_to: person?.id ?? null,
+    sent_to_role: role?.key ?? null,
+    sent_to_role_name: role?.name ?? null,
+  });
+  return { sentTo: role ? { role: role.key, name: role.name } : { id: person.id, name: person.name } };
+}
+
+/** SQL for "open, and sent to this person or by somebody else to a role they hold". */
+function openTo(tableName, user, parameters) {
+  const bind = (value) => \`$\${parameters.push(value)}\`;
+  const me = bind(user.id);
+  const roles = (user.roles ?? []).map((role) => bind(roleKey(role)));
+  const theirs = roles.length ? \` OR (sent_by <> \${me} AND sent_to_role IN (\${roles.join(", ")}))\` : "";
+  return \`(table_name = \${bind(tableName)} AND done_at IS NULL AND (sent_to = \${me}\${theirs}))\`;
+}
+
+/** What was sent to this person about these records and is still open, newest first, by record id. */
+export async function received(db, tableName, ids, user) {
+  const byRecord = new Map();
+  if (ids.length === 0) return byRecord;
+  const parameters = [];
+  const open = openTo(tableName, user, parameters);
+  const rows = await db.query(
+    \`SELECT record_id, sent_by_name, sent_to_role_name, note, created_at FROM sys_record_send
+      WHERE \${open} AND record_id IN (\${ids.map((id) => \`$\${parameters.push(id)}\`).join(", ")})
+      ORDER BY created_at DESC\`,
+    parameters
+  );
+  for (const row of rows) {
+    const list = byRecord.get(row.record_id) ?? [];
+    list.push({
+      from: row.sent_by_name,
+      role: row.sent_to_role_name,
+      note: row.note,
+      at: new Date(row.created_at).toISOString(),
+    });
+    byRecord.set(row.record_id, list);
+  }
+  return byRecord;
+}
+
+/** Close everything open for this person on this record. */
+export async function receivedDone(db, tableName, id, user) {
+  const parameters = [];
+  const open = openTo(tableName, user, parameters);
+  const rows = await db.query(
+    \`UPDATE sys_record_send SET done_at = NOW()
+      WHERE \${open} AND record_id = $\${parameters.push(id)} RETURNING record_id\`,
+    parameters
+  );
+  return { done: rows.length };
+}
+
+/**
+ * The Pending list (\`?awaiting=me\`) as one SQL condition: a record sent to this
+ * person, or one in a status they have a move out of. Never one in its last
+ * status, whoever sent it: it is closed and nothing is left to do on it.
+ */
+export async function pendingCondition(db, model, tableName, user, parameters) {
+  const either = [\`id IN (SELECT record_id FROM sys_record_send WHERE \${openTo(tableName, user, parameters)})\`];
+  const lifecycle = lifecycleOf(model, tableName);
+  if (!lifecycle?.hasMachine) return either[0];
+
+  const column = ident(lifecycle.column);
+  const list = (values) => values.map((value) => \`$\${parameters.push(value)}\`).join(", ");
+  const mayUpdate = () =>
+    checkOperationAccess(db, user, tableName, "update").then(() => true, () => false);
+  const states = [];
+  for (const from of new Set(lifecycle.edges.map((edge) => edge.from))) {
+    for (const move of movesFrom(lifecycle, from)) {
+      if (move.kind !== "move") continue;
+      if (!(await mayPress(user, model, tableName, move, mayUpdate)).allowed) continue;
+      states.push(from);
+      break;
+    }
+  }
+  if (states.length) either.push(\`\${column} IN (\${list(states)})\`);
+  const closed = lifecycle.terminal.length
+    ? \`COALESCE(\${column}, '') NOT IN (\${list(lifecycle.terminal)}) AND \`
+    : "";
+  return \`(\${closed}(\${either.join(" OR ")}))\`;
+}
+`,
   "server/lib/statement-break.js": `/**
  * Is there a second statement in a report's SQL?
  *
@@ -22986,6 +23194,7 @@ import { logicViolations } from "../lib/field-logic.js";
 import { recordAudit } from "./audit.routes.js";
 import { labelsForRows } from "../lib/labels.js";
 import { toRouteName } from "../lib/naming.js";
+import { pendingCondition, received, receivedDone, recipients, sendRecord } from "../lib/sends.js";
 import { findMove, isLocked, lifecycleOf, mayPress, movesFrom, phaseOf } from "../lib/lifecycle.js";
 
 /** Columns every generated table carries; never editable by a client. */
@@ -23490,7 +23699,7 @@ export function busRoutes(model) {
     // search sends, and it is the same contract the NestJS stack's controller
     // parses: one stack's model must not search differently from the other's.
     for (const [key, value] of query.entries()) {
-      if (["page", "limit", "search", "sort", "order"].includes(key)) continue;
+      if (["page", "limit", "search", "sort", "order", "awaiting"].includes(key)) continue;
       refuseComputed(entity, key.startsWith("filter.") ? key.slice("filter.".length) : key);
 
       if (key.startsWith("filter.")) {
@@ -23518,6 +23727,10 @@ export function busRoutes(model) {
       }
     }
 
+    // \`?awaiting=me\` is the Pending list (lib/sends.js).
+    const pending = query.get("awaiting") === "me";
+    if (pending) conditions.push(await pendingCondition(db, model, entity.tableName, user, parameters));
+
     const where = \`WHERE \${conditions.join(" AND ")}\`;
     if (sort) refuseComputed(entity, sort);
     const sortColumn = entity.attributes.find((attribute) => attribute.columnName === sort)
@@ -23540,6 +23753,13 @@ export function busRoutes(model) {
        rather than replacing the ids, so the grid can show one and act on the
        other. */
     const labels = await labelsForRows(db, entity, data);
+
+    // Why each record is on the Pending list: who sent it and what they wrote,
+    // or nothing for one that is there for its status alone.
+    if (pending) {
+      const sent = await received(db, entity.tableName, data.map((row) => row.id), user);
+      for (const row of data) row._received = sent.get(row.id) ?? [];
+    }
 
     return json({
       data,
@@ -23782,6 +24002,43 @@ export function busRoutes(model) {
     return json({ success: true, id: params.id });
   });
 
+  /** The record a send is about, for somebody who may read it. */
+  const readable = async (db, params, user) => {
+    const entity = entityOr404(model, params.entity);
+    await checkOperationAccess(db, user, entity.tableName, "read");
+    const record = await db.one(
+      \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
+      [params.id]
+    );
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
+    return { table: entity.tableName, record };
+  };
+
+  /** The people and roles this record can be sent to. */
+  router.get("/:entity/:id/recipients", async (_request, { db, params, query, user }) => {
+    const { table } = await readable(db, params, user);
+    return json(await recipients(db, table, user, query.get("search") ?? ""));
+  });
+
+  /** Send it: \`{ to: "<user id>" }\` or \`{ toRole: "<role key>" }\`, with a \`note\`. */
+  router.post("/:entity/:id/send", async (request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    const body = await readJson(request);
+    return json(await sendRecord(db, model, table, record, user, body), { status: 201 });
+  });
+
+  /** What was sent to the caller about this record and is still open. */
+  router.get("/:entity/:id/received", async (_request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    return json((await received(db, table, [record.id], user)).get(record.id) ?? []);
+  });
+
+  /** The caller is finished with what they were sent about it. */
+  router.post("/:entity/:id/received/done", async (_request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    return json(await receivedDone(db, table, record.id, user));
+  });
+
   /**
    * The record's action buttons for this person, from where it is — the moves
    * of its flow they may press, and Reopen at the end of it (lib/lifecycle.js).
@@ -23984,6 +24241,8 @@ export function busRoutes(model) {
           throwOnError: true,
         });
         const after = await runHooks(model.hooks, "afterUpdate", entity.name, updated, entering);
+        // Whoever moves a record they were sent has done what was asked of them.
+        await receivedDone(db, entity.tableName, params.id, user);
         const stored = runs.length
           ? (await db.one(\`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1\`, [params.id])) ?? updated
           : updated;
@@ -26229,6 +26488,12 @@ export default {
   "bus.ruleRefusedDelete": "A business rule refused this delete",
   "bus.ruleRefusedMove": "A business rule refused this move",
   "bus.ruleRefusedRecord": "A business rule refused this record",
+  "bus.sendChooseSomeone": "Choose who to send this record to.",
+  "bus.sendNoteTooLong": "The note can be at most {limit} characters long.",
+  "bus.sendNotToYourself": "You cannot send a record to yourself.",
+  "bus.sendPersonCannotOpen": "This person cannot be sent this record: none of their roles can open it.",
+  "bus.sendRecordClosed": "This record is closed: it is in its last status, so it cannot be sent.",
+  "bus.sendRoleCannotOpen": "This record cannot be sent to this role: it cannot open the record, or nobody else holds it.",
   "bus.stateIsNotTyped": "\\"{field}\\" is changed only by the record's moves, never through a form. Use one of the record's action buttons (POST …/transition).",
   "common.nothingToChange": "Nothing to change",
   "common.oneOf": "\`{field}\` must be one of {values}",
@@ -26666,6 +26931,39 @@ a { color: var(--primary); }
 }
 .listbar__count { margin-left: auto; font-size: 13px; color: var(--text-soft); }
 
+/* All records, or those waiting for this person (Pending). */
+.listtabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.listtabs__tab {
+  padding: 8px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent;
+  font-size: 13.5px; color: var(--text-soft); text-decoration: none;
+}
+.listtabs__tab:hover { color: var(--text); }
+.listtabs__tab[aria-current] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+/* Who sent a record and what they wrote. */
+.sent + .sent { margin-top: 8px; }
+.sent__who { margin: 0; font-size: 12.5px; color: var(--text-soft); }
+.sent__who time { color: var(--text-faint); }
+.sent__note { margin: 2px 0 0; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.received {
+  display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--primary-soft);
+}
+.received__items { flex: 1; min-width: 200px; }
+.sendto { padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 10px; }
+.sendto > * { max-width: 520px; width: 100%; }
+.sendto__title { margin: 0; font-size: 14px; }
+.sendto__list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.sendto__group { margin: 0; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--text-soft); background: var(--surface-2); }
+.sendto__row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; cursor: pointer; font-size: 13.5px; }
+.sendto__row:hover { background: var(--primary-soft); }
+.sendto__row input { margin-top: 3px; accent-color: var(--primary); }
+.sendto__name, .sendto__detail { display: block; overflow-wrap: anywhere; }
+.sendto__detail { font-size: 12px; color: var(--text-faint); }
+.sendto__hint, .sendto__problem { margin: 0; padding: 8px 12px; font-size: 12.5px; color: var(--text-soft); }
+.sendto__problem { color: var(--destructive); }
+.sendto__actions { display: flex; gap: 8px; justify-content: flex-end; }
+
 /* The action bar's Search: columns, operators and values, applied on the
    server. Distinct from \`.listbar__search\`, which filters what is already
    loaded — see the note at the top of ui/views/entity-list.js. */
@@ -26704,6 +27002,8 @@ a { color: var(--primary); }
 .table tbody td { padding: 11px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .table tbody tr:nth-child(even) { background: var(--surface-2); }
 .table tbody tr:last-child td { border-bottom: 0; }
+.table thead th.is-plain { cursor: default; }
+.table tbody td.cell--why { white-space: normal; min-width: 240px; max-width: 360px; }
 .table__row { cursor: pointer; }
 .table__row:hover { background: var(--primary-soft); }
 .table__row--bad td { color: var(--destructive); }
@@ -26742,6 +27042,8 @@ a { color: var(--primary); }
   padding: 12px 20px; border-bottom: 1px solid var(--border);
   font-size: 12.5px; color: var(--text-faint);
 }
+.record__send { margin-left: auto; }
+.record__send + .record__close { margin-left: 0; }
 .record__required { color: var(--destructive); }
 .record__meta .btn { margin-left: auto; }
 .record__body { padding: 20px; display: grid; gap: 24px; }
@@ -28889,7 +29191,8 @@ async function render() {
   state.helpTitle = "";
 
   try {
-    const [, section, ...rest] = route.split("/");
+    // What follows the "?" is the screen's own (a search, a tab), not part of its address.
+    const [, section, ...rest] = route.split("?")[0].split("/");
 
     if (!section) {
       setCrumbs([]);
@@ -31063,6 +31366,7 @@ import { labelled, labelOf, valueLabel } from "../labels.js";
 import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
+import { receivedBanner, sendControl } from "./record-send.js";
 
 /** Rows a rollup reads in one page; more are read page by page. */
 const ROLLUP_PAGE = 100;
@@ -31477,6 +31781,13 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     return values;
   };
 
+  /* Send, and what this person was sent: neither before the record exists. */
+  const path = \`/bus/\${entity.routeName}/\${id}\`;
+  const send = isNew ? null : sendControl(path, () => touched.size > 0);
+  form.onLocked = () => send?.withdraw();
+  const receivedSlot = el("div");
+  if (!isNew) void receivedBanner(receivedSlot, path, () => onSaved(null));
+
   mount(
     root,
     el(
@@ -31485,8 +31796,11 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
         "header.record__head",
         el("h2.record__title", isNew ? t("record.new", { entity: entity.displayName }) : recordTitle(record, editable, entity)),
         stateBadge(stateField, record, entity, isNew),
+        send ? el("span.record__send", send.button) : null,
         el("button.record__close", { title: t("common.close"), "aria-label": t("common.close"), onclick: onClose }, "✕")
       ),
+      send?.panel,
+      receivedSlot,
       form,
       detailSlot,
       notesSlot,
@@ -31825,6 +32139,8 @@ async function sidePanels(entity, id, record, onSaved, form, reload, stateField)
         /* The end of a flow is Final and locked: nothing on the form can be
            changed until the record is reopened. */
         for (const control of form.querySelectorAll("input, select, textarea, button")) control.disabled = true;
+        /* Closed: nothing is left for anybody to do on it. */
+        form.onLocked?.();
       }
 
       panels.push(
@@ -32234,6 +32550,7 @@ import { setActions, setHelp } from "../main.js";
 import { labelled, labelOf, valueLabel } from "../labels.js";
 import { t } from "../translate.js";
 import { recordPanel } from "./entity-form.js";
+import { receivedNote } from "./record-send.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
 const gridCache = new Map();
@@ -32310,6 +32627,10 @@ function matchesRow(row, columns, needle, labels) {
 
 export async function entityListView(root, { entity, recordId, navigate }) {
   const params = new URLSearchParams((window.location.hash.split("?")[1] ?? ""));
+  /* The Pending tab: what was sent to this person or their role, and what is in a
+     status they can move. In the address, so that opening a record keeps it. */
+  const pending = params.get("tab") === "pending";
+  const here = (path) => (pending ? \`\${path}?tab=pending\` : path);
   const state = {
     page: 1,
     limit: 25,
@@ -32356,7 +32677,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       entity,
       id,
       onClose: () => {
-        navigate(\`/entity/\${entity.routeName}\`);
+        navigate(here(\`/entity/\${entity.routeName}\`));
       },
       onSaved: async () => {
         await renderList();
@@ -32408,6 +32729,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
             search: state.search,
             sort: state.sort,
             order: state.order,
+            awaiting: pending ? "me" : null,
             ...searchParams(),
           })}\`
         ),
@@ -32451,6 +32773,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           search: state.search,
           sort: state.sort,
           order: state.order,
+          awaiting: pending ? "me" : null,
           ...searchParams(),
         })}\`
       );
@@ -32490,6 +32813,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   function paint() {
     if (!loaded) return;
     const { fields, page } = loaded;
+    const top = () => [tabs(), searchPanel()];
 
     try {
       const columns = fields.length
@@ -32539,13 +32863,19 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (!page.data.length) {
         mount(
           listSlot,
-          searchPanel(),
+          top(),
           bar,
           empty(
-            searching ? t("list.nothingFound") : t("list.none", { entities: entity.pluralName }),
+            searching
+              ? t("list.nothingFound")
+              : pending
+                ? t("list.nothingIsWaiting")
+                : t("list.none", { entities: entity.pluralName }),
             searching
               ? t("list.clearToSeeAll")
-              : t("list.addFirst")
+              : pending
+                ? t("list.whatPendingHolds")
+                : t("list.addFirst")
           )
         );
         return;
@@ -32554,7 +32884,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (!rows.length) {
         mount(
           listSlot,
-          searchPanel(),
+          top(),
           bar,
           empty(
             t("list.nothingOnPage"),
@@ -32566,7 +32896,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       mount(
         listSlot,
-        searchPanel(),
+        top(),
         bar,
         el(
           "div.table-wrap",
@@ -32576,6 +32906,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
               "thead",
               el(
                 "tr",
+                pending ? el("th.is-plain", t("list.whyItIsHere")) : null,
                 columns.map((column) =>
                   /* The server sorts this list and has no column for a computed
                      field, so its heading offers no sort. */
@@ -32604,7 +32935,8 @@ export async function entityListView(root, { entity, recordId, navigate }) {
               rows.map((row) =>
                 el(
                   "tr.table__row",
-                  { onclick: () => navigate(\`/entity/\${entity.routeName}/\${row.id}\`) },
+                  { onclick: () => navigate(here(\`/entity/\${entity.routeName}/\${row.id}\`)) },
+                  pending ? el("td.cell--why", why(row)) : null,
                   columns.map((column) => {
                     /* A reference cell shows the parent record's name, resolved
                        by the server for the ids on this page. The uuid stays in
@@ -32630,6 +32962,24 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (error.status !== 403) toast(error.message, "error");
     }
   }
+
+  function tabs() {
+    const tab = (label, path, current) =>
+      el("a.listtabs__tab", { href: \`#\${path}\`, "aria-current": current ? "page" : null }, label);
+    const list = \`/entity/\${entity.routeName}\`;
+    return el(
+      "nav.listtabs",
+      { "aria-label": entity.pluralName },
+      tab(t("list.all"), list, !pending),
+      tab(t("list.pending"), \`\${list}?tab=pending\`, pending)
+    );
+  }
+
+  /** Who sent it and what they wrote; else its status is what it waits for. */
+  const why = (row) =>
+    row._received?.length
+      ? row._received.map(receivedNote)
+      : el("span.sent__who", t("list.itsStatusIsWaiting"));
 
   /**
    * The action bar's Search: the entity's own columns, an operator each, and a
@@ -33310,6 +33660,167 @@ const initials = (name) =>
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join("") || "AP";
+`,
+  "ui/views/record-send.js": `/**
+ * Send a record to a person or to a role, with a note; and, on the other side,
+ * who sent it and what they wrote.
+ *
+ * The server's list (\`GET …/:id/recipients\`) holds only roles that can open this
+ * kind of record and people who hold one. Sending gives nobody access: it puts the
+ * record on that person's Pending list, or on that of everybody who holds the role.
+ */
+
+import { el, mount, toast } from "../dom.js";
+import { api, queryString } from "../api.js";
+import { formatLocale, t } from "../translate.js";
+
+/** Who sent it, when, and the note as it was typed. */
+export function receivedNote(item) {
+  const name = item.from ?? "–";
+  return el(
+    "div.sent",
+    el(
+      "p.sent__who",
+      el("span", item.role ? t("send.sentToRoleBy", { role: item.role, name }) : t("send.sentToYouBy", { name })),
+      " ",
+      el(
+        "time",
+        { datetime: item.at },
+        new Date(item.at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })
+      )
+    ),
+    item.note ? el("p.sent__note", { dir: "auto" }, item.note) : null
+  );
+}
+
+/** What this person was sent about the record, until they are done with it. */
+export async function receivedBanner(slot, path, onDone) {
+  const items = await api.get(\`\${path}/received\`).catch(() => []);
+  if (!items.length) return;
+  const done = el("button.btn.btn--small", { type: "button", "data-testid": "record-received-done" }, t("send.markAsDone"));
+  done.onclick = async () => {
+    done.disabled = true;
+    try {
+      await api.post(\`\${path}/received/done\`, {});
+      mount(slot);
+      toast(t("send.markedAsDone"), "success");
+      await onDone();
+    } catch (error) {
+      done.disabled = false;
+      toast(error.message, "error");
+    }
+  };
+  mount(slot, el("section.received", { "data-testid": "record-received" }, el("div.received__items", items.map(receivedNote)), done));
+}
+
+/**
+ * The Send button and the panel it opens under the record's heading. \`unsaved\`
+ * says whether the form holds changes nobody else would see.
+ */
+export function sendControl(path, unsaved) {
+  const panel = el("div");
+  const button = el("button.btn.btn--small", { type: "button", "aria-expanded": "false", "data-testid": "record-send" }, t("send.send"));
+  const close = () => {
+    mount(panel);
+    button.setAttribute("aria-expanded", "false");
+  };
+
+  const open = () => {
+    let chosen = null;
+    let asked = 0;
+    const people = el("div.sendto__list", { role: "radiogroup", "aria-label": t("send.sendRecordTo") });
+    const more = el("p.sendto__hint", { hidden: true });
+    const problem = el("p.sendto__problem", { role: "alert", hidden: true });
+    const note = el("textarea.field__input", {
+      rows: 3, maxlength: 2000, placeholder: t("send.notePlaceholder"), "aria-label": t("send.note"),
+    });
+    const confirm = el(
+      "button.btn.btn--primary",
+      { type: "button", disabled: true, "data-testid": "record-send-confirm" },
+      t("send.chooseRecipient")
+    );
+
+    const row = (testid, key, name, detail, to) => {
+      const radio = el("input", { type: "radio", name: "send-to", checked: chosen?.key === key });
+      radio.onchange = () => {
+        chosen = { key, name, to };
+        confirm.disabled = false;
+        mount(confirm, t("send.sendToName", { name }));
+      };
+      return el("label.sendto__row", { "data-testid": testid }, radio, el("span", el("span.sendto__name", name), el("span.sendto__detail", detail)));
+    };
+    const group = (title, rows) => (rows.length ? [el("p.sendto__group", title), ...rows] : []);
+
+    const find = async () => {
+      const mine = ++asked;
+      const search = searchInput.value.trim();
+      try {
+        const found = await api.get(\`\${path}/recipients\${queryString({ search })}\`);
+        if (mine !== asked) return; // a later letter has been asked about
+        const rows = [
+          ...group(t("send.roles"), found.roles.map((role) =>
+            row("record-send-role", \`role:\${role.key}\`, role.name, t("send.usersHold", { count: role.people }), { toRole: role.key }))),
+          ...group(t("send.people"), found.data.map((person) =>
+            row("record-send-person", person.id, person.name, [person.roles.join(", "), person.email].filter(Boolean).join(" · "), { to: person.id }))),
+        ];
+        mount(people, rows.length ? rows : el("p.sendto__hint", t(search ? "send.noOneMatches" : "send.nobodyElseCanOpen")));
+        more.hidden = !found.more;
+        mount(more, found.more ? t("send.moreTypeToFind", { count: found.data.length }) : null);
+      } catch (error) {
+        if (mine === asked) mount(people, el("p.sendto__problem", { role: "alert" }, error.message));
+      }
+    };
+    let timer;
+    const searchInput = el("input.field__input", {
+      type: "search", autocomplete: "off", placeholder: t("send.findRecipient"), "aria-label": t("send.findRecipient"),
+      oninput: () => { clearTimeout(timer); timer = setTimeout(find, 250); },
+    });
+
+    confirm.onclick = async () => {
+      confirm.disabled = true;
+      problem.hidden = true;
+      try {
+        await api.post(\`\${path}/send\`, { ...chosen.to, note: note.value.trim() || undefined });
+        toast(t("send.sentTo", { name: chosen.name }), "success");
+        close();
+        button.focus();
+      } catch (error) {
+        confirm.disabled = false;
+        problem.hidden = false;
+        mount(problem, error.message);
+      }
+    };
+
+    mount(
+      panel,
+      el(
+        "section.sendto",
+        { "aria-label": t("send.sendRecordTo"), "data-testid": "record-send-panel", onkeydown: (event) => {
+          if (event.key !== "Escape") return;
+          close();
+          button.focus();
+        } },
+        el("h3.sendto__title", t("send.sendRecordTo")),
+        searchInput,
+        people,
+        more,
+        note,
+        problem,
+        el("div.sendto__actions", el("button.btn", { type: "button", onclick: close }, t("common.cancel")), confirm)
+      )
+    );
+    button.setAttribute("aria-expanded", "true");
+    searchInput.focus();
+    void find();
+  };
+
+  button.onclick = () => {
+    if (panel.firstChild) return close();
+    if (unsaved()) return toast(t("send.saveFirst"), "info");
+    open();
+  };
+  return { button, panel, withdraw: () => { close(); button.remove(); } };
+}
 `,
   "ui/views/report-admin.js": `/**
  * Enterprise Reporting's Administration section, in the browser preview.
@@ -36241,15 +36752,19 @@ export default {
   "list.filter": "Filter these records...",
   "list.filterLabel": "Filter the loaded {entities}",
   "list.help": "{entities} — stored in {table}. The columns below, and the fields on the form, come from the Application Dictionary: change a row there and this screen changes.",
+  "list.all": "All",
   "list.loading": "Loading {entities}",
+  "list.itsStatusIsWaiting": "Its status is waiting for you or your role",
   "list.noConditions": "No conditions yet — add one to narrow the search.",
   "list.noEntries": "No entries",
   "list.none": "No {entities} yet",
   "list.notSearchable": "This entity has no searchable columns.",
   "list.nothingFound": "Nothing matched that search",
+  "list.nothingIsWaiting": "Nothing is waiting for you",
   "list.nothingOnPage": "Nothing on this page matches",
   "list.nothingOnPageHint": "This filters the records already loaded. Use Search above to look through the whole table.",
   "list.onThisPage": "{rows} of {total} on this page",
+  "list.pending": "Pending",
   "list.removeCondition": "Remove this condition",
   "list.searchColumn": "Column to search",
   "list.searchHow": "How to compare",
@@ -36257,6 +36772,8 @@ export default {
   "list.sortBy": "Sort by {field}",
   "list.value": "Value",
   "list.valueFor": "Value for {field}",
+  "list.whatPendingHolds": "Records sent to you or your role, and records in a status you or your role can move, are listed here.",
+  "list.whyItIsHere": "Why it is here",
   "login.accounts_one": "{count} seeded account, password {password}.",
   "login.accounts_other": "{count} seeded accounts, password {password}.",
   "login.administrator": "Seeded administrator: {email} / {password}.",
@@ -36453,6 +36970,26 @@ export default {
   "rules.table": "Decision table",
   "rules.title": "Business Rules",
   "rules.try": "Try this rule",
+  "send.chooseRecipient": "Choose a person or a role",
+  "send.findRecipient": "Find a person or a role",
+  "send.markAsDone": "Mark as done",
+  "send.markedAsDone": "Marked as done",
+  "send.moreTypeToFind": "Only the first {count} people are shown. Type to find others.",
+  "send.noOneMatches": "No one who can open this record matches.",
+  "send.nobodyElseCanOpen": "Nobody else has a role that can open this record.",
+  "send.note": "Note",
+  "send.notePlaceholder": "What should be looked at or done?",
+  "send.people": "People",
+  "send.roles": "Roles",
+  "send.saveFirst": "Save your changes before you send this record.",
+  "send.send": "Send",
+  "send.sendRecordTo": "Send this record to",
+  "send.sendToName": "Send to {name}",
+  "send.sentTo": "Sent to {name}",
+  "send.sentToRoleBy": "Sent to {role} by {name}",
+  "send.sentToYouBy": "Sent to you by {name}",
+  "send.usersHold_one": "{count} person holds it",
+  "send.usersHold_other": "{count} people hold it",
   "session.ended": "Your session ended — sign in again",
   "shell.dashboard": "Dashboard",
   "shell.general": "General",
@@ -36551,7 +37088,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 822370;
+var RUNTIME_BYTES = 846411;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
@@ -39380,8 +39917,8 @@ function renderManual(model, options) {
       <li><a href="#overview">About the application</a></li>
       <li><a href="#working">Working in it</a></li>
       <li><a href="#signing-in">Signing in and roles</a></li>
-${options.stack === "browser" ? "" : `      <li><a href="#pending">Sending a record, and Pending</a></li>
-`}      <li><a href="#concurrent-edits">Two people, one record</a></li>
+      <li><a href="#pending">Sending a record, and Pending</a></li>
+      <li><a href="#concurrent-edits">Two people, one record</a></li>
 ${model.rules.length ? `      <li><a href="#rules">Business rules</a></li>
 ` : ""}${model.sagas.length ? `      <li><a href="#processes">Processes</a></li>
 ` : ""}${model.reports.length ? `      <li><a href="#reports">Reports and dashboards</a></li>
@@ -39584,13 +40121,13 @@ ${options.adminPassword ? `    <p>Every seeded account uses the password <code>$
 ${entitySections}
   </section>
 
-${options.stack === "browser" ? "" : `  <section id="pending">
+  <section id="pending">
     <h2>Sending a record to somebody, and your Pending list</h2>
     <p><b>Send</b>, beside a record's name, lists the roles that can open that kind of record and the people who hold one. Choose a person or a role, write a note, and the record is in that person's Pending list, or in that of everybody who holds the role. Sending gives nobody access they did not have.</p>
     <p>The <b>Pending</b> tab beside each list holds the records sent to you or your role, with the note, and the records whose status you or your role can move. A record you were sent leaves it when you press <b>Mark as done</b> or move the record on; one sent to a role leaves everybody's list when the first of them does. A record in its last status is closed: it is on nobody's Pending list and cannot be sent.</p>
   </section>
 
-`}  <section id="concurrent-edits">
+  <section id="concurrent-edits">
     <h2>When two people change the same record</h2>
     <p>Every record carries a version number, and every save raises it by one. When you open a record to edit it, the form remembers the version you opened. Saving sends that version back, and the save goes through only if nobody has saved the record since.</p>
     <p>If somebody has, your save is not applied &mdash; neither of you loses a change without seeing it. The ${options.stack === "browser" ? "form shows a panel" : "form opens a dialog"} listing the fields the other person changed, with their value and yours side by side, and marks the fields you both changed. It offers three choices:</p>

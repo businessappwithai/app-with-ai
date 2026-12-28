@@ -208,7 +208,8 @@ async function render() {
   state.helpTitle = "";
 
   try {
-    const [, section, ...rest] = route.split("/");
+    // What follows the "?" is the screen's own (a search, a tab), not part of its address.
+    const [, section, ...rest] = route.split("?")[0].split("/");
 
     if (!section) {
       setCrumbs([]);

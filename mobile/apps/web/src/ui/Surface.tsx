@@ -5,12 +5,12 @@ import {
   type A2UIClientEventMessage,
 } from "@copilotkit/a2ui-renderer";
 import {
-  A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, newTarget, labelForAction, pressTarget, promptForAction, type PressTarget,
+  A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, newTarget, labelForAction, pressTarget, promptForAction, recordScreen, type PressTarget,
 } from "../copilot/a2ui.js";
 
-/** What a button opens on this phone, rather than asks (ADR-0017, ADR-0018). */
+/** What a button opens on this phone, rather than asks (ADR-0017, ADR-0018, ADR-0021). */
 export type SurfaceScreen =
-  | { kind: "edit"; target: { entity: string; id: string; title?: string } }
+  | { kind: "edit" | "send" | "done"; target: { entity: string; id: string; title?: string } }
   | { kind: "new"; target: { entity: string } }
   | { kind: "press"; target: PressTarget };
 
@@ -49,8 +49,8 @@ export const SurfaceMessage = memo(function SurfaceMessage({
   const onAction = useCallback((event: A2UIClientEventMessage) => {
     const action = event.userAction;
     if (action === undefined) return;
-    const edit = editTarget(action);
-    if (edit !== undefined) return openRef.current({ kind: "edit", target: edit });
+    const record = recordScreen(action);
+    if (record !== undefined) return openRef.current(record);
     const added = newTarget(action);
     if (added !== undefined) return openRef.current({ kind: "new", target: added });
     const press = pressTarget(action);

@@ -170,6 +170,23 @@ export function moveRefusal(refusal: ProductRefusal): AppError {
   }
 }
 
+/** ADR-0021 — the application's refusal of a send: who it may go to, or that the record is closed. */
+export function sendRefusal(refusal: ProductRefusal): AppError {
+  const { said } = reasonsIn(refusal);
+  switch (refusal.status) {
+    case 400:
+      return AppError.of("validation", said || "The application did not send this record.");
+    case 403:
+      return AppError.of("policy_denied", said || "The application does not let you send this record.");
+    case 404:
+      return AppError.of("not_found", "This record is no longer there, or no longer yours to see.");
+    case 409:
+      return AppError.of("policy_denied", said || "This record is closed and can no longer be sent.");
+    default:
+      return errorForStatus(refusal.status, "send");
+  }
+}
+
 /** ADR-0018 — the application's refusal of a new record. */
 export function createRefusal(refusal: ProductRefusal): AppError {
   const { said } = reasonsIn(refusal);
@@ -311,6 +328,12 @@ export class PersonSessions {
   async createApp(principal: ServicePrincipal | undefined, path: string,
     body: Record<string, unknown>): Promise<unknown> {
     return this.writeApp(principal, "POST", path, body, undefined, createRefusal);
+  }
+
+  /** ADR-0021: sends a record to a colleague or a role, or finishes one that was sent to this person. */
+  async sendApp(principal: ServicePrincipal | undefined, path: string,
+    body: Record<string, unknown>): Promise<unknown> {
+    return this.writeApp(principal, "POST", path, body, undefined, sendRefusal);
   }
 
   /**

@@ -37,7 +37,11 @@ const GREETING_RE = /^\s*(hi|hello|hey|good (morning|afternoon|evening)|thanks|t
 const LEAD = String.raw`^\s*(?:please\s+|can you\s+|could you\s+)?`;
 const TYPE = String.raw`(?:all\s+|the\s+|my\s+|our\s+)?([a-z][a-z ]{1,40}?)`;
 const RECORD_TYPES_RE = /\b(record types|what records|which records|what (?:data|entities)|what can i (?:see|look up)|list (?:the )?entities)\b/i;
-const AWAITING_RE = new RegExp(String.raw`${LEAD}(?:show|list|find|which|what)(?: me)?\s+${TYPE}\s+(?:are\s+|is\s+)?(?:waiting (?:for|on) me|awaiting me|need(?:s|ing)? my (?:approval|action))\s*[?.!]?$`, "i");
+const AWAITING_RE = new RegExp(String.raw`${LEAD}(?:show|list|find|which|what)(?: me)?\s+${TYPE}\s+(?:are\s+|is\s+)?(?:(?:waiting|pending) (?:for|on|with) me|awaiting me|sent to me|need(?:s|ing)? my (?:approval|action))\s*[?.!]?$`, "i");
+/** "Show my pending admissions", which a Pending button asks (ADR-0021). Without "my" the word may be a status. */
+const MY_PENDING_RE = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:(?:show|list|find|open|what are)(?: me)?\s+)?my\s+pending\s+([a-z][a-z ]{1,40}?)\s*[?.!]?$/i;
+/** Everything pending, no type named: the record types, each with its Pending list. */
+const ANY_PENDING_RE = /^\s*(?:(?:show|list)(?: me)?\s+|what(?:'s|\u2019s| is| are)?\s+|(?:is\s+)?(?:anything|something)\s+)?(?:my\s+pending(?:\s+(?:items?|list|records?|work|things))?|(?:records?\s+)?(?:pending|waiting)\s+(?:for|on|with)\s+me|awaiting me|sent to me)\s*[?.!]?$/i;
 const SEARCH_RE = new RegExp(String.raw`${LEAD}(?:find|search(?: for)?|show(?: me)?|list|look up|get)\s+${TYPE}\s+(?:for|matching|named|called|with|about|containing)\s+["“']?(.+?)["”']?\s*[?.!]?$`, "i");
 /**
  * "Find patient Mary Johnson", "look up bed BED-0003": a record type and what to look for with no
@@ -189,7 +193,11 @@ export class DefaultContextPlanner implements ContextPlanner {
       }
     }
     if (this.has("appwithai.record.search") && !(this.has("reporting.search") && NAMED_REPORT_RE.test(input))) {
-      const awaiting = AWAITING_RE.exec(input);
+      if (this.has("appwithai.entities.list") && ANY_PENDING_RE.test(input)) {
+        mentioned["recordTypes"] = true;
+        return;
+      }
+      const awaiting = MY_PENDING_RE.exec(input) ?? AWAITING_RE.exec(input);
       if (awaiting?.[1] !== undefined) {
         mentioned["recordType"] = awaiting[1].trim();
         mentioned["awaiting"] = true;

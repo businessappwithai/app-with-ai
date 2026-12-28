@@ -367,6 +367,39 @@ a { color: var(--primary); }
 }
 .listbar__count { margin-left: auto; font-size: 13px; color: var(--text-soft); }
 
+/* All records, or those waiting for this person (Pending). */
+.listtabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.listtabs__tab {
+  padding: 8px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent;
+  font-size: 13.5px; color: var(--text-soft); text-decoration: none;
+}
+.listtabs__tab:hover { color: var(--text); }
+.listtabs__tab[aria-current] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+/* Who sent a record and what they wrote. */
+.sent + .sent { margin-top: 8px; }
+.sent__who { margin: 0; font-size: 12.5px; color: var(--text-soft); }
+.sent__who time { color: var(--text-faint); }
+.sent__note { margin: 2px 0 0; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.received {
+  display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--primary-soft);
+}
+.received__items { flex: 1; min-width: 200px; }
+.sendto { padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 10px; }
+.sendto > * { max-width: 520px; width: 100%; }
+.sendto__title { margin: 0; font-size: 14px; }
+.sendto__list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.sendto__group { margin: 0; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--text-soft); background: var(--surface-2); }
+.sendto__row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; cursor: pointer; font-size: 13.5px; }
+.sendto__row:hover { background: var(--primary-soft); }
+.sendto__row input { margin-top: 3px; accent-color: var(--primary); }
+.sendto__name, .sendto__detail { display: block; overflow-wrap: anywhere; }
+.sendto__detail { font-size: 12px; color: var(--text-faint); }
+.sendto__hint, .sendto__problem { margin: 0; padding: 8px 12px; font-size: 12.5px; color: var(--text-soft); }
+.sendto__problem { color: var(--destructive); }
+.sendto__actions { display: flex; gap: 8px; justify-content: flex-end; }
+
 /* The action bar's Search: columns, operators and values, applied on the
    server. Distinct from `.listbar__search`, which filters what is already
    loaded — see the note at the top of ui/views/entity-list.js. */
@@ -405,6 +438,8 @@ a { color: var(--primary); }
 .table tbody td { padding: 11px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .table tbody tr:nth-child(even) { background: var(--surface-2); }
 .table tbody tr:last-child td { border-bottom: 0; }
+.table thead th.is-plain { cursor: default; }
+.table tbody td.cell--why { white-space: normal; min-width: 240px; max-width: 360px; }
 .table__row { cursor: pointer; }
 .table__row:hover { background: var(--primary-soft); }
 .table__row--bad td { color: var(--destructive); }
@@ -443,6 +478,8 @@ a { color: var(--primary); }
   padding: 12px 20px; border-bottom: 1px solid var(--border);
   font-size: 12.5px; color: var(--text-faint);
 }
+.record__send { margin-left: auto; }
+.record__send + .record__close { margin-left: 0; }
 .record__required { color: var(--destructive); }
 .record__meta .btn { margin-left: auto; }
 .record__body { padding: 20px; display: grid; gap: 24px; }

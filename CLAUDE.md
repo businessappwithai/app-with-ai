@@ -898,7 +898,11 @@ person or to a role they hold now, and records in a status they or their role ca
 `transition.service.ts.hbs`, which the MCP server's `list_` reads too). **A record in its last status is never on it**
 and cannot be sent (409); a table with no flow has no last status. A send ends when its recipient marks it done or
 moves the record; one sent to a role ends for the whole role with the first who does. The answer to a send never carries the note, because the audit trail keeps answers and more people
-read it. The browser (`--standalone`) stack and the phone app have none of this.
+read it. **All three clients have it.** The browser (`--standalone`) stack answers the same routes from
+`templates/wasm/server/lib/sends.js` (held by `generators/wasm/__tests__/record-sends.test.ts` on a real PGlite) and
+draws them in `ui/views/record-send.js`. The phone app has a Pending button beside every list, and Send and Mark as
+done on a record (`mobile/ADR/0021-send-and-pending.md`); its routes are in `common/mobile-channel.ts` like any other, and a type
+that is not switched on for the phone is pending in the web application only.
 
 `?awaiting=me` is a condition the server composes, never filters: `assertQueryable` refuses `assigned_to`, which the
 dictionary does not list, and until this every such list answered 400. Held by generated suite `34-record-sends`

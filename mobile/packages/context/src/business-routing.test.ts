@@ -30,6 +30,12 @@ describe("AppWithAI routing (ADR-0014)", () => {
     ["show me accounts named \"Northwind\"", { entity: "accounts", search: "Northwind" }],
     ["Which invoices are waiting for me?", { entity: "invoices", awaiting: true }],
     ["list contracts", { entity: "contracts" }],
+    // ADR-0021: the Pending button's own words, and the ways a person says it.
+    ["Show my pending Fee Invoice", { entity: "Fee Invoice", awaiting: true }],
+    ["my pending admissions", { entity: "admissions", awaiting: true }],
+    ["Which admissions are pending for me?", { entity: "admissions", awaiting: true }],
+    // The word alone may be a status: it stays with the type, for the connector to read.
+    ["show me pending admissions", { entity: "pending admissions" }],
   ])("%s → a record search", async (input, args) => {
     const p = await plan(input);
     expect(p.intent).toBe("record_search");
@@ -38,6 +44,12 @@ describe("AppWithAI routing (ADR-0014)", () => {
     })]);
     expect(p.knowledgeQuery).toBeUndefined();
   });
+
+  it.each(["What is pending for me?", "what's waiting for me", "Show my pending items", "my pending list"])(
+    "%s → the record types, each with its Pending list (ADR-0021)", async (input) => {
+      const p = await plan(input);
+      expect(p.serviceCalls).toEqual([expect.objectContaining({ service: "appwithai.entities.list" })]);
+    });
 
   // Found by QA of the generated hospital phone app: "Find patient Mary Johnson" was not
   // understood, and "Show admissions that are AUTHORIZED" reached the connector whole, which reads

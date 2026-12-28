@@ -32,6 +32,7 @@ import { labelled, labelOf, valueLabel } from "../labels.js";
 import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
+import { receivedBanner, sendControl } from "./record-send.js";
 
 /** Rows a rollup reads in one page; more are read page by page. */
 const ROLLUP_PAGE = 100;
@@ -446,6 +447,13 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     return values;
   };
 
+  /* Send, and what this person was sent: neither before the record exists. */
+  const path = `/bus/${entity.routeName}/${id}`;
+  const send = isNew ? null : sendControl(path, () => touched.size > 0);
+  form.onLocked = () => send?.withdraw();
+  const receivedSlot = el("div");
+  if (!isNew) void receivedBanner(receivedSlot, path, () => onSaved(null));
+
   mount(
     root,
     el(
@@ -454,8 +462,11 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
         "header.record__head",
         el("h2.record__title", isNew ? t("record.new", { entity: entity.displayName }) : recordTitle(record, editable, entity)),
         stateBadge(stateField, record, entity, isNew),
+        send ? el("span.record__send", send.button) : null,
         el("button.record__close", { title: t("common.close"), "aria-label": t("common.close"), onclick: onClose }, "✕")
       ),
+      send?.panel,
+      receivedSlot,
       form,
       detailSlot,
       notesSlot,
@@ -794,6 +805,8 @@ async function sidePanels(entity, id, record, onSaved, form, reload, stateField)
         /* The end of a flow is Final and locked: nothing on the form can be
            changed until the record is reopened. */
         for (const control of form.querySelectorAll("input, select, textarea, button")) control.disabled = true;
+        /* Closed: nothing is left for anybody to do on it. */
+        form.onLocked?.();
       }
 
       panels.push(

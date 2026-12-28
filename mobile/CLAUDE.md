@@ -51,6 +51,7 @@ snippets compile as written:
 | 0018 | the person can press a record's action buttons (confirmed), add a record, choose a reference and open reports from the phone, through ADR-0017's write path; still no tool or model writes, and no delete |
 | 0019 | each window, report, chart and dashboard has a switch in its own product deciding whether it is on the phone, off by default; the products enforce it on a session marked as the phone's |
 | 0020 | an answer drawn as cards shows no wording; text only where no card layout can be drawn (warnings and failed lookups stay) |
+| 0021 | a Pending button beside every list (sent to the person or their role, or in a status they move, with the note), and Send and Mark as done on a record, through ADR-0017's write path |
 
 Code comments cite invariant IDs (`// I-5: …`) and ADR numbers. Keep that habit.
 

@@ -29,6 +29,8 @@ export const APPWITHAI_TIMEOUT_MS = 8_000;
 
 const MAX_ROWS = 20;
 const MAX_REPORT_ROWS = 50;
+/** The application's own limit on a note sent with a record. */
+const MAX_NOTE = 2_000;
 /** An action's name as a model writes it; it goes into a request body, never a path. */
 const EVENT = /^[A-Za-z][A-Za-z0-9_ -]{0,62}$/;
 
@@ -86,6 +88,26 @@ function versionOf(record: Record<string, unknown>): number | undefined {
   return Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
+/** ADR-0021: one send of a record to this person or their role, as its card says it. */
+interface Received { from: string; role?: string; note?: string; at?: string }
+
+/** The sends the application names on a record; undefined when it names none at all (an older one). */
+function receivedOn(value: unknown): Received[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const words = (v: unknown): string | undefined => typeof v === "string" && v.trim() !== "" ? v : undefined;
+  return (value as (Record<string, unknown> | null)[]).flatMap((r) => {
+    const from = words(r?.["from"]);
+    if (from === undefined) return [];
+    const [role, note, at] = [words(r?.["role"]), words(r?.["note"]), words(r?.["at"])];
+    return [{
+      from,
+      ...(role === undefined ? {} : { role }),
+      ...(note === undefined ? {} : { note }),
+      ...(at === undefined ? {} : { at }),
+    }];
+  });
+}
+
 /** The lifecycle state `words` name ("Approved", "transfer pending"), by its value or its label. */
 function stateNamed(fields: readonly FieldInfo[], words: string): { column: string; value: string } | undefined {
   const key = (t: string): string => t.trim().toLowerCase().replace(/[\s_-]+/g, " ");
@@ -124,7 +146,8 @@ export class AppWithAIConnector implements ServiceConnector {
       op("edit_form", 0),
       op("new_form", 0),
       op("reference_search", 0),
-      ...["update_record", "create_record", "press_action"].map((opId) =>
+      op("send_recipients", 0),
+      ...["update_record", "create_record", "press_action", "send_record", "finish_received"].map((opId) =>
         ({ ...op(opId, 0), permission: "appwithai:write", writes: true as const })),
     ];
   }
@@ -153,7 +176,9 @@ export class AppWithAIConnector implements ServiceConnector {
         const search = text(args, "search", 120, false) ?? (rest === "" || state !== undefined ? undefined : rest.slice(0, 120));
         if (state !== undefined) query[state.column] = state.value;
         if (search !== undefined) query["search"] = search;
-        if (args["awaiting"] === true) query["awaiting"] = "me";
+        // The application's Pending list: sent to this person or their role, or in a status they move.
+        const awaiting = args["awaiting"] === true;
+        if (awaiting) query["awaiting"] = "me";
         const body = await this.sessions.callApp(who, `/bus/${entity.table}`, query);
         const envelope = body as { data?: unknown; meta?: { total?: unknown } } | null;
         const rows = Array.isArray(envelope?.data) ? envelope.data as Record<string, unknown>[] : [];
@@ -164,8 +189,15 @@ export class AppWithAIConnector implements ServiceConnector {
         return {
           entity: entity.label,
           ...(mayAdd ? { canCreate: true } : {}),
+          ...(awaiting ? { awaiting: true } : {}),
           total: typeof envelope?.meta?.total === "number" ? envelope.meta.total : rows.length,
-          records: page.map((row) => withoutUndefinedId(projectRecord(row, fields, refs))),
+          records: page.map((row) => {
+            const received = awaiting ? receivedOn(row["_received"]) ?? [] : [];
+            return {
+              ...withoutUndefinedId(projectRecord(row, fields, refs)),
+              ...(received.length === 0 ? {} : { received }),
+            };
+          }),
         };
       }
       case "get_record": {
@@ -177,9 +209,12 @@ export class AppWithAIConnector implements ServiceConnector {
         }
         const fields = await this.dictionary.fields(who, entity, "form");
         const record = row as Record<string, unknown>;
-        const [refs, access, lifecycle] = await Promise.all([
+        const [refs, access, lifecycle, received] = await Promise.all([
           this.dictionary.referenceLabels(who, fields, [record]),
           this.dictionary.access(who, entity), this.dictionary.lifecycle(who, entity),
+          // An application generated before ADR-0021 has no such route: no send, and nothing received.
+          this.sessions.callApp(who, `/bus/${entity.table}/${recordId}/received`)
+            .then((b) => receivedOn(unwrap(b)), () => undefined),
         ]);
         const projected = projectRecord(record, fields, refs);
         const state = lifecycle.column === undefined ? undefined : record[lifecycle.column];
@@ -194,6 +229,8 @@ export class AppWithAIConnector implements ServiceConnector {
           ...(status === undefined ? {} : { status }),
           ...(version === undefined ? {} : { version }),
           ...(access.update && lifecycle.takesChanges && !final ? { canEdit: true } : {}),
+          ...(received === undefined || final ? {} : { canSend: true }),
+          ...(received === undefined || received.length === 0 ? {} : { received }),
           sections: formSections(fields, projected.fields),
         };
       }
@@ -362,6 +399,43 @@ export class AppWithAIConnector implements ServiceConnector {
           ...(typeof label === "string" && label !== "" ? { title: label } : {}),
           version: versionOf(record) ?? version + 1,
         };
+      }
+      case "send_recipients": {
+        const recordId = id(args, "id"); // before any request: it becomes part of a path
+        const search = text(args, "search", 120, false);
+        const entity = await this.entity(who, args);
+        // Only who may open this type of record, as the application answers it.
+        const body = await this.sessions.callApp(who, `/bus/${entity.table}/${recordId}/recipients`,
+          search === undefined ? {} : { search }) as { data?: unknown; more?: unknown; roles?: unknown } | null;
+        const rows = (v: unknown): Record<string, unknown>[] => Array.isArray(v) ? v as Record<string, unknown>[] : [];
+        return {
+          roles: rows(body?.roles).flatMap((r) => typeof r["key"] === "string" && typeof r["name"] === "string"
+            ? [{ key: r["key"], name: r["name"], ...(typeof r["people"] === "number" ? { people: r["people"] } : {}) }] : []),
+          people: rows(body?.data).flatMap((r) => typeof r["id"] === "string" && typeof r["name"] === "string"
+            ? [{ id: r["id"], name: r["name"],
+              roles: (Array.isArray(r["roles"]) ? r["roles"] : []).filter((n): n is string => typeof n === "string") }] : []),
+          ...(body?.more === true ? { more: true } : {}),
+        };
+      }
+      case "send_record": {
+        const recordId = id(args, "id"); // before any request: it becomes part of a path
+        const [to, toRole] = [text(args, "to", 100, false), text(args, "toRole", 120, false)];
+        if ((to === undefined) === (toRole === undefined)) {
+          throw AppError.of("validation", "Choose one person or one role to send it to.");
+        }
+        const note = text(args, "note", MAX_NOTE, false);
+        const entity = await this.entity(who, args);
+        const sent = unwrap(await this.sessions.sendApp(who, `/bus/${entity.table}/${recordId}/send`, {
+          ...(to === undefined ? { toRole } : { to }), ...(note === undefined ? {} : { note }),
+        })) as { sentTo?: { name?: unknown } } | null;
+        const name = sent?.sentTo?.name;
+        return { entity: entity.label, id: recordId, ...(typeof name === "string" ? { sentTo: name } : {}) };
+      }
+      case "finish_received": {
+        const recordId = id(args, "id"); // before any request: it becomes part of a path
+        const entity = await this.entity(who, args);
+        await this.sessions.sendApp(who, `/bus/${entity.table}/${recordId}/received/done`, {});
+        return { entity: entity.label, id: recordId };
       }
       default:
         throw AppError.of("not_found", `Unsupported operation: ${operation}`);

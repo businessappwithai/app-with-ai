@@ -249,6 +249,32 @@ describe("32 · the phone app reads and acts as the person who signed in", { tim
         }
       });
     }
+
+    it("sends a record from the phone, and lists the same Pending", async () => {
+      const phone = await delegated(config.admin.email);
+      let sentFrom: string | undefined;
+      for (const entity of allEntities) {
+        const row = (await phone.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?limit=1`)).data.data[0];
+        if (!row) continue;
+        const path = `/bus/${entity}/${row.id}`;
+        const offered = await phone.get<{ data: Array<{ id: string }> }>(`${path}/recipients`);
+        expect(offered.data).toEqual((await admin.get(`${path}/recipients`)).data);
+        const to = offered.data.data[0]?.id;
+        if (to === undefined) continue;
+        const sent = await phone.post(`${path}/send`, { to, note: "from the phone" }, { allowFailure: true });
+        if (sent.status === 409) continue; // a closed record is refused, on the phone as elsewhere
+        expect(sent.status, sent.raw.slice(0, 200)).toBe(201);
+        expect((await phone.get(`${path}/received`)).status).toBe(200);
+        // Nothing was sent to the sender, so there is nothing of theirs to finish.
+        expect((await phone.post(`${path}/received/done`, {})).status).toBe(200);
+        const total = async (client: HttpClient): Promise<number> =>
+          (await client.get<{ meta: { total: number } }>(`/bus/${entity}?awaiting=me&limit=1`)).data.meta.total;
+        expect(await total(phone)).toBe(await total(admin));
+        sentFrom = entity;
+        break;
+      }
+      expect(sentFrom, "no open record could be sent").toBeTruthy();
+    });
   });
 
   it("refuses an action button with no version, and one at a stale version", async () => {

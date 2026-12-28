@@ -394,6 +394,38 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await shoot(page, "csv-export");
   });
 
+  /**
+   * Send, then Pending. The account is active and the administrator may move it on, so
+   * it is on their Pending list for its status; the note went to somebody else and is
+   * not shown to them. What arrives, for whom, and how it ends is held by
+   * `record-sends.test.ts` over the same routes.
+   */
+  test("a record is sent to a role with a note, and Pending stands beside the list", async () => {
+    await app(page).locator(".masthead__name").click();
+    await app(page).locator(".card__name", { hasText: "Account" }).first().click();
+    const tabs = app(page).locator(".listtabs");
+    await expect(tabs).toContainText("Pending");
+    await app(page).locator(".table tbody tr", { hasText: "E2E Account" }).click();
+
+    await app(page).locator(".record__send").click();
+    const panel = app(page).locator(".sendto");
+    await expect(panel).toBeVisible();
+    await panel.locator("textarea").fill("Please check this one");
+    await panel.locator('[data-testid="record-send-role"]', { hasText: "Support Agent" }).click();
+    await panel.locator('[data-testid="record-send-confirm"]').click();
+    await expect(app(page).locator("body")).toContainText("Sent to Support Agent");
+    await shoot(page, "record-sent");
+
+    await app(page).locator(".masthead__name").click();
+    await app(page).locator(".card__name", { hasText: "Account" }).first().click();
+    await tabs.getByText("Pending").click();
+    await expect(tabs.locator('[aria-current="page"]')).toHaveText("Pending");
+    const row = app(page).locator(".table tbody tr", { hasText: "E2E Account" });
+    await expect(row).toContainText("Its status is waiting for you or your role");
+    await expect(row).not.toContainText("Please check this one");
+    await shoot(page, "pending");
+  });
+
   test("the audit trail recorded the write", async () => {
     // Reached the way a person reaches it: the Application Dictionary group on
     // the dashboard carries an Audit Log card. Navigating the outer page instead
