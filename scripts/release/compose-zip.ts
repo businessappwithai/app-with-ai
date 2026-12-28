@@ -68,12 +68,6 @@ for (const name of [".env", "backend/.env", "reporting/.env"]) {
   writeFileSync(path, lines.join("\n"));
 }
 
-// Built all at once, the images need more than a 16 GB machine has and the kernel kills the front
-// end's build, so Compose is told to build one at a time.
-const env = join(folder, ".env");
-const settings = existsSync(env) ? readFileSync(env, "utf8").replace(/\n*$/, "\n") : "";
-writeFileSync(env, `${settings}COMPOSE_PARALLEL_LIMIT=1\n`);
-
 writeFileSync(
   join(folder, "setup.yml"),
   `# Makes this copy's own secrets, once, before the first start:
@@ -94,6 +88,9 @@ const has = (path: string): boolean => existsSync(join(folder, path));
 const readme = readFileSync(join(folder, "README.md"), "utf8");
 const title = /^# .*$/m.exec(readme)?.[0] ?? `# ${model}`;
 const chat = has("assistant");
+// Built all at once, the images need more than a 16 GB machine has and the kernel kills the front
+// end's build. The two heavy ones are built by themselves first, which works on every Compose.
+const builtAlone = ["frontend", ...(has("reporting") ? ["report"] : [])];
 const rows = [
   ["The application", chat ? "http://localhost:4080" : "http://localhost:4000"],
   ["Reports", chat ? "http://localhost:4080/report/" : "http://localhost:3100"],
@@ -111,14 +108,17 @@ free disk. Nothing else: no Bun, no Node and no database. Open a terminal in thi
    docker compose -f setup.yml run --rm setup
    \`\`\`
 
-2. Build and start everything. The images are built one at a time, so the first build takes a while;
-   it then creates the database and loads the data:
+2. Build and start everything. Run these one after another: the largest images are built by
+   themselves, because building them together needs much more memory. The first build takes a while;
+   the last command creates the database and loads the data:
 
    \`\`\`
+${builtAlone.map((service) => `   docker compose build ${service}`).join("\n")}
    docker compose up --build -d
    \`\`\`
 
-   Leave \`COMPOSE_PARALLEL_LIMIT=1\` in \`.env\`: built all at once, the images need much more memory.
+   If a build is stopped for lack of memory, build the other services one at a time too, with
+   \`docker compose build <service>\`, then run the last command again.
 
 3. Watch it come up with \`docker compose ps\`, and read a service's log with \`docker compose logs -f <service>\`.
 

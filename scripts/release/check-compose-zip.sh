@@ -36,6 +36,9 @@ docker compose -f setup.yml run --rm setup || fail "setup failed the second time
 [ "$before" = "$(cat .env backend/.env)" ] || fail "setup changed a secret it had already made"
 docker compose -f setup.yml down --remove-orphans >/dev/null 2>&1 || true
 
+# As the README says: the images that need the most memory are built by themselves.
+docker compose build frontend || fail "the front end's image did not build"
+[ ! -d reporting ] || docker compose build report || fail "the reporting platform's image did not build"
 docker compose up --build -d || fail "docker compose up failed"
 # The API suites and the browser specs, each waiting for what it depends on.
 docker compose run --rm --build e2e || note "the API suites failed"
