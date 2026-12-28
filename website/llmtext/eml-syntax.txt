@@ -824,7 +824,9 @@ is open to anyone who may update the record (`EML511`, an info, lists them), and
 Reopen no line names is the administrator's alone. A user holding several roles
 may press every move any of them is given — a role only adds. A record therefore
 **moves between roles** as it moves through its flow: it waits for whoever holds
-a move out of its current status, and "Waiting for me" lists exactly those.
+a move out of its current status. The **Pending** tab beside the list shows a
+person those records, and any sent to them or their role with a note (**Send**, on the
+record), and never one in an end state.
 
 ```mermaid
 %%meta name: Booking Lifecycle
@@ -955,7 +957,7 @@ start a process run again on the moved record — a rule keyed on
 `stage == "closed_won"` starts its process when the deal is won, and a Final
 record is locked, so it cannot start it twice. A failure leaves the record where
 it was, with the reason. `GET /api/bus/<entity>?awaiting=me` lists the records
-waiting for the caller.
+waiting for the caller, those sent to them included.
 
 The word after the colon is the **transition event**. It names the move in the
 diagram, the viewers, the generated manual and `%%rbac`. The button is named

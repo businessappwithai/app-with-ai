@@ -85,6 +85,11 @@ export function classifyRequest(path: string, method: string): AuditTarget | nul
     // `/bus/:entity` records the entity itself, so the trail reads
     // `bus_compound` rather than a uniform `bus`.
     const entityType = resource || match[1] || "bus";
+    // Neither writes the record: "Created" in its history would be untrue.
+    if (/^\/?bus\/[^/]+\/[^/]+\/send$/.test(clean)) return { entityType, action: "ENTITY_SEND" };
+    if (/^\/?bus\/[^/]+\/[^/]+\/received\/done$/.test(clean)) {
+      return { entityType, action: "ENTITY_SEND_DONE" };
+    }
     return { entityType, action: `${subject}_${verb}` };
   }
 

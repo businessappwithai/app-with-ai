@@ -856,6 +856,7 @@ async function main(): Promise<number> {
       // and a pressed button asks the next question. The agent server is stubbed with what the
       // connectors return, in the Application Dictionary's labels.
       const operations: string[] = [];
+      let finished = false;
       await appPage.route("**/api/v1/data/fetch", async (route) => {
         const req = JSON.parse(route.request().postData() ?? "{}") as { operation?: string; arguments?: Record<string, unknown> };
         operations.push(String(req.operation));
@@ -867,11 +868,17 @@ async function main(): Promise<number> {
           case "list_entities":
             return route.fulfill(live({ entities: [{ name: "Fee Invoice", description: "An invoice for fees" }] }));
           case "search_records":
-            return route.fulfill(live({ entity: "Fee Invoice", total: 1, canCreate: true, records: [
-              { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft", fields: { "Invoice Number": "INV-001", Account: "Acme Ltd", Amount: 120 } },
+            return route.fulfill(live({ entity: "Fee Invoice", total: 1, canCreate: true, ...(req.arguments?.["awaiting"] === true ? { awaiting: true } : {}), records: [
+              { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft",
+                ...(req.arguments?.["awaiting"] === true ? { received: [{ from: "Ada", role: "Nurse", note: "Please check this", at: "2026-12-28T09:20:00.000Z" }] } : {}), fields: { "Invoice Number": "INV-001", Account: "Acme Ltd", Amount: 120 } },
             ] }));
+          case "send_recipients":
+            return route.fulfill(live({ roles: [{ key: "nurse", name: "Nurse", people: 2 }],
+              people: req.arguments?.["search"] === "bob" ? [{ id: "u-2", name: "Bob", roles: ["Nurse"] }]
+                : [{ id: "u-2", name: "Bob", roles: ["Nurse"] }, { id: "u-3", name: "Eve", roles: ["Nurse"] }] }));
           case "get_record":
-            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft", version: 3, canEdit: true,
+            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft", version: 3, canEdit: true, canSend: true,
+              ...(finished ? {} : { received: [{ from: "Ada", role: "Nurse", note: "Please check this", at: "2026-12-28T09:20:00.000Z" }] }),
               fields: { "Invoice Number": "INV-001", Account: "Acme Ltd", Amount: 120 },
               sections: [{ title: "Billing", fields: ["Invoice Number", "Account", "Amount"] }] }));
           case "list_actions":
@@ -922,7 +929,7 @@ async function main(): Promise<number> {
       // Edit opens a form (ADR-0017) and the lifecycle's next step a confirmation (ADR-0018):
       // neither writes anything by itself.
       const buttons = await appPage.locator('[data-test="surface"]').last().getByRole("button").allInnerTexts();
-      if (buttons.map((b) => b.trim()).join("|") !== "Edit|Issued") throw new Error(`the record surface offers ${buttons.join(",")}`);
+      if (buttons.map((b) => b.trim()).join("|") !== "Mark as done|Edit|Send|Issued") throw new Error(`the record surface offers ${buttons.join(",")}`);
       if (!operations.includes("get_record")) throw new Error(`Open fetched ${operations.join(",")}`);
       if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
       await appPage.screenshot({ path: `${ARTIFACTS}a2ui-record.png` });
@@ -990,6 +997,43 @@ async function main(): Promise<number> {
       })) throw new Error(`added ${JSON.stringify(lastSave())}`);
       if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
       console.log("  ok   New: what is missing is named, a reference is chosen by name, one record added");
+
+      // ADR-0021: Pending says why a record is there; Send and Mark as done take the save path.
+      await appPage.locator('[data-test="surface"]').first().getByRole("button", { name: "Pending" }).click();
+      await answered(5);
+      const pending = appPage.locator('[data-test="surface"]').last();
+      const pendingText = await pending.innerText();
+      for (const want of ["Pending Fee Invoice", "Sent to Nurse by Ada", "Please check this"]) {
+        if (!pendingText.includes(want)) throw new Error(`the Pending list lacks ${want}: ${pendingText}`);
+      }
+      await appPage.screenshot({ path: `${ARTIFACTS}pending.png` });
+      await pending.getByRole("button", { name: "Open" }).click();
+      await answered(6);
+      await appPage.locator('[data-test="surface"]').last().getByRole("button", { name: "Send", exact: true }).click();
+      await appPage.waitForSelector('[data-test="send-choice"]', { timeout: 20_000 });
+      if (!(await appPage.locator('[data-test="send-confirm"]').isDisabled())) throw new Error("Send is on before anyone is chosen");
+      await appPage.fill('[data-test="send-search"]', "bob");
+      await appPage.waitForFunction(() => document.querySelectorAll('[data-test="send-choice"]').length === 2, undefined, { timeout: 20_000 });
+      await appPage.locator('[data-test="send-choice"]', { hasText: "Bob" }).click();
+      await appPage.fill("#send-note", "Over to you");
+      await appPage.screenshot({ path: `${ARTIFACTS}send-record.png` });
+      const sendsBefore = saves.length;
+      await appPage.click('[data-test="send-confirm"]');
+      await appPage.waitForSelector('[data-test="send-sent"]', { timeout: 20_000 });
+      if (saves.length !== sendsBefore + 1 || lastSave()?.operation !== "send_record" || JSON.stringify(lastSave()?.arguments) !== JSON.stringify({
+        entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", to: "u-2", note: "Over to you",
+      })) throw new Error(`sent ${JSON.stringify(lastSave())}`);
+      await appPage.getByRole("button", { name: "Close", exact: true }).last().click();
+      await appPage.locator('[data-test="surface"]').last().getByRole("button", { name: "Mark as done" }).click();
+      await appPage.waitForSelector('[data-test="done-confirm"]', { timeout: 20_000 });
+      finished = true;
+      await appPage.click('[data-test="done-confirm"]');
+      await answered(7);
+      if (lastSave()?.operation !== "finish_received") throw new Error(`finished ${JSON.stringify(lastSave())}`);
+      const after = await appPage.locator('[data-test="surface"]').last().innerText();
+      if (after.includes("Mark as done")) throw new Error("the record still says it was sent here");
+      if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
+      console.log("  ok   Send and Pending: why a record is there, one person chosen, the note sent, marked as done");
       await appPage.close();
     }
 

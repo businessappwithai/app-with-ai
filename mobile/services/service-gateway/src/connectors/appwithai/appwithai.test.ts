@@ -36,6 +36,8 @@ class FakeProducts {
   /** ADR-0018: records added, moves pressed, and how the application answers them. */
   posts: { path: string; ifMatch: string | null; body: unknown }[] = [];
   refusePost: { status: number; body: unknown } | undefined;
+  /** ADR-0021: what was sent to this person; undefined: an application with no such route. */
+  received: unknown[] | undefined;
   /** `GET /me/permissions` → `access`; undefined: the application does not answer it. */
   access: { isMaster: boolean; grants: string[]; restricted: string[] } | undefined;
 
@@ -111,6 +113,18 @@ class FakeProducts {
         return json(200, this.record);
       }
       if (path === "/me/permissions" && this.access !== undefined) return json(200, { data: { access: this.access } });
+      if (this.received !== undefined && path.startsWith("/bus/bus_fee_invoice/inv-1/")) {
+        if (path.endsWith("/received")) return json(200, { data: this.received });
+        if (path.endsWith("/recipients")) {
+          return json(200, { data: [{ id: "u-2", name: "Bob", email: "bob@example.com", roles: ["Sales Manager"] }], more: true,
+            roles: [{ key: "sales_manager", name: "Sales Manager", people: 2 }] });
+        }
+        if (init.method === "POST" && /\/(send|received\/done)$/.test(path)) {
+          this.posts.push({ path, ifMatch: headers.get("if-match"), body: JSON.parse(String(init.body)) });
+          if (this.refusePost !== undefined) return json(this.refusePost.status, this.refusePost.body);
+          return path.endsWith("/send") ? json(201, { sentTo: { id: "u-2", name: "Bob" } }) : json(200, { done: 1 });
+        }
+      }
       if (init.method === "POST" && /^\/bus\/bus_fee_invoice(\/inv-1\/transition)?$/.test(path)) {
         this.posts.push({ path, ifMatch: headers.get("if-match"), body: JSON.parse(String(init.body)) });
         if (this.refusePost !== undefined) return json(this.refusePost.status, this.refusePost.body);
@@ -119,7 +133,8 @@ class FakeProducts {
           : json(201, { id: "inv-2", _label: "INV-002", version: 1 });
       }
       if (path === "/bus/bus_fee_invoice") {
-        return json(200, { data: [INVOICE], meta: { total: 1 } });
+        return json(200, { data: [u.searchParams.get("awaiting") === "me"
+          ? { ...INVOICE, _received: this.received ?? [] } : INVOICE], meta: { total: 1 } });
       }
       if (path === "/bus/bus_fee_invoice/inv-1") return json(200, { data: this.record });
       // The referenced table, read as the person: the grid names references from its `_label`.
@@ -724,11 +739,88 @@ describe("using a record type (ADR-0018)", () => {
     expect(fake.posts).toHaveLength(1); // a write is never sent twice on a refusal
   });
 
-  it.each(["create_record", "press_action"])("never runs %s from the read path a tool uses (I-4)", async (operation) => {
+  it.each(["create_record", "press_action", "send_record", "finish_received"])("never runs %s from the read path a tool uses (I-4)", async (operation) => {
     const { fake, call } = editing();
     const result = await call("appwithai", operation, { entity: "Fee Invoice", id: "inv-1", version: 3, event: "approve", values: { Notes: "x" } });
     expect(!result.ok && result.error.kind).toBe("policy_denied");
     expect(fake.posts).toEqual([]);
+  });
+});
+
+describe("sending a record (ADR-0021)", () => {
+  const SENT = [{ from: "Bob", role: "Sales Manager", note: "Please check", at: "2026-12-28T09:20:00.000Z" }, { from: "Eve", role: null, note: null, at: null }];
+  const SHOWN = [{ from: "Bob", role: "Sales Manager", note: "Please check", at: "2026-12-28T09:20:00.000Z" }, { from: "Eve" }];
+  const REF = { entity: "Fee Invoice", id: "inv-1" };
+
+  it("says who sent each pending record, and nothing of it on the ordinary list", async () => {
+    const { fake, call } = setup();
+    fake.received = SENT;
+    const pending = await call("appwithai", "search_records", { entity: "Fee Invoice", awaiting: true });
+    expect(pending.ok && pending.value.data).toMatchObject({ awaiting: true, records: [{ id: "inv-1", received: SHOWN }] });
+    const all = await call("appwithai", "search_records", { entity: "Fee Invoice" });
+    expect(JSON.stringify(all.ok && all.value.data)).not.toMatch(/awaiting|received/);
+  });
+
+  it("offers Send on an open record, never on a closed one or where the application has no Send", async () => {
+    const { fake, call } = setup();
+    const old = await call("appwithai", "get_record", REF);
+    expect(old.ok && old.value.data).not.toHaveProperty("canSend");
+    fake.received = SENT;
+    const open = await call("appwithai", "get_record", REF);
+    expect(open.ok && open.value.data).toMatchObject({ canSend: true, received: SHOWN });
+
+    const closed = setup();
+    closed.fake.received = [];
+    closed.fake.meta = { data: { table: { state_field: "status", lifecycle: { hasMachine: true, values: ["draft"], terminal: ["draft"] } } } };
+    const final = await closed.call("appwithai", "get_record", REF);
+    if (!final.ok) throw final.error;
+    expect(final.value.data).not.toHaveProperty("canSend");
+    expect(final.value.data).not.toHaveProperty("received");
+  });
+
+  it("lists who it may go to as the application answers, without their addresses", async () => {
+    const { fake, call } = setup();
+    fake.received = [];
+    const result = await call("appwithai", "send_recipients", { ...REF, search: "bo" });
+    expect(result.ok && result.value.data).toEqual({
+      roles: [{ key: "sales_manager", name: "Sales Manager", people: 2 }],
+      people: [{ id: "u-2", name: "Bob", roles: ["Sales Manager"] }], more: true,
+    });
+    expect(fake.requests.at(-1)).toBe("GET app.test/api/bus/bus_fee_invoice/inv-1/recipients?search=bo");
+  });
+
+  it("sends to one person or one role with the note, and finishes what was received", async () => {
+    const { fake, call } = setup();
+    fake.received = [];
+    const write = (operation: string, args: Record<string, unknown>) =>
+      call("appwithai", operation, { ...REF, ...args }, ADA, TEST_TENANT, true);
+    const sent = await write("send_record", { to: "u-2", note: "Please check" });
+    expect(sent.ok && sent.value.data).toEqual({ ...REF, sentTo: "Bob" });
+    await write("send_record", { toRole: "sales_manager" });
+    await write("finish_received", {});
+    expect(fake.posts).toEqual([
+      { path: "/bus/bus_fee_invoice/inv-1/send", ifMatch: null, body: { to: "u-2", note: "Please check" } },
+      { path: "/bus/bus_fee_invoice/inv-1/send", ifMatch: null, body: { toRole: "sales_manager" } },
+      { path: "/bus/bus_fee_invoice/inv-1/received/done", ifMatch: null, body: {} },
+    ]);
+    for (const nobodyOrBoth of [{}, { to: "u-2", toRole: "sales_manager" }]) {
+      const refused = await write("send_record", nobodyOrBoth);
+      expect(!refused.ok && refused.error.kind).toBe("validation");
+    }
+    expect(fake.posts).toHaveLength(3);
+  });
+
+  it.each([
+    [409, { message: "This record is closed." }, "policy_denied", "This record is closed."],
+    [400, { message: "Bob may not open this." }, "validation", "Bob may not open this."],
+  ])("passes on a %i to a send in the application's words, sent once", async (status, body, kind, words) => {
+    const { fake, call } = setup();
+    fake.received = [];
+    fake.refusePost = { status, body };
+    const result = await call("appwithai", "send_record", { ...REF, to: "u-2" }, ADA, TEST_TENANT, true);
+    expect(!result.ok && result.error.kind).toBe(kind);
+    expect(!result.ok && result.error.message).toBe(words);
+    expect(fake.posts).toHaveLength(1);
   });
 });
 

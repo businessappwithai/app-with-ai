@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentResponse, ToolCallRecord } from "@lap/agent-domain";
 import { fakeEvidence, fakeProvenance } from "@lap/agent-domain/testing";
 import {
-  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, labelForAction, promptForAction, shownQuestion, surfaceForResponse, hasCards, type A2UIComponent,
+  BASIC_CATALOG_ID, display, newTarget, pressTarget, labelForAction, promptForAction, recordScreen, shownQuestion, surfaceForResponse, hasCards, type A2UIComponent,
 } from "./a2ui.js";
 
 /** ADR-0016: an AppWithAI answer drawn as an A2UI v0.9 surface, from the tool data alone. */
@@ -72,6 +72,7 @@ describe("surfaceForResponse", () => {
     expect(t).not.toContain("fourth field");
     const open = cs.filter((c) => c.component === "Button");
     expect(open.map((b) => (b["action"] as { event: unknown }).event)).toEqual([
+      { name: "list_pending", context: { entity: "Admission" } },
       { name: "open_record", context: { entity: "Admission", id: "a-1", title: "ADM-0002" } },
       { name: "open_record", context: { entity: "Admission", id: "a-2", title: "ADM-0003" } },
     ]);
@@ -111,8 +112,8 @@ describe("surfaceForResponse", () => {
   it("offers New under a list only where the application lets the person add one", () => {
     const events = (data: unknown) => components(response(call("appwithai.record.search", data)))
       .filter((c) => c.component === "Button").map((b) => (b["action"] as { event: { name: string } }).event.name);
-    expect(events({ ...ADMISSIONS, canCreate: true })).toEqual(["open_record", "open_record", "new_record"]);
-    expect(events(ADMISSIONS)).toEqual(["open_record", "open_record"]);
+    expect(events({ ...ADMISSIONS, canCreate: true })).toEqual(["list_pending", "open_record", "open_record", "new_record"]);
+    expect(events(ADMISSIONS)).toEqual(["list_pending", "open_record", "open_record"]);
   });
 
   it("opens a report, chart or dashboard found by name, and nothing else", () => {
@@ -145,11 +146,11 @@ describe("surfaceForResponse", () => {
       .toEqual([{ kind: "chart", id: "ch-1", title: "Beds" }, { kind: "report", id: "r-2", title: "Stays" }]);
   });
 
-  it("lists the record types the person may read, each with Show", () => {
+  it("lists the record types the person may read, each with Show and Pending", () => {
     const cs = components(response(call("appwithai.entities.list", {
       entities: [{ name: "Admission", description: "A stay" }, { name: "Bed", description: "" }],
     })));
-    expect(texts(cs)).toEqual(["Record types you can see · 2", "Admission", "A stay", "Show", "Bed", "Show"]);
+    expect(texts(cs)).toEqual(["Record types you can see · 2", "Admission", "A stay", "Show", "Pending", "Bed", "Show", "Pending"]);
   });
 
   it("draws nothing for a refusal, or for an answer with no application data", () => {
@@ -158,9 +159,34 @@ describe("surfaceForResponse", () => {
     expect(surfaceForResponse(response(), "m")).toBeUndefined();
   });
 
+  it("says on each pending card who sent it, to whom, and the whole note, or that its status waits (ADR-0021)", () => {
+    const note = `Please check ${"this ".repeat(50)}today`;
+    const cs = components(response(call("appwithai.record.search", { entity: "Admission", total: 2, awaiting: true, canCreate: true, records: [
+      { id: "a-1", title: "ADM-1", fields: {}, received: [{ from: "Ada", role: "Nurse", note, at: "2026-12-28T09:20:00.000Z" }] },
+      { id: "a-2", title: "ADM-2", fields: {} },
+    ] })));
+    expect(texts(cs)).toEqual(["Pending Admission · 2 records", "All Admission",
+      "ADM-1", "Sent to Nurse by Ada · 2026-12-28 09:20 UTC", note, "Open",
+      "ADM-2", "Its status is waiting for you.", "Open"]);
+    const none = components(response(call("appwithai.record.search", { entity: "Admission", total: 0, awaiting: true, records: [] })));
+    expect(texts(none)).toEqual(["Pending Admission · 0 records", "All Admission", "No Admission is waiting for you."]);
+  });
+
+  it("offers Send only where the application takes one, and Mark as done only on what was sent here (ADR-0021)", () => {
+    const record = { entity: "Admission", id: "a-1", title: "ADM-1", fields: {} };
+    const labels = (d: Record<string, unknown>) => {
+      const cs = components(response(call("appwithai.record.get", d)));
+      return cs.filter((c) => c.component === "Button").map((b) => cs.find((c) => c.id === b["child"])?.["text"]);
+    };
+    expect(labels(record)).toEqual([]);
+    expect(labels({ ...record, canSend: true })).toEqual(["Send"]);
+    expect(labels({ ...record, received: [{ from: "Ada" }] })).toEqual(["Mark as done"]);
+    expect(labels({ ...record, received: [] })).toEqual([]);
+  });
+
   it("says plainly when no record matched", () => {
     const cs = components(response(call("appwithai.record.search", { entity: "Admission", total: 0, records: [] })));
-    expect(texts(cs)).toEqual(["Admission · 0 records", "No Admission records you can see match."]);
+    expect(texts(cs)).toEqual(["Admission · 0 records", "Pending", "No Admission records you can see match."]);
   });
 });
 
@@ -175,9 +201,18 @@ describe("promptForAction", () => {
   it("asks no question for Edit: that opens the edit form (ADR-0017)", () => {
     const edit = { name: "edit_record", context: { entity: "Admission", id: "a-1", title: "ADM-0002" } };
     expect(promptForAction(edit)).toBeUndefined();
-    expect(editTarget(edit)).toEqual({ entity: "Admission", id: "a-1", title: "ADM-0002" });
-    expect(editTarget({ name: "open_record", context: { entity: "Admission", id: "a-1" } })).toBeUndefined();
-    expect(editTarget({ name: "edit_record", context: { entity: "Admission" } })).toBeUndefined();
+    expect(recordScreen(edit)).toEqual({ kind: "edit", target: { entity: "Admission", id: "a-1", title: "ADM-0002" } });
+    expect(recordScreen({ name: "open_record", context: { entity: "Admission", id: "a-1" } })).toBeUndefined();
+    expect(recordScreen({ name: "edit_record", context: { entity: "Admission" } })).toBeUndefined();
+  });
+
+  it("opens a screen for Send and Mark as done, and asks for the Pending list (ADR-0021)", () => {
+    const context = { entity: "Admission", id: "a-1" };
+    expect(recordScreen({ name: "send_record", context })).toEqual({ kind: "send", target: context });
+    expect(recordScreen({ name: "finish_received", context })).toEqual({ kind: "done", target: context });
+    expect(promptForAction({ name: "send_record", context })).toBeUndefined();
+    expect(promptForAction({ name: "finish_received", context })).toBeUndefined();
+    expect(promptForAction({ name: "list_pending", context: { entity: "Admission" } })).toBe("Show my pending Admission");
   });
 
   it("asks no question for New or an action button: the person finishes those on a screen (ADR-0018)", () => {

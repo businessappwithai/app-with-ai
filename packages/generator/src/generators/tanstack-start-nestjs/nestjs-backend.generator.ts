@@ -1737,6 +1737,8 @@ export async function executeCustomValidateHooks(
       "entity-promotion.service",
       "promotion-dispatcher.service",
       "transition.service",
+      // …and a record sent from one person to another.
+      "record-send.service",
     ]) {
       const content = await this.renderTemplate(`src/modules/bus/${name}.ts.hbs`, context);
       await fs.writeFile(path.join(outputDir, `src/modules/bus/${name}.ts`), content);
@@ -1975,6 +1977,12 @@ export async function executeCustomValidateHooks(
       {
         slug: "translations",
         template: "src/migrations/032_translations.ts.hbs",
+        required: true,
+      },
+      // A record one person sent to another, with a note: the Pending list.
+      {
+        slug: "record_sends",
+        template: "src/migrations/033_record_sends.ts.hbs",
         required: true,
       },
     ];

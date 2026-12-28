@@ -144,6 +144,8 @@ export class EntityAccessGuard implements CanActivate {
     const url = String(request.url ?? '');
     if (method === 'POST' && request.params?.id) {
       if (/\/transition(\?|$)/.test(url)) return 'read';
+      // Sending a record, and finishing with one that was sent, write nothing to it.
+      if (/\/(send|received\/done)(\?|$)/.test(url)) return 'read';
       if (/\/promote(\?|$)/.test(url)) return 'update';
     }
     return METHOD_OPERATION[method];

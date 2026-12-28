@@ -27201,7 +27201,8 @@ export async function executeCustomValidateHooks(
     for (const name of [
       "entity-promotion.service",
       "promotion-dispatcher.service",
-      "transition.service"
+      "transition.service",
+      "record-send.service"
     ]) {
       const content = await this.renderTemplate(`src/modules/bus/${name}.ts.hbs`, context);
       await writeFile(join(outputDir, `src/modules/bus/${name}.ts`), content);
@@ -27346,6 +27347,11 @@ export async function executeCustomValidateHooks(
       {
         slug: "translations",
         template: "src/migrations/032_translations.ts.hbs",
+        required: true
+      },
+      {
+        slug: "record_sends",
+        template: "src/migrations/033_record_sends.ts.hbs",
         required: true
       }
     ];
@@ -28757,6 +28763,10 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
         dest: "src/components/admin/record-actions.tsx"
       },
       {
+        src: "src/components/admin/record-send.tsx",
+        dest: "src/components/admin/record-send.tsx"
+      },
+      {
         src: "src/components/admin/row-actions.tsx",
         dest: "src/components/admin/row-actions.tsx"
       },
@@ -29258,6 +29268,7 @@ var SHARED_SUITES = [
   "28-reporting-platform.test.ts",
   "29-app-and-reports-together.test.ts",
   "33-i18n.test.ts",
+  "34-record-sends.test.ts",
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
@@ -31710,6 +31721,7 @@ function renderManual(model, options) {
       <li><a href="#overview">About the application</a></li>
       <li><a href="#working">Working in it</a></li>
       <li><a href="#signing-in">Signing in and roles</a></li>
+      <li><a href="#pending">Sending a record, and Pending</a></li>
       <li><a href="#concurrent-edits">Two people, one record</a></li>
 ${model.rules.length ? `      <li><a href="#rules">Business rules</a></li>
 ` : ""}${model.sagas.length ? `      <li><a href="#processes">Processes</a></li>
@@ -31911,6 +31923,12 @@ ${options.adminPassword ? `    <p>Every seeded account uses the password <code>$
     <p>One section for each window: what its records are, how they are worked, every field on the form, the moves a record may make, and who may use it.</p>
 
 ${entitySections}
+  </section>
+
+  <section id="pending">
+    <h2>Sending a record to somebody, and your Pending list</h2>
+    <p><b>Send</b>, beside a record's name, lists the roles that can open that kind of record and the people who hold one. Choose a person or a role, write a note, and the record is in that person's Pending list, or in that of everybody who holds the role. Sending gives nobody access they did not have.</p>
+    <p>The <b>Pending</b> tab beside each list holds the records sent to you or your role, with the note, and the records whose status you or your role can move. A record you were sent leaves it when you press <b>Mark as done</b> or move the record on; one sent to a role leaves everybody's list when the first of them does. A record in its last status is closed: it is on nobody's Pending list and cannot be sent.</p>
   </section>
 
   <section id="concurrent-edits">

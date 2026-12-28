@@ -28,6 +28,7 @@ import { logicViolations } from "../lib/field-logic.js";
 import { recordAudit } from "./audit.routes.js";
 import { labelsForRows } from "../lib/labels.js";
 import { toRouteName } from "../lib/naming.js";
+import { pendingCondition, received, receivedDone, recipients, sendRecord } from "../lib/sends.js";
 import { findMove, isLocked, lifecycleOf, mayPress, movesFrom, phaseOf } from "../lib/lifecycle.js";
 
 /** Columns every generated table carries; never editable by a client. */
@@ -532,7 +533,7 @@ export function busRoutes(model) {
     // search sends, and it is the same contract the NestJS stack's controller
     // parses: one stack's model must not search differently from the other's.
     for (const [key, value] of query.entries()) {
-      if (["page", "limit", "search", "sort", "order"].includes(key)) continue;
+      if (["page", "limit", "search", "sort", "order", "awaiting"].includes(key)) continue;
       refuseComputed(entity, key.startsWith("filter.") ? key.slice("filter.".length) : key);
 
       if (key.startsWith("filter.")) {
@@ -560,6 +561,10 @@ export function busRoutes(model) {
       }
     }
 
+    // `?awaiting=me` is the Pending list (lib/sends.js).
+    const pending = query.get("awaiting") === "me";
+    if (pending) conditions.push(await pendingCondition(db, model, entity.tableName, user, parameters));
+
     const where = `WHERE ${conditions.join(" AND ")}`;
     if (sort) refuseComputed(entity, sort);
     const sortColumn = entity.attributes.find((attribute) => attribute.columnName === sort)
@@ -582,6 +587,13 @@ export function busRoutes(model) {
        rather than replacing the ids, so the grid can show one and act on the
        other. */
     const labels = await labelsForRows(db, entity, data);
+
+    // Why each record is on the Pending list: who sent it and what they wrote,
+    // or nothing for one that is there for its status alone.
+    if (pending) {
+      const sent = await received(db, entity.tableName, data.map((row) => row.id), user);
+      for (const row of data) row._received = sent.get(row.id) ?? [];
+    }
 
     return json({
       data,
@@ -824,6 +836,43 @@ export function busRoutes(model) {
     return json({ success: true, id: params.id });
   });
 
+  /** The record a send is about, for somebody who may read it. */
+  const readable = async (db, params, user) => {
+    const entity = entityOr404(model, params.entity);
+    await checkOperationAccess(db, user, entity.tableName, "read");
+    const record = await db.one(
+      `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
+      [params.id]
+    );
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
+    return { table: entity.tableName, record };
+  };
+
+  /** The people and roles this record can be sent to. */
+  router.get("/:entity/:id/recipients", async (_request, { db, params, query, user }) => {
+    const { table } = await readable(db, params, user);
+    return json(await recipients(db, table, user, query.get("search") ?? ""));
+  });
+
+  /** Send it: `{ to: "<user id>" }` or `{ toRole: "<role key>" }`, with a `note`. */
+  router.post("/:entity/:id/send", async (request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    const body = await readJson(request);
+    return json(await sendRecord(db, model, table, record, user, body), { status: 201 });
+  });
+
+  /** What was sent to the caller about this record and is still open. */
+  router.get("/:entity/:id/received", async (_request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    return json((await received(db, table, [record.id], user)).get(record.id) ?? []);
+  });
+
+  /** The caller is finished with what they were sent about it. */
+  router.post("/:entity/:id/received/done", async (_request, { db, params, user }) => {
+    const { table, record } = await readable(db, params, user);
+    return json(await receivedDone(db, table, record.id, user));
+  });
+
   /**
    * The record's action buttons for this person, from where it is — the moves
    * of its flow they may press, and Reopen at the end of it (lib/lifecycle.js).
@@ -1026,6 +1075,8 @@ export function busRoutes(model) {
           throwOnError: true,
         });
         const after = await runHooks(model.hooks, "afterUpdate", entity.name, updated, entering);
+        // Whoever moves a record they were sent has done what was asked of them.
+        await receivedDone(db, entity.tableName, params.id, user);
         const stored = runs.length
           ? (await db.one(`SELECT * FROM ${ident(entity.tableName)} WHERE id = $1`, [params.id])) ?? updated
           : updated;

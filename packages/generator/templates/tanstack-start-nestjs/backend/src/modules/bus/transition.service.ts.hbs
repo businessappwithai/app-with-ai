@@ -40,7 +40,7 @@ import {
   UnprocessableEntityException,
   forwardRef,
 } from '@nestjs/common';
-import type { Kysely } from 'kysely';
+import { type Expression, type Kysely, type SqlBool, sql } from 'kysely';
 import { KYSELY_CONNECTION } from '../../database/database.constants';
 import { getLogger } from '../../common/logging/logger.service';
 import {
@@ -51,15 +51,18 @@ import {
   type Lifecycle,
   type LifecycleMove,
 } from '../../common/lifecycle';
-import { CapabilityService, type Capabilities } from '../auth/capability.service';
+import { CapabilityService, roleKey, type Capabilities } from '../auth/capability.service';
 import { RulesService } from '../rules/rules.service';
 import { WorkflowRunError, WorkflowService } from '../workflow/workflow.service';
 import { executeAfterEnterHooks, executeBeforeEnterHooks } from '../hooks/hooks';
 import { BusService } from './bus.service';
+import { RecordSendService } from './record-send.service';
 
 /** Who pressed it. `system` is a workflow: the edge is checked, roles are not. */
 export interface TransitionActor {
   id?: string | null;
+  /** Their `sys_user` row, which records are assigned and sent to. */
+  sysUserId?: string | null;
   name?: string | null;
   capabilities?: Capabilities;
   system?: boolean;
@@ -111,6 +114,7 @@ export class TransitionService {
     @Inject(forwardRef(() => RulesService)) private readonly rulesService: RulesService,
     @Inject(forwardRef(() => WorkflowService)) private readonly workflowService: WorkflowService,
     @Inject(forwardRef(() => BusService)) private readonly busService: BusService,
+    private readonly sends: RecordSendService,
   ) {}
 
   private lifecycle(entity: string): { tableName: string; lifecycle: Lifecycle } {
@@ -188,20 +192,42 @@ export class TransitionService {
   }
 
   /**
-   * `?awaiting=me` as list filters: a record in a state the caller has a move
-   * out of, assigned to them or to no one. GET /bus/:entity?awaiting=me and the
-   * MCP server's `list_<entity>` with `awaiting: "me"` both read it from here.
+   * `?awaiting=me`, the Pending list: a record somebody sent this person and they
+   * have not finished with, or one in a state they have a move out of, unless it is
+   * assigned to somebody else or to a role they do not hold. Never one in its last
+   * status: it is closed and there is nothing left to do on it, whoever sent it.
+   * GET /bus/:entity?awaiting=me and the MCP server's `list_<entity>` with
+   * `awaiting: "me"` both read it from here.
    */
-  async awaitingFilters(
-    entity: string,
-    actor: TransitionActor & { sysUserId?: string | null },
-  ): Promise<Record<string, { operator: string; value: unknown }>> {
-    const waiting = await this.awaitingStates(entity, actor);
-    const filters: Record<string, { operator: string; value: unknown }> = {
-      [waiting.column]: { operator: 'in', value: waiting.states },
-    };
-    if (actor.sysUserId) filters.assigned_to = { operator: '= or null', value: actor.sysUserId };
-    return filters;
+  async awaitingCondition(entity: string, actor: TransitionActor): Promise<Expression<SqlBool>> {
+    const { tableName, lifecycle } = this.lifecycle(entity);
+    const { column, states } = await this.awaitingStates(entity, actor);
+    const either: Array<Expression<SqlBool>> = [];
+    if (actor.sysUserId) {
+      either.push(sql<SqlBool>`id IN ${this.sends.openFor(tableName, actor.sysUserId)}`);
+    }
+    if (states.length > 0) {
+      const mine = actor.sysUserId ? sql`assigned_to = ${actor.sysUserId}` : sql`false`;
+      const roles = (actor.capabilities?.roles ?? []).map(roleKey);
+      // The database's own fold of a role name (migration record_lifecycle), as roleKey is ours.
+      const theirRole = actor.capabilities?.isMaster
+        ? sql`true`
+        : roles.length > 0
+          ? sql`lower(regexp_replace(trim(assigned_role), '[[:space:]_-]+', ' ', 'g')) IN (${sql.join(roles)})`
+          : sql`false`;
+      either.push(sql<SqlBool>`(
+        ${sql.ref(column)} IN (${sql.join(states)})
+        AND (assigned_to IS NULL OR ${mine})
+        AND (assigned_role IS NULL OR ${theirRole})
+      )`);
+    }
+    if (either.length === 0) return sql<SqlBool>`false`;
+    // Without a flow every accepted record is Final and none is closed (isLocked).
+    const open =
+      lifecycle.hasMachine && lifecycle.terminal.length > 0
+        ? sql`COALESCE(${sql.ref(column)}, '') NOT IN (${sql.join(lifecycle.terminal)})`
+        : sql`true`;
+    return sql<SqlBool>`(${open} AND (${sql.join(either, sql` OR `)}))`;
   }
 
   private async record(
@@ -471,6 +497,9 @@ export class TransitionService {
         },
       });
     }
+
+    // Whoever moves a record they were sent has done what was asked of them.
+    if (!actor.system) await this.sends.done(tableName, id, actor.sysUserId, db);
 
     await this.record(db, {
       tableName,

@@ -20,6 +20,7 @@ import { setActions, setHelp } from "../main.js";
 import { labelled, labelOf, valueLabel } from "../labels.js";
 import { t } from "../translate.js";
 import { recordPanel } from "./entity-form.js";
+import { receivedNote } from "./record-send.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
 const gridCache = new Map();
@@ -96,6 +97,10 @@ function matchesRow(row, columns, needle, labels) {
 
 export async function entityListView(root, { entity, recordId, navigate }) {
   const params = new URLSearchParams((window.location.hash.split("?")[1] ?? ""));
+  /* The Pending tab: what was sent to this person or their role, and what is in a
+     status they can move. In the address, so that opening a record keeps it. */
+  const pending = params.get("tab") === "pending";
+  const here = (path) => (pending ? `${path}?tab=pending` : path);
   const state = {
     page: 1,
     limit: 25,
@@ -142,7 +147,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       entity,
       id,
       onClose: () => {
-        navigate(`/entity/${entity.routeName}`);
+        navigate(here(`/entity/${entity.routeName}`));
       },
       onSaved: async () => {
         await renderList();
@@ -194,6 +199,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
             search: state.search,
             sort: state.sort,
             order: state.order,
+            awaiting: pending ? "me" : null,
             ...searchParams(),
           })}`
         ),
@@ -237,6 +243,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           search: state.search,
           sort: state.sort,
           order: state.order,
+          awaiting: pending ? "me" : null,
           ...searchParams(),
         })}`
       );
@@ -276,6 +283,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   function paint() {
     if (!loaded) return;
     const { fields, page } = loaded;
+    const top = () => [tabs(), searchPanel()];
 
     try {
       const columns = fields.length
@@ -325,13 +333,19 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (!page.data.length) {
         mount(
           listSlot,
-          searchPanel(),
+          top(),
           bar,
           empty(
-            searching ? t("list.nothingFound") : t("list.none", { entities: entity.pluralName }),
+            searching
+              ? t("list.nothingFound")
+              : pending
+                ? t("list.nothingIsWaiting")
+                : t("list.none", { entities: entity.pluralName }),
             searching
               ? t("list.clearToSeeAll")
-              : t("list.addFirst")
+              : pending
+                ? t("list.whatPendingHolds")
+                : t("list.addFirst")
           )
         );
         return;
@@ -340,7 +354,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (!rows.length) {
         mount(
           listSlot,
-          searchPanel(),
+          top(),
           bar,
           empty(
             t("list.nothingOnPage"),
@@ -352,7 +366,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       mount(
         listSlot,
-        searchPanel(),
+        top(),
         bar,
         el(
           "div.table-wrap",
@@ -362,6 +376,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
               "thead",
               el(
                 "tr",
+                pending ? el("th.is-plain", t("list.whyItIsHere")) : null,
                 columns.map((column) =>
                   /* The server sorts this list and has no column for a computed
                      field, so its heading offers no sort. */
@@ -390,7 +405,8 @@ export async function entityListView(root, { entity, recordId, navigate }) {
               rows.map((row) =>
                 el(
                   "tr.table__row",
-                  { onclick: () => navigate(`/entity/${entity.routeName}/${row.id}`) },
+                  { onclick: () => navigate(here(`/entity/${entity.routeName}/${row.id}`)) },
+                  pending ? el("td.cell--why", why(row)) : null,
                   columns.map((column) => {
                     /* A reference cell shows the parent record's name, resolved
                        by the server for the ids on this page. The uuid stays in
@@ -416,6 +432,24 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       if (error.status !== 403) toast(error.message, "error");
     }
   }
+
+  function tabs() {
+    const tab = (label, path, current) =>
+      el("a.listtabs__tab", { href: `#${path}`, "aria-current": current ? "page" : null }, label);
+    const list = `/entity/${entity.routeName}`;
+    return el(
+      "nav.listtabs",
+      { "aria-label": entity.pluralName },
+      tab(t("list.all"), list, !pending),
+      tab(t("list.pending"), `${list}?tab=pending`, pending)
+    );
+  }
+
+  /** Who sent it and what they wrote; else its status is what it waits for. */
+  const why = (row) =>
+    row._received?.length
+      ? row._received.map(receivedNote)
+      : el("span.sent__who", t("list.itsStatusIsWaiting"));
 
   /**
    * The action bar's Search: the entity's own columns, an operator each, and a

@@ -1,0 +1,255 @@
+/**
+ * Record Send Service — send a record to another person or to a role, with a note.
+ *
+ *   recipients   who it can be sent to: active people whose roles let them read
+ *                this kind of record — the grants EntityAccessPolicy enforces, so
+ *                nobody is offered who would then be refused the record; and the
+ *                roles that may, when somebody else holds them
+ *   send         one row in `sys_record_send`; the recipient is judged again here,
+ *                because a list drawn a minute ago is not a permission
+ *                a record in its last status is refused, since no Pending list shows it
+ *   done         the recipient is finished with it: marked by hand, or by moving
+ *                the record along its flow (TransitionService). What was sent to a
+ *                role is finished for the whole role by the first who does
+ *
+ * The caller's own access to the record is EntityAccessGuard's: every route here
+ * needs `read`, as opening the record does.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { isLocked, lifecycleOf } from '../../common/lifecycle';
+import { say } from '../../common/say';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { type Kysely, type RawBuilder, type SqlBool, sql } from 'kysely';
+import { KYSELY_CONNECTION } from '../../database/database.constants';
+import { CapabilityService, grantKey } from '../auth/capability.service';
+
+/** How many people the list offers at once; the rest are found by typing. */
+const RECIPIENTS_SHOWN = 50;
+const NOTE_LIMIT = 2000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export interface Recipient {
+  id: string;
+  name: string;
+  email: string;
+  roles: string[];
+}
+
+export interface RecipientRole {
+  key: string;
+  name: string;
+  /** How many active people other than the sender hold it. */
+  people: number;
+}
+
+/** An open send, as its recipient reads it. */
+export interface ReceivedSend {
+  from: string | null;
+  /** The role it was sent to; null when it was sent to this person. */
+  role: string | null;
+  note: string | null;
+  at: string;
+}
+
+@Injectable()
+export class RecordSendService {
+  constructor(
+    @Inject(KYSELY_CONNECTION) private readonly db: Kysely<any>,
+    private readonly capabilities: CapabilityService,
+  ) {}
+
+  /** The caller's own `sys_user_id`, which both ends of a send are kept under. */
+  private person(sysUserId: string | null | undefined): string {
+    if (!sysUserId) throw new BadRequestException(say('bus.sendNeedsUserAccount'));
+    return sysUserId;
+  }
+
+  private async people(tableName: string, condition: RawBuilder<unknown>): Promise<Recipient[]> {
+    const { restricted } = await this.capabilities.policy();
+    const open = !restricted.has(grantKey('op', tableName, 'read'));
+    const { rows } = await sql<Recipient>`
+      SELECT u.sys_user_id AS id, u.name, u.email, held.roles
+      FROM sys_user u
+      CROSS JOIN LATERAL (
+        SELECT
+          COALESCE(array_agg(r.name ORDER BY r.name), '{}')::text[] AS roles,
+          COALESCE(bool_or(r.is_master_role OR EXISTS (
+            SELECT 1 FROM sys_access_grant g
+            WHERE g.is_active AND g.role_key = r.role_key
+              AND g.kind = 'op' AND g.table_name = ${tableName} AND g.action = 'read'
+          )), false) AS may_read
+        FROM sys_user_roles ur
+        JOIN sys_role r ON r.sys_role_id = ur.sys_role_id
+        WHERE ur.sys_user_id = u.sys_user_id AND ur.is_active
+      ) held
+      WHERE u.is_active AND (${open}::boolean OR held.may_read) AND ${condition}
+      ORDER BY u.name, u.email
+      LIMIT ${RECIPIENTS_SHOWN + 1}
+    `.execute(this.db);
+    return rows;
+  }
+
+  /** The roles that may read this table and that somebody other than `me` holds. */
+  private async roles(
+    tableName: string,
+    me: string,
+    condition: RawBuilder<unknown>,
+  ): Promise<RecipientRole[]> {
+    const { restricted } = await this.capabilities.policy();
+    const open = !restricted.has(grantKey('op', tableName, 'read'));
+    const { rows } = await sql<RecipientRole>`
+      SELECT r.role_key AS key, min(r.name) AS name, count(DISTINCT u.sys_user_id)::int AS people
+      FROM sys_role r
+      JOIN sys_user_roles ur ON ur.sys_role_id = r.sys_role_id AND ur.is_active
+      JOIN sys_user u ON u.sys_user_id = ur.sys_user_id AND u.is_active AND u.sys_user_id <> ${me}
+      WHERE (${open}::boolean OR r.is_master_role OR EXISTS (
+          SELECT 1 FROM sys_access_grant g
+          WHERE g.is_active AND g.role_key = r.role_key
+            AND g.kind = 'op' AND g.table_name = ${tableName} AND g.action = 'read'
+        )) AND ${condition}
+      GROUP BY r.role_key
+      ORDER BY 2
+    `.execute(this.db);
+    return rows;
+  }
+
+  /** Who this record can be sent to: every person who may read it but the caller, and every such role. */
+  async recipients(
+    tableName: string,
+    sysUserId: string | null | undefined,
+    search = '',
+  ): Promise<{ data: Recipient[]; more: boolean; roles: RecipientRole[] }> {
+    const me = this.person(sysUserId);
+    const pattern = `%${search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const found = await this.people(
+      tableName,
+      sql`u.sys_user_id <> ${me}
+        AND (u.name ILIKE ${pattern} OR u.email ILIKE ${pattern}
+          OR array_to_string(held.roles, ' ') ILIKE ${pattern})`,
+    );
+    const roles = await this.roles(tableName, me, sql`r.name ILIKE ${pattern}`);
+    return { data: found.slice(0, RECIPIENTS_SHOWN), more: found.length > RECIPIENTS_SHOWN, roles };
+  }
+
+  async send(
+    tableName: string,
+    recordId: string,
+    from: { sysUserId?: string | null; name?: string | null },
+    body: { to?: unknown; toRole?: unknown; note?: unknown } | undefined,
+  ): Promise<{ sentTo: { id?: string; role?: string; name: string } }> {
+    const me = this.person(from.sysUserId);
+    const to = typeof body?.to === 'string' ? body.to : '';
+    const toRole = typeof body?.toRole === 'string' ? body.toRole : '';
+    // One or the other: a send to both would be two, each finished on its own.
+    if (toRole ? !!to : !UUID.test(to)) throw new BadRequestException(say('bus.sendChooseSomeone'));
+    if (to.toLowerCase() === me.toLowerCase()) {
+      throw new BadRequestException(say('bus.sendNotToYourself'));
+    }
+    const note = typeof body?.note === 'string' ? body.note.trim() : '';
+    if (note.length > NOTE_LIMIT) {
+      throw new BadRequestException(say('bus.sendNoteTooLong', { limit: NOTE_LIMIT }));
+    }
+
+    const lifecycle = lifecycleOf(tableName);
+    const record: any = await this.db
+      .selectFrom(tableName as any)
+      .select((lifecycle ? ['id', lifecycle.column] : ['id']) as any)
+      .where('id' as any, '=', recordId)
+      .where('deleted_at' as any, 'is', null)
+      .executeTakeFirst();
+    if (!record) throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id: recordId }));
+    if (lifecycle && isLocked(lifecycle, record[lifecycle.column])) {
+      throw new ConflictException(say('bus.sendRecordClosed'));
+    }
+
+    const [role] = toRole ? await this.roles(tableName, me, sql`r.role_key = ${toRole}`) : [];
+    if (toRole && !role) throw new BadRequestException(say('bus.sendRoleCannotOpen'));
+    const [person] = toRole ? [] : await this.people(tableName, sql`u.sys_user_id = ${to}`);
+    if (!toRole && !person) throw new BadRequestException(say('bus.sendPersonCannotOpen'));
+
+    await this.db
+      .insertInto('sys_record_send' as any)
+      .values({
+        table_name: tableName,
+        record_id: recordId,
+        note: note || null,
+        sent_by: me,
+        sent_by_name: from.name ?? null,
+        sent_to: person?.id ?? null,
+        sent_to_role: role?.key ?? null,
+      } as any)
+      .execute();
+    // Not the note: the answer is kept in the audit trail, which everybody who may
+    // read the record can see, and the note was written to its recipient.
+    return { sentTo: role ? { role: role.key, name: role.name } : { id: person!.id, name: person!.name } };
+  }
+
+  /** Open, and sent to this person or by somebody else to a role they hold now. */
+  private openTo(tableName: string, sysUserId: string): RawBuilder<SqlBool> {
+    return sql<SqlBool>`(
+      table_name = ${tableName} AND done_at IS NULL AND (
+        sent_to = ${sysUserId}
+        OR (sent_by <> ${sysUserId} AND sent_to_role IN (
+          SELECT r.role_key FROM sys_user_roles ur
+          JOIN sys_role r ON r.sys_role_id = ur.sys_role_id
+          WHERE ur.sys_user_id = ${sysUserId} AND ur.is_active
+        ))
+      )
+    )`;
+  }
+
+  /** The ids of this table's records that are open for this person, as a subquery. */
+  openFor(tableName: string, sysUserId: string): RawBuilder<unknown> {
+    return sql`(
+      SELECT record_id FROM sys_record_send WHERE ${this.openTo(tableName, sysUserId)}
+    )`;
+  }
+
+  /** What was sent to this person about these records and is still open, newest first. */
+  async received(
+    tableName: string,
+    recordIds: string[],
+    sysUserId: string | null | undefined,
+  ): Promise<Map<string, ReceivedSend[]>> {
+    const byRecord = new Map<string, ReceivedSend[]>();
+    if (!sysUserId || recordIds.length === 0) return byRecord;
+    const rows: any[] = await this.db
+      .selectFrom('sys_record_send' as any)
+      .select(['record_id', 'sent_by_name', 'note', 'created_at'] as any)
+      .select(
+        sql<string | null>`COALESCE(
+          (SELECT min(name) FROM sys_role WHERE role_key = sent_to_role), sent_to_role
+        )`.as('role'),
+      )
+      .where(this.openTo(tableName, sysUserId))
+      .where('record_id' as any, 'in', recordIds)
+      .orderBy('created_at' as any, 'desc')
+      .execute();
+    for (const row of rows) {
+      const list = byRecord.get(row.record_id) ?? [];
+      list.push({ from: row.sent_by_name, role: row.role, note: row.note, at: new Date(row.created_at).toISOString() });
+      byRecord.set(row.record_id, list);
+    }
+    return byRecord;
+  }
+
+  /** Close everything open for this person on this record. Runs in the caller's transaction when given one. */
+  async done(
+    tableName: string,
+    recordId: string,
+    sysUserId: string | null | undefined,
+    db: Kysely<any> = this.db,
+  ): Promise<{ done: number }> {
+    if (!sysUserId) return { done: 0 };
+    const result = await db
+      .updateTable('sys_record_send' as any)
+      .set({ done_at: new Date() } as any)
+      .where('record_id' as any, '=', recordId)
+      .where(this.openTo(tableName, sysUserId))
+      .executeTakeFirst();
+    return { done: Number(result?.numUpdatedRows ?? 0) };
+  }
+}

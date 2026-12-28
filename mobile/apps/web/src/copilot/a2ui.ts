@@ -27,6 +27,10 @@ export interface A2UIComponent {
 export type SurfaceAction =
   | { name: "open_record"; context: { entity: string; id: string; title?: string } }
   | { name: "list_records"; context: { entity: string } }
+  /** ADR-0021: this type's Pending list. */
+  | { name: "list_pending"; context: { entity: string } }
+  /** ADR-0021: a screen to choose who to send this record to, and one to say it has been dealt with. */
+  | { name: "send_record" | "finish_received"; context: { entity: string; id: string; title?: string } }
   /** ADR-0017: opens the edit form for this record — a screen, not a question. */
   | { name: "edit_record"; context: { entity: string; id: string; title?: string } }
   /** ADR-0018: opens an empty form. */
@@ -89,6 +93,7 @@ export function promptForAction(action: { name: string; context?: Record<string,
   const entity = text(action.context?.["entity"]);
   if (entity === undefined) return undefined;
   if (action.name === "list_records") return `Show me ${entity}`;
+  if (action.name === "list_pending") return `Show my pending ${entity}`;
   if (action.name === "open_record") {
     const id = text(action.context?.["id"]);
     return id === undefined ? undefined : `Open ${entity} ${id}`;
@@ -110,16 +115,19 @@ export function shownQuestion(content: string, labels: ReadonlyMap<string, strin
   return labels.get(content) ?? content.replace(OPEN_BY_ID_RE, "$1");
 }
 
-/** ADR-0017: the record an Edit button names, or undefined for any other button. */
-export function editTarget(
+const RECORD_SCREENS = { edit_record: "edit", send_record: "send", finish_received: "done" } as const;
+
+/** The screen a button opens on one record — its form (ADR-0017), Send or Mark as done (ADR-0021). */
+export function recordScreen(
   action: { name: string; context?: Record<string, unknown> },
-): { entity: string; id: string; title?: string } | undefined {
-  if (action.name !== "edit_record") return undefined;
+): { kind: "edit" | "send" | "done"; target: { entity: string; id: string; title?: string } } | undefined {
+  if (!Object.hasOwn(RECORD_SCREENS, action.name)) return undefined;
+  const kind = RECORD_SCREENS[action.name as keyof typeof RECORD_SCREENS];
   const entity = text(action.context?.["entity"]);
   const id = text(action.context?.["id"]);
   if (entity === undefined || id === undefined) return undefined;
   const title = text(action.context?.["title"]);
-  return { entity, id, ...(title === undefined ? {} : { title }) };
+  return { kind, target: { entity, id, ...(title === undefined ? {} : { title }) } };
 }
 
 /** ADR-0018: the record type a New button adds to, or undefined for any other button. */
@@ -186,14 +194,21 @@ class SurfaceBuilder {
     const entity = text(d["entity"]) ?? "Records";
     const list = Array.isArray(d["records"]) ? d["records"].filter(isRecord) : [];
     const total = typeof d["total"] === "number" ? d["total"] : list.length;
-    const children = [this.text(`${entity} · ${total} ${total === 1 ? "record" : "records"}`, "h4")];
-    if (list.length === 0) children.push(this.text(`No ${entity} records you can see match.`, "body"));
-    for (const r of list.slice(0, MAX_CARDS)) children.push(this.recordCard(entity, r));
+    // ADR-0021: Pending stands beside the list, as its tab does in the application.
+    const pending = d["awaiting"] === true;
+    const children = [
+      this.text(`${pending ? `Pending ${entity}` : entity} · ${total} ${total === 1 ? "record" : "records"}`, "h4"),
+      pending ? this.button(`All ${entity}`, { name: "list_records", context: { entity } })
+        : this.button("Pending", { name: "list_pending", context: { entity } }),
+    ];
+    if (list.length === 0) children.push(this.text(pending
+      ? `No ${entity} is waiting for you.` : `No ${entity} records you can see match.`, "body"));
+    for (const r of list.slice(0, MAX_CARDS)) children.push(this.recordCard(entity, r, pending));
     if (total > Math.min(list.length, MAX_CARDS)) {
       children.push(this.text(`Showing ${Math.min(list.length, MAX_CARDS)} of ${total}.`, "caption"));
     }
     // Offered only where the application lets this person add one (ADR-0018).
-    if (d["canCreate"] === true) {
+    if (d["canCreate"] === true && !pending) {
       children.push(this.button(`New ${entity}`, { name: "new_record", context: { entity } }));
     }
     return this.column(children);
@@ -212,6 +227,7 @@ class SurfaceBuilder {
       const description = text(e["description"]);
       if (description !== undefined) lines.push(this.text(clip(description), "caption"));
       lines.push(this.button("Show", { name: "list_records", context: { entity: name } }));
+      lines.push(this.button("Pending", { name: "list_pending", context: { entity: name } }));
       children.push(this.card(this.column(lines)));
     }
     return this.column(children);
@@ -223,6 +239,17 @@ class SurfaceBuilder {
     const fields = isRecord(d["fields"]) ? d["fields"] : {};
     const title = text(d["title"]) ?? text(d["id"]) ?? entity;
     const lines = [this.headline(`${entity} ${title}`, text(d["status"]), "h3")];
+    const recordId = text(d["id"]);
+    const named = text(d["title"]);
+    const about = { entity, ...(named === undefined ? {} : { title: named }) };
+    // ADR-0021: why it is on their Pending list, and the button that takes it off.
+    const received = this.received(d["received"]);
+    if (received.length > 0) {
+      lines.push(...received);
+      if (recordId !== undefined) {
+        lines.push(this.button("Mark as done", { name: "finish_received", context: { ...about, id: recordId } }));
+      }
+    }
     const sections = Array.isArray(d["sections"]) ? d["sections"].filter(isRecord) : [];
     const placed = sections.length > 0
       ? sections.map((s) => ({ title: text(s["title"]), fields: Array.isArray(s["fields"]) ? s["fields"] : [] }))
@@ -236,11 +263,11 @@ class SurfaceBuilder {
     }
     // ADR-0017: Edit opens a form; the application judges the save, as the person. It is left off a
     // record this person may not change, or one in an end state, which nobody can.
-    const recordId = text(d["id"]);
-    const named = text(d["title"]);
-    const about = { entity, ...(named === undefined ? {} : { title: named }) };
     if (recordId !== undefined && d["canEdit"] === true) {
       lines.push(this.button("Edit", { name: "edit_record", context: { ...about, id: recordId } }));
+    }
+    if (recordId !== undefined && d["canSend"] === true) {
+      lines.push(this.button("Send", { name: "send_record", context: { ...about, id: recordId } }));
     }
     const moves = actions !== undefined && Array.isArray(actions["actions"]) ? actions["actions"].filter(isRecord) : [];
     if (moves.length > 0) {
@@ -349,11 +376,30 @@ class SurfaceBuilder {
       children: [this.text(left, variant), this.text(right, variant)] });
   }
 
-  private recordCard(entity: string, r: Record<string, unknown>): string {
+  /** Who sent it, when, and their note, one pair of lines per send. */
+  private received(value: unknown): string[] {
+    return (Array.isArray(value) ? value.filter(isRecord) : []).flatMap((r) => {
+      const from = text(r["from"]);
+      if (from === undefined) return [];
+      const role = text(r["role"]);
+      const at = text(r["at"]);
+      const note = text(r["note"]);
+      return [
+        this.text(`Sent to ${role ?? "you"} by ${from}${at === undefined ? "" : ` · ${display(at)}`}`, "caption"),
+        ...(note === undefined ? [] : [this.text(note, "body")]),   // the whole note: it is why the record is here
+      ];
+    });
+  }
+
+  private recordCard(entity: string, r: Record<string, unknown>, pending = false): string {
     const fields = isRecord(r["fields"]) ? r["fields"] : {};
     const title = text(r["title"]);
     const status = text(r["status"]);
     const lines = [this.headline(title ?? entity, status, "h5")];
+    if (pending) {
+      const received = this.received(r["received"]);
+      lines.push(...(received.length > 0 ? received : [this.text("Its status is waiting for you.", "caption")]));
+    }
     const shown = Object.entries(fields)
       .filter(([, v]) => present(v) && String(v) !== title && String(v) !== status)
       .slice(0, FIELDS_PER_CARD);

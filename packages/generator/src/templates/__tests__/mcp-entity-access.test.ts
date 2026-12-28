@@ -82,7 +82,7 @@ describe("the MCP server asks the same %%rbac policy as the REST guard", () => {
     }
     expect(service).toContain("name: `actions_${entity}`");
     expect(service).toContain("this.busService.list(");
-    expect(service).toContain("this.transitionService.awaitingFilters(");
+    expect(service).toContain("this.transitionService.awaitingCondition(");
   });
 });
 

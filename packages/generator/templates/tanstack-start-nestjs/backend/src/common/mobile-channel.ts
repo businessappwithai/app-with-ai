@@ -33,8 +33,8 @@ const NAME = '[A-Za-z0-9_-]+';
 const ROUTES: Array<{ methods: string[]; path: RegExp }> = [
   { methods: ['GET'], path: /^\/(me|me\/permissions|sys\/tables)$/ },
   { methods: ['GET'], path: new RegExp(`^/bus/(?!manual$)${NAME}(/(meta|fields/form|fields/grid))?$`) },
-  { methods: ['GET'], path: new RegExp(`^/bus/${NAME}/(?!schema$)${NAME}(/actions)?$`) },
-  { methods: ['POST'], path: new RegExp(`^/bus/${NAME}(/${NAME}/transition)?$`) },
+  { methods: ['GET'], path: new RegExp(`^/bus/${NAME}/(?!schema$)${NAME}(/(actions|recipients|received))?$`) },
+  { methods: ['POST'], path: new RegExp(`^/bus/${NAME}(/${NAME}/(transition|send|received/done))?$`) },
   { methods: ['PATCH'], path: new RegExp(`^/bus/${NAME}/${NAME}$`) },
 ];
 

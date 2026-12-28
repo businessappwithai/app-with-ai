@@ -53,8 +53,8 @@ describe("the API serves the definition and never stores the value", () => {
       service.indexOf("  async findAll(")
     );
     expect(list).toContain("await this.assertQueryable(entity, [");
-    expect(read(`${BACKEND}/modules/bus/bus.controller.ts.hbs`)).toContain(
-      "this.busService.list(entity,"
+    expect(read(`${BACKEND}/modules/bus/bus.controller.ts.hbs`)).toMatch(
+      /this\.busService\.list\(\s*entity,/
     );
   });
 

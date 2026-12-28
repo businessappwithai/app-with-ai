@@ -33,6 +33,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { BusService } from './bus.service';
 import { I18nInterceptor } from '../i18n/i18n.interceptor';
+import { RecordSendService } from './record-send.service';
 import { TransitionService } from './transition.service';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { EntityAccessGuard } from '../auth/guards/entity-access.guard';
@@ -77,6 +78,7 @@ export class BusController {
   constructor(
     private readonly busService: BusService,
     private readonly transitions: TransitionService,
+    private readonly sends: RecordSendService,
   ) {
   }
 
@@ -123,21 +125,28 @@ export class BusController {
     // Parse filter parameters with format: filter.fieldName=operator:value
     const parsedFilters = this.busService.parseFilters(rawFilters);
 
-    // `?awaiting=me` — the records waiting for this person: in a state they have
-    // a move out of, and assigned to them or to no one.
-    if (awaiting === 'me') {
-      Object.assign(
-        parsedFilters,
-        await this.transitions.awaitingFilters(entity, {
-          id: req?.user?.id ?? null,
-          sysUserId: req?.user?.sysUserId ?? null,
-          capabilities: req?.capabilities,
-        }),
-      );
-    }
+    // `?awaiting=me` — the Pending list: records sent to this person, and records
+    // in a status they or their role can move.
+    const pending = awaiting === 'me';
+    const only = pending ? await this.transitions.awaitingCondition(entity, this.actorOf(req)) : undefined;
 
     // One reading of a list request, shared with the MCP server's list_ tool.
-    return this.busService.list(entity, { page, limit, orderBy, orderDir, search }, parsedFilters);
+    const result = await this.busService.list(
+      entity,
+      { page, limit, orderBy, orderDir, search, only },
+      parsedFilters,
+    );
+    if (pending) {
+      // Why each is here: who sent it and what they wrote, newest first; empty
+      // for a record that is here for its status alone.
+      const received = await this.sends.received(
+        this.busService.getTableName(entity),
+        result.data.map((row) => row.id),
+        req?.user?.sysUserId,
+      );
+      for (const row of result.data) row._received = received.get(row.id) ?? [];
+    }
+    return result;
   }
 
   /**
@@ -296,11 +305,89 @@ export class BusController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req?: any,
   ) {
-    return this.transitions.availableActions(entity, id, {
+    return this.transitions.availableActions(entity, id, this.actorOf(req));
+  }
+
+  /** Who is asking, as the lifecycle judges them. */
+  private actorOf(req: any) {
+    return {
       id: req?.user?.id ?? null,
+      sysUserId: req?.user?.sysUserId ?? null,
       name: req?.user?.name ?? null,
       capabilities: req?.capabilities,
-    });
+    };
+  }
+
+  /**
+   * Who this record can be sent to: the people whose roles let them read it (`data`),
+   * and the roles that do (`roles`).
+   * GET /bus/:entity/:id/recipients?search=
+   */
+  @Get(':entity/:id/recipients')
+  @ApiOperation({ summary: 'The people and roles this record can be sent to' })
+  @ApiParam({ name: 'entity', description: 'Entity name' })
+  @ApiParam({ name: 'id', description: 'Record UUID' })
+  async recipients(
+    @Param('entity') entity: string,
+    @Param('id', ParseUUIDPipe) _id: string,
+    @Query('search') search?: string,
+    @Req() req?: any,
+  ) {
+    return this.sends.recipients(this.busService.getTableName(entity), req?.user?.sysUserId, search);
+  }
+
+  /**
+   * Send this record to somebody: `{ "to": "<user id>", "note": "…" }`, or to
+   * a role: `{ "toRole": "<role key>", "note": "…" }`. It appears in their Pending list until they mark it done or move the record.
+   * POST /bus/:entity/:id/send
+   */
+  @Post(':entity/:id/send')
+  @ApiOperation({ summary: 'Send this record to another person or a role, with a note' })
+  @ApiParam({ name: 'entity', description: 'Entity name' })
+  @ApiParam({ name: 'id', description: 'Record UUID' })
+  @ApiResponse({ status: 201, description: 'Sent' })
+  @ApiResponse({ status: 400, description: 'Nobody chosen, or somebody who may not read the record' })
+  async send(
+    @Param('entity') entity: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { to?: string; toRole?: string; note?: string },
+    @Req() req?: any,
+  ) {
+    return this.sends.send(this.busService.getTableName(entity), id, req?.user ?? {}, body);
+  }
+
+  /**
+   * What was sent to the caller about this record and is still open.
+   * GET /bus/:entity/:id/received
+   */
+  @Get(':entity/:id/received')
+  @ApiOperation({ summary: 'What was sent to the caller about this record' })
+  @ApiParam({ name: 'entity', description: 'Entity name' })
+  @ApiParam({ name: 'id', description: 'Record UUID' })
+  async received(
+    @Param('entity') entity: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req?: any,
+  ) {
+    const table = this.busService.getTableName(entity);
+    return (await this.sends.received(table, [id], req?.user?.sysUserId)).get(id) ?? [];
+  }
+
+  /**
+   * The caller is finished with what they were sent about this record.
+   * POST /bus/:entity/:id/received/done
+   */
+  @Post(':entity/:id/received/done')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Take this record off the caller\'s Pending list' })
+  @ApiParam({ name: 'entity', description: 'Entity name' })
+  @ApiParam({ name: 'id', description: 'Record UUID' })
+  async receivedDone(
+    @Param('entity') entity: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req?: any,
+  ) {
+    return this.sends.done(this.busService.getTableName(entity), id, req?.user?.sysUserId);
   }
 
   /**
@@ -375,7 +462,7 @@ export class BusController {
         entity,
         id,
         { event: body.event, to: body.to, version, assignTo: body.assignTo, assignRole: body.assignRole, afterSave },
-        { id: req?.user?.id ?? null, name: req?.user?.name ?? null, capabilities: req?.capabilities },
+        this.actorOf(req),
       );
     } catch (error) {
       // The save stands. Say so, with the version it left, so the form can carry on.

@@ -34,6 +34,7 @@ import {
 } from "./ad-window-configs";
 import { LifecycleBadge } from "./lifecycle-badge";
 import { RecordActions } from "./record-actions";
+import { ReceivedBanner, RecordSend } from "./record-send";
 import { isLocked, lifecycleOf, phaseOf } from "@/lib/lifecycle";
 import { pluralLabel } from "@/lib/plural-label";
 import { useLifecycles } from "@/lib/use-lifecycles";
@@ -520,6 +521,8 @@ function auditActionLabel(action: string): string {
   if (action === "ENTITY_CREATE") return t("common.created2");
   if (action === "ENTITY_DELETE") return t("record.deleted");
   if (action === "ENTITY_UPDATE") return t("common.updated");
+  if (action === "ENTITY_SEND") return t("recordSend.sentToSomeone");
+  if (action === "ENTITY_SEND_DONE") return t("recordSend.markedAsDone");
   return action.replace(/_/g, " ");
 }
 
@@ -1045,6 +1048,9 @@ export function ADDetailShell({
     queryClient.invalidateQueries({ queryKey: ["ad-detail-list", level.endpoint] });
     queryClient.invalidateQueries({ queryKey: ["ad-detail-record", level.endpoint, recordId] });
     queryClient.invalidateQueries({ queryKey: ["record-actions", level.endpoint, recordId] });
+    // A move takes the record off the Pending list of whoever made it.
+    queryClient.invalidateQueries({ queryKey: ["record-received", level.endpoint, recordId] });
+    queryClient.invalidateQueries({ queryKey: ["ad-list", level.endpoint] });
     refetch();
   };
 
@@ -1153,6 +1159,15 @@ export function ADDetailShell({
                 }}
                 onMoved={onMoved}
               />
+              {/* A record in its last status is on nobody's Pending list, so it is not sent. */}
+              {lifecycle && currentRecord && !locked && (
+                <RecordSend
+                  key={recordId}
+                  endpoint={level.endpoint}
+                  recordId={recordId}
+                  unsaved={isEditing && hasChanges}
+                />
+              )}
               <WindowHelpButton
                 tableName={helpTableNameFromEndpoint(level.endpoint)}
                 entityLabel={level.label}
@@ -1179,6 +1194,8 @@ export function ADDetailShell({
           )}
         </div>
       </div>
+
+      {lifecycle && <ReceivedBanner endpoint={level.endpoint} recordId={recordId} />}
 
       {inError && (
         <div

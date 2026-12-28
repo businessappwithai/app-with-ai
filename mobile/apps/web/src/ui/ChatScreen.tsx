@@ -15,6 +15,7 @@ import { AssistantMessage, PendingMessage, UserMessage } from "./messages.js";
 import { ChevronDownIcon, ChatIcon, MicIcon, NotebookIcon, SendIcon } from "./Icons.js";
 import { groupRepeats, isRetryable, lastIndexWhere } from "./present.js";
 import { Sheet } from "./Sheet.js";
+import { FinishReceived, SendRecord } from "./SendRecord.js";
 import { SurfaceMessage, type SurfaceScreen } from "./Surface.js";
 import { EditRecord } from "./EditRecord.js";
 import { PressAction } from "./PressAction.js";
@@ -42,6 +43,8 @@ const SHEET_TITLES: Record<SheetContent["kind"], string> = {
   edit: "Edit",
   new: "New record",
   press: "Confirm",
+  send: "Send",
+  done: "Mark as done",
 };
 
 const NETWORK_LABELS: Record<NetworkState, string> = {
@@ -383,6 +386,10 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
         return <EditRecord key={sheetKey} {...writing()} target={sheet.target} onSaved={reopen} />;
       case "press":
         return <PressAction key={sheetKey} {...writing()} target={sheet.target} onPressed={reopen} onReopen={reopen} />;
+      case "send":
+        return <SendRecord key={sheetKey} {...writing()} target={sheet.target} />;
+      case "done":
+        return <FinishReceived key={sheetKey} {...writing()} target={sheet.target} onDone={reopen} />;
       case "voice":
         return sheet.error
           ? <Notice kind="error" test="voice-error">{sheet.message}</Notice>

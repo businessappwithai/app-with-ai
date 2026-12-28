@@ -5,7 +5,7 @@
  */
 
 import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
+import { type Expression, Kysely, type SqlBool, sql } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
 import { KYSELY_CONNECTION } from './database.constants';
 
@@ -16,6 +16,8 @@ export interface PaginationOptions {
   orderDir?: 'asc' | 'desc';
   search?: string;
   searchFields?: string[];
+  /** A condition the server composed (the Pending list's), on top of the filters. */
+  only?: Expression<SqlBool>;
 }
 
 export interface PaginatedResult<T> {
@@ -90,17 +92,9 @@ export class DatabaseService {
 
       if (spec.value === undefined || spec.value === null || spec.value === '') continue;
 
-      // `in` over nothing matches nothing — a "waiting for me" list with no
-      // moves to make is empty, not unfiltered.
+      // `in` over nothing matches nothing: the list is empty, not unfiltered.
       if (spec.operator === 'in' && Array.isArray(spec.value) && spec.value.length === 0) {
         query = query.where(sql<boolean>`false`);
-        continue;
-      }
-      // Mine or nobody's: a record assigned to this person, or to no one.
-      if (spec.operator === '= or null') {
-        query = query.where((eb: any) =>
-          eb.or([eb(key as any, '=', spec.value as any), eb(key as any, 'is', null)]),
-        );
         continue;
       }
 
@@ -112,6 +106,8 @@ export class DatabaseService {
         query = query.where(key as any, spec.operator as any, spec.value as any);
       }
     }
+
+    if (options.only) query = query.where(options.only);
 
     // A typed search matches any of the list's text columns (`searchFields`, chosen by
     // bus.controller from the dictionary). Applied before the count, so the total is of the

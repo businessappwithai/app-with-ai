@@ -382,6 +382,25 @@ CREATE TABLE IF NOT EXISTS sys_transition_access (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- A record sent to one person or to one role, with a note. Open until `done_at`: it is on
+-- the recipient's Pending list (server/lib/sends.js). `sent_to_role` is the role's folded name.
+CREATE TABLE IF NOT EXISTS sys_record_send (
+  sys_record_send_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_name VARCHAR(100) NOT NULL,
+  record_id UUID NOT NULL,
+  note TEXT,
+  sent_by UUID NOT NULL,
+  sent_by_name VARCHAR(255),
+  sent_to UUID,
+  sent_to_role VARCHAR(100),
+  sent_to_role_name VARCHAR(100),
+  done_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CHECK ((sent_to IS NULL) <> (sent_to_role IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_sys_record_send_open
+  ON sys_record_send (table_name, record_id) WHERE done_at IS NULL;
+
 -- The `%%report` questions this application answers about itself.
 --
 -- These were served from `model.json` in memory until now, which made them the
