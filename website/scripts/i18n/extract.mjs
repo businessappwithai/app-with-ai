@@ -7,7 +7,7 @@ import path from "node:path";
 import { isPage, listPublished, readPage } from "../../plugins/site-pages.mjs";
 import { idOf } from "./catalog.mjs";
 import { attributeTexts, segments } from "./html.mjs";
-import { MEDIA_NOTE, PRIVACY_NOTE, TRANSLATED_STORY_NOTE } from "./notes.mjs";
+import { HOME_NOTE, MEDIA_NOTE, PRIVACY_NOTE, TRANSLATED_STORY_NOTE } from "./notes.mjs";
 import { showcaseTexts } from "./showcase-texts.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -24,7 +24,7 @@ for (const { rel, src } of listPublished(ROOT).filter((f) => isPage(f.rel))) {
 }
 for (const group of await showcaseTexts(ROOT)) groups.push(group);
 
-groups.push(["notes", [MEDIA_NOTE, PRIVACY_NOTE, TRANSLATED_STORY_NOTE]]);
+groups.push(["notes", [HOME_NOTE, MEDIA_NOTE, PRIVACY_NOTE, TRANSLATED_STORY_NOTE]]);
 
 // Strings the page scripts insert, kept as a hand-collected list.
 const runtime = path.join(OUT, "runtime.json");

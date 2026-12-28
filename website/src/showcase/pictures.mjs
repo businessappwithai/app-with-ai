@@ -5,7 +5,12 @@
 // and the site check fails on any picture a page names that is not there.
 
 // The hospital story keeps its pictures at the top of showcase-img.
-export const TRANSLATED_STORIES = ["showcase-img", "showcase-img/crm"];
+export const TRANSLATED_STORIES = [
+  "showcase-img",
+  "showcase-img/construction",
+  "showcase-img/crm",
+  "showcase-img/manufacturing",
+];
 
 export const isApplicationScreen = (name) => name.startsWith("app-") || name.startsWith("admin-") || name === "home-card";
 

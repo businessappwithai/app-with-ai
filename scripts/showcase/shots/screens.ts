@@ -53,3 +53,43 @@ export const searchPanel = (name: string, route: string, column?: string): Shot 
     await page.locator("main select").first().selectOption(column);
   },
 });
+
+/** A record with its menu of next states open. */
+export const moveMenu = (name: string, route: string): Shot => ({
+  name,
+  async show(page) {
+    await open(page, route, '[data-testid="record-actions"]');
+    await page.getByTestId("record-actions-menu").click();
+    await page.getByRole("menu").waitFor();
+  },
+});
+
+/** Presses a lifecycle button and waits for the record to say it moved. */
+export async function press(page: Page, route: string, event: string): Promise<void> {
+  await open(page, route, '[data-testid="record-actions"]');
+  const menu = page.getByTestId("record-actions-menu");
+  if (await menu.count()) await menu.click();
+  await page.getByTestId(`record-action-${event}`).click();
+  await page.getByTestId("press-moved").waitFor();
+}
+
+export const moved = (name: string, route: string, event: string): Shot => ({
+  name,
+  show: (page) => press(page, route, event),
+});
+
+/** The rule of one record type, chosen with the list's filter and open with its decision graph. */
+export const rule = (name: string, table: string): Shot => ({
+  name,
+  async show(page) {
+    await open(page, "/admin/rules", RULE_LINK);
+    await page.getByRole("main").locator("select").first().selectOption(table);
+    await page.waitForFunction(
+      (selector) => document.querySelectorAll(selector).length === 1,
+      RULE_LINK
+    );
+    await page.locator(RULE_LINK).click();
+    await page.locator(".react-flow").first().waitFor();
+    await page.locator(".react-flow").first().scrollIntoViewIfNeeded();
+  },
+});

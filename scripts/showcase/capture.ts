@@ -12,8 +12,10 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright";
+import { constructionStory } from "./shots/construction";
 import { crmStory } from "./shots/crm";
 import { hospitalStory } from "./shots/hospital";
+import { manufacturingStory } from "./shots/manufacturing";
 import { Story } from "./story";
 
 export interface Shot {
@@ -29,7 +31,12 @@ export interface ShowcaseStory {
   prepare: (story: Story) => Promise<Shot[]>;
 }
 
-const STORIES: Record<string, ShowcaseStory> = { crm: crmStory, hospital: hospitalStory };
+const STORIES: Record<string, ShowcaseStory> = {
+  construction: constructionStory,
+  crm: crmStory,
+  hospital: hospitalStory,
+  manufacturing: manufacturingStory,
+};
 const APP = "http://localhost:4000";
 const SIZE = { width: 1600, height: 1000 };
 
