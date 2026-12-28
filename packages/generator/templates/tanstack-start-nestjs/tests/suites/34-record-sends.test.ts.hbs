@@ -1,0 +1,253 @@
+/**
+ * Sending a record to somebody, and the Pending list it lands in.
+ *
+ * Held here, for entities with a status flow and one without:
+ *   - the people offered are exactly the seeded accounts whose roles the model lets
+ *     read the entity, never the sender;
+ *   - somebody who may not read it is refused by name, and so is oneself, nobody,
+ *     and a caller with no session;
+ *   - what is sent is in that person's Pending list (`?awaiting=me`) with the
+ *     sender's note, in nobody else's, and leaves when they mark it done;
+ *   - sent to a role, it is in the Pending list of whoever holds that role and of
+ *     nobody else, and is finished for all of them at once; a role that may not read
+ *     it is refused;
+ *   - the Pending list of every role answers, and holds only records in a status
+ *     that role can move or that were sent to them;
+ *   - a record in its last status is on nobody's Pending list and cannot be sent.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  entities,
+  type EntityMeta,
+  getEntity,
+  harness,
+  HttpClient,
+  login,
+  modelAllows,
+  type RoleAccount,
+  roleAccounts,
+  sameRole,
+  scopedSalt,
+  stateMachines,
+} from "../harness/index.ts";
+
+const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
+const FLOWS = Number(process.env.E2E_SEND_FLOWS ?? 4);
+const NOWHERE = "00000000-0000-4000-8000-000000000000";
+
+interface Person { id: string; name: string; email: string; roles: string[] }
+interface Pending { id: string; _received?: Array<{ from: string; role: string | null; note: string | null; at: string }>; [column: string]: unknown }
+
+const sessions = new Map<string, HttpClient | null>();
+async function sessionFor(email: string): Promise<HttpClient | null> {
+  if (!sessions.has(email)) {
+    const client = new HttpClient();
+    try {
+      await login(client, email, ROLE_PASSWORD);
+      sessions.set(email, client);
+    } catch {
+      sessions.set(email, null); // access control (12) owns sign-in failures
+    }
+  }
+  return sessions.get(email) ?? null;
+}
+
+const roles = roleAccounts.filter((account) => !account.isAdmin);
+const readers = (entity: EntityMeta) => roles.filter((r) => modelAllows(r, entity.route, "read"));
+const machineOf = (entity: EntityMeta) => stateMachines.find((m) => m.tableName === entity.tableName);
+
+/** The model's narrowed entities first: they are the ones somebody is kept out of. */
+function subjects(): EntityMeta[] {
+  const narrowed = (e: EntityMeta) => Number(readers(e).length === roles.length);
+  const flows = stateMachines.map((m) => getEntity(m.entity)).filter((e) => readers(e).length > 0);
+  flows.sort((a, b) => narrowed(a) - narrowed(b));
+  const plain = entities.filter((e) => !machineOf(e) && readers(e).length > 0);
+  plain.sort((a, b) => narrowed(a) - narrowed(b));
+  return [...flows.slice(0, FLOWS), ...plain.slice(0, 1)];
+}
+
+async function pendingOf(client: HttpClient, entity: EntityMeta): Promise<Pending[]> {
+  const all: Pending[] = [];
+  for (let page = 1; ; page++) {
+    const { data } = await client.get<{ data: Pending[]; meta: { totalPages: number } }>(
+      `/bus/${entity.route}?awaiting=me&limit=200&page=${page}`
+    );
+    all.push(...data.data);
+    if (page >= data.meta.totalPages) return all;
+  }
+}
+
+async function peopleFor(entity: EntityMeta, id: string, search: string): Promise<Person[]> {
+  const { data } = await harness.client.get<{ data: Person[] }>(
+    `/bus/${entity.route}/${id}/recipients?search=${encodeURIComponent(search)}`
+  );
+  return data.data;
+}
+
+describe("sending a record to somebody", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  for (const entity of subjects()) {
+    describe(entity.name, () => {
+      const path = (id: string, rest = "") => `/bus/${entity.route}/${id}${rest}`;
+      let id: string | null = null;
+
+      beforeAll(async () => {
+        const created = await harness.createWithParents(entity);
+        id = (created?.id as string | undefined) ?? null;
+      });
+
+      it("offers exactly the people whose roles can open it", async () => {
+        if (!id) return; // an unsatisfiable parent chain: 03 reports it
+        for (const account of roles) {
+          const offered = (await peopleFor(entity, id, account.email)).some(
+            (person) => person.email === account.email
+          );
+          expect(offered, `${account.email} on ${entity.name}`).toBe(
+            modelAllows(account, entity.route, "read")
+          );
+        }
+      });
+
+      it("refuses oneself, nobody, and somebody who cannot open it", async () => {
+        if (!id) return;
+        const me = await harness.client.get<Array<{ sys_user_id: string; email: string }> | { data: Array<{ sys_user_id: string; email: string }> }>(
+          "/sys/users"
+        );
+        const users = Array.isArray(me.data) ? me.data : me.data.data;
+        const idOf = (email: string) => users.find((user) => user.email === email)?.sys_user_id;
+        const admin = roleAccounts.find((account) => account.isAdmin);
+        const outsider = roles.find((account) => !modelAllows(account, entity.route, "read"));
+        const refused = [
+          undefined,
+          "somebody",
+          NOWHERE,
+          admin && idOf(admin.email),
+          outsider && idOf(outsider.email),
+        ];
+        for (const to of refused) {
+          const response = await harness.client.post(path(id, "/send"), { to }, { allowFailure: true });
+          expect(response.status, String(to)).toBe(400);
+        }
+        const anonymous = await new HttpClient().post(path(id, "/send"), {}, { allowFailure: true });
+        expect(anonymous.status).toBe(401);
+      });
+
+      it("puts it in that person's Pending list with the note, and in nobody else's, until it is done", async () => {
+        if (!id) return;
+        const [reader, other] = readers(entity);
+        const client = await sessionFor((reader as RoleAccount).email);
+        if (!client) return;
+        const [person] = await peopleFor(entity, id, (reader as RoleAccount).email);
+        const note = `Please look at this ${scopedSalt("send")}\n<b>second line</b>`;
+        const sent = await harness.client.post<{ sentTo: { id: string } }>(path(id, "/send"), {
+          to: (person as Person).id,
+          note,
+        });
+        expect(sent.data.sentTo.id).toBe((person as Person).id);
+        expect(JSON.stringify(sent.data)).not.toContain("Please look");
+
+        const waiting = (await pendingOf(client, entity)).find((row) => row.id === id);
+        expect(waiting?._received?.[0]?.note).toBe(note);
+        expect((await client.get<unknown[]>(path(id, "/received"))).data.length).toBe(1);
+
+        const another = other && (await sessionFor(other.email));
+        if (another) {
+          const theirs = (await pendingOf(another, entity)).find((row) => row.id === id);
+          expect(theirs?._received ?? []).toEqual([]);
+          expect((await another.get<unknown[]>(path(id, "/received"))).data).toEqual([]);
+        }
+
+        expect((await client.post<{ done: number }>(path(id, "/received/done"), {})).data.done).toBe(1);
+        const after = (await pendingOf(client, entity)).find((row) => row.id === id);
+        expect(after?._received ?? []).toEqual([]);
+        if (!machineOf(entity)) expect(after).toBeUndefined();
+      });
+
+      it("sends to a role: everybody who holds it, nobody else, until one of them is done", async () => {
+        if (!id) return;
+        const { data } = await harness.client.get<{ roles: Array<{ key: string; name: string; people: number }> }>(
+          `/bus/${entity.route}/${id}/recipients`
+        );
+        for (const account of roles) {
+          expect(data.roles.some((role) => sameRole(role.name, account.roleName)), account.roleName).toBe(
+            modelAllows(account, entity.route, "read")
+          );
+        }
+        const reader = readers(entity)[0] as RoleAccount;
+        const role = data.roles.find((offered) => sameRole(offered.name, reader.roleName))!;
+        const client = await sessionFor(reader.email);
+        if (!client) return;
+        const note = `For whoever is on ${scopedSalt("role")}`;
+        await harness.client.post(path(id, "/send"), { toRole: role.key, note });
+
+        const waiting = (await pendingOf(client, entity)).find((row) => row.id === id);
+        expect(waiting?._received?.[0]?.note).toBe(note);
+        expect(waiting?._received?.[0]?.role).toBe(role.name);
+        for (const other of readers(entity).slice(1, 4)) {
+          const another = await sessionFor(other.email);
+          if (another) expect((await another.get<unknown[]>(path(id, "/received"))).data).toEqual([]);
+        }
+        expect((await client.post<{ done: number }>(path(id, "/received/done"), {})).data.done).toBe(1);
+        expect((await client.get<unknown[]>(path(id, "/received"))).data).toEqual([]);
+
+        const outsider = roles.find((account) => !modelAllows(account, entity.route, "read"));
+        const refused = [
+          { toRole: "no such role" },
+          { toRole: role.key, to: NOWHERE },
+          ...(outsider ? [{ toRole: outsider.roleName.toLowerCase() }] : []),
+        ];
+        for (const body of refused) {
+          const response = await harness.client.post(path(id, "/send"), body, { allowFailure: true });
+          expect(response.status, JSON.stringify(body)).toBe(400);
+        }
+      });
+
+      it("lists, for every role that can open it, only what they can move or were sent", async () => {
+        const machine = machineOf(entity);
+        for (const account of readers(entity).slice(0, 5)) {
+          const client = await sessionFor(account.email);
+          if (!client) continue;
+          const rows = await pendingOf(client, entity);
+          for (const row of rows) {
+            if (machine) expect(machine.terminal).not.toContain(row[machine.statusField]);
+            else expect((row._received ?? []).length).toBeGreaterThan(0);
+          }
+          for (const row of rows.filter((r) => !r._received?.length).slice(0, 3)) {
+            const { data } = await client.get<Array<{ kind?: string }> | { data: Array<{ kind?: string }> }>(path(row.id, "/actions"));
+            const moves = Array.isArray(data) ? data : data.data;
+            expect(moves.some((move) => move.kind !== "reopen"), `${account.email} ${row.id}`).toBe(true);
+          }
+        }
+      });
+
+      it("neither sends nor lists a record in its last status", async () => {
+        const machine = machineOf(entity);
+        if (!machine) return;
+        const { data } = await harness.client.get<{ data: Pending[] }>(
+          `/bus/${entity.route}?limit=1&filter.${machine.statusField}=in:${machine.terminal.join(",")}`
+        );
+        const closed = data.data[0];
+        if (!closed) return; // none of the seeded records got that far
+        const reader = readers(entity)[0] as RoleAccount;
+        const [person] = await peopleFor(entity, closed.id, reader.email);
+        const response = await harness.client.post(
+          path(closed.id, "/send"),
+          { to: (person as Person).id },
+          { allowFailure: true }
+        );
+        expect(response.status).toBe(409);
+        expect((await pendingOf(harness.client, entity)).some((row) => row.id === closed.id)).toBe(false);
+      });
+    });
+  }
+});

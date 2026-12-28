@@ -31,7 +31,7 @@ import {
   Download,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DeleteConfirmDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,8 @@ interface DynamicTableProps {
   exportParams?: Record<string, unknown>;
   /** Yes/No columns drawn as a switch that changes the row where it stands, without opening it. */
   toggles?: GridToggle[];
+  /** A column that is not one of the record's fields, drawn before them. */
+  firstColumn?: { header: string; cell: (row: Record<string, unknown>) => ReactNode };
 }
 
 export interface GridToggle {
@@ -339,6 +341,7 @@ export function DynamicTable({
   exportEndpoint,
   exportParams,
   toggles,
+  firstColumn,
 }: DynamicTableProps) {
   const {
     data: fetchedFields,
@@ -665,8 +668,17 @@ export function DynamicTable({
       });
     }
 
+    if (firstColumn) {
+      baseColumns.unshift({
+        id: "_first",
+        header: firstColumn.header,
+        enableSorting: false,
+        cell: ({ row }) => firstColumn.cell(row.original),
+      });
+    }
+
     return baseColumns;
-  }, [fields, onView, onEdit, _onDelete, tableName, lookupMap, toggles]);
+  }, [fields, onView, onEdit, _onDelete, tableName, lookupMap, toggles, firstColumn]);
 
   const table = useReactTable({
     data: rows,

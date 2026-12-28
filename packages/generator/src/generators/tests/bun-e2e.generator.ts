@@ -212,6 +212,8 @@ const SHARED_SUITES = [
   "29-app-and-reports-together.test.ts",
   // The label file: written from the dictionary, and in step with it after a change.
   "33-i18n.test.ts",
+  // Send to another person with a note, and the Pending list it lands in.
+  "34-record-sends.test.ts",
   // Last, so they measure the fullest the tables will be this run.
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",

@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Home, Inbox, Plus, Search, X } from "lucide-react";
+import { Check, Home, Inbox, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DynamicForm } from "@/components/forms/dynamic-form";
@@ -12,6 +12,7 @@ import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 import { lifecycleOf } from "@/lib/lifecycle";
 import { pluralLabel } from "@/lib/plural-label";
 import { useLifecycles } from "@/lib/use-lifecycles";
+import { cn } from "@/lib/utils";
 import { ADToolbar } from "./ad-toolbar";
 import {
   type ADLevel,
@@ -19,6 +20,7 @@ import {
   buildAdminListUrl,
   type ParentContext,
 } from "./ad-window-configs";
+import { ReceivedNote, type ReceivedSend, useReceivedDone } from "./record-send";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { t } from "@/lib/translate";
@@ -345,12 +347,13 @@ export function ADListShell({
   const [pendingRows, setPendingRows] = useState<FilterRow[]>([]);
   const [appliedRows, setAppliedRows] = useState<FilterRow[]>([]);
   const [isCreating, setIsCreating] = useState(false);
-  // "Waiting for me": records in a status this person has a move out of,
-  // assigned to them or to no one. Offered only where there is a flow to wait in.
-  const [waitingForMe, setWaitingForMe] = useState(false);
+  // The Pending tab: records sent to this person, and records in a status they or
+  // their role can move. Business records only; the dictionary's own are not sent.
+  const [showPending, setShowPending] = useState(false);
   useLifecycles();
   const listTableName = helpTableNameFromEndpoint(level.endpoint);
-  const hasFlow = !!lifecycleOf(listTableName)?.hasMachine;
+  const hasPending = !!lifecycleOf(listTableName);
+  const pendingTab = hasPending && showPending;
   const userAccess = useUserAccess(listTableName);
   const [createErrors, setCreateErrors] = useState<string[]>([]);
 
@@ -361,6 +364,17 @@ export function ADListShell({
   useEffect(() => {
     if (!viewOnly && new URLSearchParams(window.location.search).get("new") === "1") setIsCreating(true);
   }, [viewOnly]);
+
+  // `?tab=pending` opens the list on that tab, which is what brings somebody back to
+  // it from a record they opened there. Read on arrival, as `?new=1` is.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "pending") setShowPending(true);
+  }, []);
+  const chooseTab = (pending: boolean) => {
+    setShowPending(pending);
+    setPage(1);
+    navigate({ to: ".", search: pending ? { tab: "pending" } : {}, replace: true } as never);
+  };
 
   // Fetch each parent record's display name for the breadcrumb.
   // A self-referencing hierarchy can put the same record in the trail twice, so
@@ -399,7 +413,7 @@ export function ADListShell({
       fetchParams[`filter.${row.column}`] = `${row.operator}:${row.value}`;
     }
   }
-  if (hasFlow && waitingForMe) fetchParams.awaiting = "me";
+  if (pendingTab) fetchParams.awaiting = "me";
 
   // Filters without the paging — what the CSV export sends, so the download is
   // the list on screen rather than the whole table.
@@ -408,7 +422,19 @@ export function ADListShell({
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["ad-list", level.endpoint, fetchParams],
     queryFn: () => apiClient.get<PaginatedResponse<AnyRecord>>(level.endpoint, fetchParams),
+    // Other people fill this list: never answer it from what was read a minute ago.
+    ...(pendingTab ? { staleTime: 0 } : {}),
   });
+
+  const pendingParams = { page: 1, limit: 1, awaiting: "me", ...parentFilterParams(parentContext, level) };
+  const { data: pendingPage } = useQuery({
+    queryKey: ["ad-list", level.endpoint, "pending-count", pendingParams],
+    queryFn: () => apiClient.get<PaginatedResponse<AnyRecord>>(level.endpoint, pendingParams),
+    enabled: hasPending,
+    staleTime: 0,
+    retry: false,
+  });
+  const pendingCount = pendingPage?.meta?.total ?? 0;
 
   const records = data?.data ?? [];
   const totalCount = data?.meta?.total ?? 0;
@@ -464,6 +490,45 @@ export function ADListShell({
             isPending: (row: AnyRecord) => switching !== undefined && row[level.idField] === switching,
           })),
     [viewOnly, level, switching, switchRow]
+  );
+
+  // Why a record is on the Pending tab: who sent it and what they wrote, else its status.
+  const { mutate: finish, isPending: isFinishing } = useReceivedDone(level.endpoint);
+  const pendingReason = useMemo(
+    () => ({
+      header: t("list.whyItIsHere"),
+      cell: (row: AnyRecord) => {
+        const received = (row._received ?? []) as ReceivedSend[];
+        if (received.length === 0) {
+          return <span className="text-xs text-muted-foreground">{t("list.itsStatusIsWaiting")}</span>;
+        }
+        return (
+          <div className="flex min-w-[22rem] max-w-lg items-start gap-2 whitespace-normal">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              {received.map((item) => (
+                <ReceivedNote key={`${item.at}:${item.from}`} item={item} />
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 shrink-0 text-xs"
+              disabled={isFinishing}
+              onClick={(event) => {
+                // The row opens on a click, and the button is not the row.
+                event.stopPropagation();
+                finish(String(row[level.idField]));
+              }}
+            >
+              <Check className="me-1 h-3 w-3" aria-hidden="true" />
+              {t("recordSend.markAsDone")}
+            </Button>
+          </div>
+        );
+      },
+    }),
+    [finish, isFinishing, level.idField]
   );
 
   // Breadcrumbs built purely from metadata + fetched parent names
@@ -562,26 +627,53 @@ export function ADListShell({
           tableName={helpTableNameFromEndpoint(level.endpoint)}
           entityLabel={level.label}
         />
-        {hasFlow && (
-          <Button
-            size="sm"
-            variant={waitingForMe ? "default" : "outline"}
-            className="ms-auto h-7 gap-1 text-xs"
-            aria-pressed={waitingForMe}
-            data-testid="waiting-for-me"
-            onClick={() => {
-              setWaitingForMe((on) => !on);
-              setPage(1);
-            }}
-          >
-            <Inbox className="h-3.5 w-3.5" />
-            {t("list.waitingForMe")}
-          </Button>
-        )}
       </div>
 
+      {hasPending && (
+        <div className="flex gap-1 border-b border-border bg-background px-4" role="tablist">
+          {[false, true].map((pending) => (
+            <button
+              key={String(pending)}
+              type="button"
+              role="tab"
+              id={pending ? "list-tab-pending" : "list-tab-all"}
+              aria-selected={showPending === pending}
+              aria-controls="list-panel"
+              data-testid={pending ? "list-tab-pending" : "list-tab-all"}
+              onClick={() => chooseTab(pending)}
+              className={cn(
+                "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                showPending === pending
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {pending && <Inbox className="h-3.5 w-3.5" aria-hidden="true" />}
+              {pending ? t("list.pending") : (level.plural ?? pluralLabel(level.label))}
+              {pending && pendingCount > 0 && (
+                <span
+                  data-testid="pending-count"
+                  className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground"
+                >
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Content */}
-      <div className="flex-1 overflow-auto">
+      <div
+        className="flex-1 overflow-auto"
+        {...(hasPending
+          ? {
+              id: "list-panel",
+              role: "tabpanel",
+              "aria-labelledby": showPending ? "list-tab-pending" : "list-tab-all",
+            }
+          : {})}
+      >
         {/* Inline create form */}
         {isCreating && (
           <div className="p-6 border-b border-border bg-muted/10">
@@ -629,6 +721,11 @@ export function ADListShell({
               </div>
             ))}
           </div>
+        ) : pendingTab && records.length === 0 && activeFilterCount === 0 ? (
+          <div className="flex h-64 flex-col items-center justify-center px-6 text-center text-muted-foreground">
+            <p className="text-lg">{t("list.nothingIsWaiting")}</p>
+            <p className="mt-1 text-sm">{t("list.whatPendingHolds")}</p>
+          </div>
         ) : records.length === 0 && !isCreating ? (
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
             <p className="text-lg">
@@ -662,6 +759,7 @@ export function ADListShell({
               exportEndpoint={level.endpoint}
               exportParams={exportParams}
               toggles={toggles}
+              firstColumn={pendingTab ? pendingReason : undefined}
             />
           </div>
         )}

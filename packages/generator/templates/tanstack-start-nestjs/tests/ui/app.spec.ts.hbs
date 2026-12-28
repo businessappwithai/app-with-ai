@@ -12,7 +12,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { harness, successorsOf } from "../harness/index.ts";
+import { harness, modelAllows, roleAccounts, successorsOf } from "../harness/index.ts";
 import { appUrl, entities, signInToApp, stateMachines } from "./helpers.ts";
 
 test.describe("the application", () => {
@@ -81,6 +81,36 @@ test.describe("the application", () => {
       });
       // A refusal is a rule or workflow of the model doing its job; a failure to
       // answer at all is not. Either way the page must show an outcome.
+    } finally {
+      await harness.teardown();
+    }
+  });
+
+  test("a record is sent to somebody with a note, and the list has a Pending tab", async ({ page }) => {
+    const reader = roleAccounts.find((account) => !account.isAdmin && entities.some((e) => modelAllows(account, e.route, "read")));
+    test.skip(!reader, "the model declares no role to send to");
+    const entity = entities.find((candidate) => modelAllows(reader!, candidate.route, "read"))!;
+
+    await harness.setup();
+    try {
+      const created = await harness.createWithParents(entity);
+      test.skip(!created?.id, "no record could be created for this entity");
+
+      await page.goto(`${appUrl}/${entity.route}/${created!.id}`);
+      await page.getByTestId("record-send").click({ timeout: 60_000 });
+      const panel = page.getByTestId("record-send-panel");
+      await panel.locator('input:not([type="radio"])').fill(reader!.email);
+      const person = panel.getByTestId("record-send-person").filter({ hasText: reader!.email });
+      await expect(person).toHaveCount(1);
+      await person.click();
+      await panel.locator("textarea").fill("Please look at this.");
+      await page.getByTestId("record-send-confirm").click();
+      await expect(panel).toHaveCount(0);
+
+      await page.goto(`${appUrl}/${entity.route}`);
+      await page.getByTestId("list-tab-pending").click({ timeout: 60_000 });
+      await expect(page).toHaveURL(/tab=pending/);
+      await expect(page.getByTestId("list-tab-pending")).toHaveAttribute("aria-selected", "true");
     } finally {
       await harness.teardown();
     }

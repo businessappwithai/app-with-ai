@@ -313,10 +313,10 @@ export class BusService {
    */
   async list(
     entity: string,
-    options: { page?: number; limit?: number; orderBy?: string; orderDir?: 'asc' | 'desc'; search?: string },
+    options: Omit<PaginationOptions, 'searchFields'>,
     filters: Record<string, any> = {},
   ): Promise<PaginatedResult<any>> {
-    const { page, limit, orderBy, orderDir, search } = options;
+    const { page, limit, orderBy, orderDir, search, only } = options;
     await this.assertQueryable(entity, [
       ...Object.keys(filters),
       ...(orderBy ? [orderBy] : []),
@@ -331,7 +331,7 @@ export class BusService {
         .map(c => c.column_name);
     }
 
-    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields }, filters);
+    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields, only }, filters);
   }
 
   /**

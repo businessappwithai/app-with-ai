@@ -1,0 +1,52 @@
+/**
+ * `sys_record_send` — a record one person sent to another, or to a role, with a note.
+ *
+ * Sending copies nothing and grants nothing: the row says "look at this record",
+ * and the recipient opens it under their own access. It stays `open`, in the
+ * recipient's Pending list, until they mark it done or move the record along its
+ * flow. One sent to a role is in the Pending list of everybody who holds that role
+ * now, and the first of them to finish with it finishes it for all.
+ *
+ * `sent_by` and `sent_to` are `sys_user_id`s and `record_id` is a row of whatever
+ * table `table_name` names, so none of them is a foreign key: a send outlives a
+ * deleted record or account harmlessly, because every read joins from the other side.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { type Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sys_record_send (
+      sys_record_send_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      table_name VARCHAR(100) NOT NULL,
+      record_id UUID NOT NULL,
+      note TEXT,
+      sent_by UUID NOT NULL,
+      -- The name as it was, so the note is still signed if the account goes.
+      sent_by_name VARCHAR(200),
+      sent_to UUID,
+      -- Or a role, by its folded key (sys_role.role_key), as grants name one.
+      sent_to_role VARCHAR(100),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      done_at TIMESTAMPTZ,
+      CONSTRAINT sys_record_send_one_recipient CHECK (num_nonnulls(sent_to, sent_to_role) = 1)
+    )
+  `.execute(db);
+
+  // Every read is "what is open for this person, on this table".
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_sys_record_send_open
+      ON sys_record_send (sent_to, table_name, record_id) WHERE done_at IS NULL
+  `.execute(db);
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_sys_record_send_role_open
+      ON sys_record_send (sent_to_role, table_name, record_id) WHERE done_at IS NULL
+  `.execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql`DROP TABLE IF EXISTS sys_record_send`.execute(db);
+}

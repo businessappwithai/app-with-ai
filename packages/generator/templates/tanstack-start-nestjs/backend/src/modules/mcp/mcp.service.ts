@@ -530,6 +530,7 @@ export class McpService {
   private actor(caller: McpCaller, capabilities: Capabilities) {
     return {
       id: caller.user?.id ?? null,
+      sysUserId: caller.user?.sysUserId ?? null,
       name: caller.user?.name ?? null,
       capabilities,
     };
@@ -651,17 +652,12 @@ export class McpService {
       }
     }
     const filters = this.busService.parseFilters(raw as Record<string, any>);
-    if (args.awaiting === "me") {
-      Object.assign(
-        filters,
-        await this.transitionService.awaitingFilters(entity, {
-          ...this.actor(caller, capabilities),
-          sysUserId: caller.user?.sysUserId ?? null,
-        })
-      );
-    }
+    const only =
+      args.awaiting === "me"
+        ? await this.transitionService.awaitingCondition(entity, this.actor(caller, capabilities))
+        : undefined;
 
-    const result = await this.busService.list(entity, { page, limit, orderBy, orderDir, search }, filters);
+    const result = await this.busService.list(entity, { page, limit, orderBy, orderDir, search, only }, filters);
     return complete(`${entity} records.`, result);
   }
 

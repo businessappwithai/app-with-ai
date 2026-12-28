@@ -886,6 +886,24 @@ single them out (`STATE_FLOWS` in `checker.entry.ts`). Held by `eml/__tests__/wo
 - **`EML704`, not a loss:** `flowGiven` in `preservation.ts` reads the `%%action`, trigger and form place a flow or a binding
   replaces as the repair of `EML246`/`EML247`. Anything else that goes missing is still `EML701`.
 
+### Send, and the Pending tab
+
+Every record has a **Send** button: a list of roles and people, a note, done. `GET /bus/:e/:id/recipients` offers the
+roles that may read the entity (when somebody else holds them) and the active users who hold one;
+`POST /bus/:e/:id/send` (`{to, note}`, or `{toRole, note}`) judges the recipient again and writes
+`sys_record_send` (migration `033`). Sending gives nobody access.
+
+Beside each entity's list is its **Pending** tab (`?tab=pending`, `GET /bus/:e?awaiting=me`): records sent to the
+person or to a role they hold now, and records in a status they or their role can move, unless assigned to somebody else (`awaitingCondition` in
+`transition.service.ts.hbs`, which the MCP server's `list_` reads too). **A record in its last status is never on it**
+and cannot be sent (409); a table with no flow has no last status. A send ends when its recipient marks it done or
+moves the record; one sent to a role ends for the whole role with the first who does. The answer to a send never carries the note, because the audit trail keeps answers and more people
+read it. The browser (`--standalone`) stack and the phone app have none of this.
+
+`?awaiting=me` is a condition the server composes, never filters: `assertQueryable` refuses `assigned_to`, which the
+dictionary does not list, and until this every such list answered 400. Held by generated suite `34-record-sends`
+and `templates/__tests__/record-send.test.ts`.
+
 ### A workflow is started by a hook and a status
 
 A workflow can carry a status beside its hook: "after update on Contract, **when the status

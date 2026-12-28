@@ -766,7 +766,7 @@ export function renderManual(model: ParsedModel, options: ManualOptions): string
       <li><a href="#overview">About the application</a></li>
       <li><a href="#working">Working in it</a></li>
       <li><a href="#signing-in">Signing in and roles</a></li>
-      <li><a href="#concurrent-edits">Two people, one record</a></li>
+${options.stack === "browser" ? "" : '      <li><a href="#pending">Sending a record, and Pending</a></li>\n'}      <li><a href="#concurrent-edits">Two people, one record</a></li>
 ${model.rules.length ? '      <li><a href="#rules">Business rules</a></li>\n' : ""}${model.sagas.length ? '      <li><a href="#processes">Processes</a></li>\n' : ""}${model.reports.length ? '      <li><a href="#reports">Reports and dashboards</a></li>\n' : ""}    </ul>
 ${[...grouped]
   .map(
@@ -1011,7 +1011,17 @@ ${
 ${entitySections}
   </section>
 
-  <section id="concurrent-edits">
+${
+  options.stack === "browser"
+    ? ""
+    : `  <section id="pending">
+    <h2>Sending a record to somebody, and your Pending list</h2>
+    <p><b>Send</b>, beside a record's name, lists the roles that can open that kind of record and the people who hold one. Choose a person or a role, write a note, and the record is in that person's Pending list, or in that of everybody who holds the role. Sending gives nobody access they did not have.</p>
+    <p>The <b>Pending</b> tab beside each list holds the records sent to you or your role, with the note, and the records whose status you or your role can move. A record you were sent leaves it when you press <b>Mark as done</b> or move the record on; one sent to a role leaves everybody's list when the first of them does. A record in its last status is closed: it is on nobody's Pending list and cannot be sent.</p>
+  </section>
+
+`
+}  <section id="concurrent-edits">
     <h2>When two people change the same record</h2>
     <p>Every record carries a version number, and every save raises it by one. When you open a record to edit it, the form remembers the version you opened. Saving sends that version back, and the save goes through only if nobody has saved the record since.</p>
     <p>If somebody has, your save is not applied &mdash; neither of you loses a change without seeing it. The ${

@@ -866,6 +866,11 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
         dest: "src/components/admin/record-actions.tsx",
       },
       {
+        // The Send button, and what was sent: ad-detail-shell and ad-list-shell import it.
+        src: "src/components/admin/record-send.tsx",
+        dest: "src/components/admin/record-send.tsx",
+      },
+      {
         // Edit and two-step Delete on the User and Role screens. Both import
         // it, so leaving it out of this list fails the generated app's build.
         src: "src/components/admin/row-actions.tsx",
