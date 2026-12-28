@@ -100,7 +100,9 @@ test.describe("the application", () => {
       await page.getByTestId("record-send").click({ timeout: 60_000 });
       const panel = page.getByTestId("record-send-panel");
       await panel.locator('input:not([type="radio"])').fill(reader!.email);
-      const person = panel.getByTestId("record-send-person").filter({ hasText: reader!.email });
+      // The whole address: "accountant@…" is also the end of "fixed.asset.accountant@…".
+      const address = new RegExp(`(^|[\\s·])${reader!.email.replace(/[.+]/g, "\\$&")}`);
+      const person = panel.getByTestId("record-send-person").filter({ hasText: address });
       await expect(person).toHaveCount(1);
       await person.click();
       await panel.locator("textarea").fill("Please look at this.");
