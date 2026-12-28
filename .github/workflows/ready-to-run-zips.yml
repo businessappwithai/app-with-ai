@@ -26,7 +26,8 @@ permissions:
 
 concurrency:
   group: ready-to-run-zips-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push makes a pull request's run pointless; a publishing run is left to finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   BUN_VERSION: "1.5.0"

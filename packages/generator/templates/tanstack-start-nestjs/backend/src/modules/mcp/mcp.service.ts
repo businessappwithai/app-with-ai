@@ -585,6 +585,7 @@ export class McpService {
     return complete("This application.", {
       name: this.systemConfig.getAppName(),
       description: this.systemConfig.getAppDescription(),
+      help: this.systemConfig.get("APP_HELP", ""),
       chatEnabled: this.systemConfig.getBoolean("CHAT_ENABLED", true),
       chatOnlyMode: this.systemConfig.getBoolean("CHAT_ONLY_MODE", false),
     });

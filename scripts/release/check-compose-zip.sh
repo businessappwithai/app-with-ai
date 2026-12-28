@@ -13,6 +13,12 @@ mkdir -p "$folder"
 unzip -q "$archive" -d "$folder"
 cd "$folder"/*
 
+# A check that fails is noted and the rest still run, so that one run says everything that is wrong.
+failures=()
+note() {
+  echo "FAILED: $*" >&2
+  failures+=("$*")
+}
 fail() {
   echo "$*" >&2
   docker compose ps -a >&2 || true
@@ -32,23 +38,24 @@ docker compose -f setup.yml down --remove-orphans >/dev/null 2>&1 || true
 
 docker compose up --build -d || fail "docker compose up failed"
 # The API suites and the browser specs, each waiting for what it depends on.
-docker compose run --rm --build e2e || fail "the API suites failed"
-docker compose run --rm --build e2e-ui || fail "the browser specs failed"
+docker compose run --rm --build e2e || note "the API suites failed"
+docker compose run --rm --build e2e-ui || note "the browser specs failed"
 
 page() {
   code="$(curl -s -L -o /dev/null -w '%{http_code}' --retry 30 --retry-delay 5 --retry-all-errors --max-time 30 "$1" || true)"
   echo "$code $1"
-  [ "$code" = 200 ] || fail "$1 answered $code"
+  [ "$code" = 200 ] || note "$1 answered $code"
 }
 for address in 4080/ 4080/chat/ 4080/report/ 4090/ 4000/ 4001/api/me/health; do page "http://localhost:$address"; done
 sign_in() {
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -H 'Content-Type: application/json' -H "Origin: $2" \
     -d "{\"email\":\"admin@admin.com\",\"password\":\"$3\"}" "$1" || true)"
   echo "$code sign-in at $1"
-  [ "$code" = 200 ] || fail "sign-in at $1 answered $code"
+  [ "$code" = 200 ] || note "sign-in at $1 answered $code"
 }
 sign_in http://localhost:4080/api/auth/sign-in/email http://localhost:4080 admin123
 sign_in http://localhost:4080/report/api/auth/sign-in/email http://localhost:4080 admin
 
+[ "${#failures[@]}" = 0 ] || fail "${#failures[@]} checks failed: $(printf '%s; ' "${failures[@]}")"
 docker compose down -v --remove-orphans >/dev/null
 echo "${archive##*/}: started, passed its suites and stopped"
