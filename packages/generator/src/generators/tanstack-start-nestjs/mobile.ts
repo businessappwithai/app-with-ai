@@ -345,6 +345,7 @@ export function mobileEnv(
   else if (!compose.split(":").includes(MOBILE_OVERLAY)) {
     text = text.replace(/^COMPOSE_FILE=.*$/m, `COMPOSE_FILE=${compose}:${MOBILE_OVERLAY}`);
   }
+  if (envValue(text, "COMPOSE_PATH_SEPARATOR") === null) lines.push("COMPOSE_PATH_SEPARATOR=:");
   const add = (name: string, value: string, comment?: string) => {
     if (envValue(text, name) !== null) return;
     if (comment) lines.push(`# ${comment}`);

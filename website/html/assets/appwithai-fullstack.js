@@ -17411,6 +17411,8 @@ function chatEnvLines(existing, secret = newSecret()) {
   const lines = [];
   if (!has("COMPOSE_FILE"))
     lines.push(`COMPOSE_FILE=${CHAT_COMPOSE_FILE}`);
+  if (!has("COMPOSE_PATH_SEPARATOR"))
+    lines.push("COMPOSE_PATH_SEPARATOR=:");
   if (!has("COMPOSE_PROFILES"))
     lines.push("COMPOSE_PROFILES=chat");
   if (!has("CHAT_BRIDGE_SECRET"))
@@ -32675,6 +32677,8 @@ function mobileEnv(existing, options, secrets) {
   else if (!compose.split(":").includes(MOBILE_OVERLAY)) {
     text = text.replace(/^COMPOSE_FILE=.*$/m, `COMPOSE_FILE=${compose}:${MOBILE_OVERLAY}`);
   }
+  if (envValue3(text, "COMPOSE_PATH_SEPARATOR") === null)
+    lines.push("COMPOSE_PATH_SEPARATOR=:");
   const add = (name, value, comment) => {
     if (envValue3(text, name) !== null)
       return;

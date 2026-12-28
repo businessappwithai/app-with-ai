@@ -955,9 +955,12 @@ adds `release/<name>-<os>-<arch>.zip`. The zip a **browser** makes cannot hold i
   `windows.ts`, run by `start.cmd` and `stop.cmd` with the Bun inside `bin/app.exe`, does what `start.sh` and `stop.sh` do
   in a release. Change one and change the other. Neither Apple nor Microsoft has signed any of them; each README says how
   to allow it.
-- `.github/workflows/ready-to-run-zips.yml` (run by hand after a change people should have) makes all four per published
-  model, starts each on its own kind of machine as its README says with no Bun or Node (`scripts/release/check-zip.sh`),
-  and replaces the files of the `ready-to-run` release. Given a `models` input it tries those and publishes nothing.
+- **The website's downloads are Docker Compose zips, not executables.** `.github/workflows/ready-to-run-zips.yml`
+  (run by hand after a change people should have; it also runs, publishing nothing, on a pull request that changes
+  `scripts/release/`) generates each published model, packs it with `scripts/release/compose-zip.ts` (source, every
+  secret blank, `setup.yml` to make them, a README that leads with `docker compose`), then uses each zip as its README
+  says and runs the project's own `e2e` and `e2e-ui` services (`check-compose-zip.sh`). Only when every model passes
+  does it replace the files of the `ready-to-run` release.
 - **`bin/app` is also a Bun**: with `BUN_BE_BUN=1` a compiled file behaves as Bun 1.5.0 itself. A release has
   `bin/bun`, a two-line script that says so, and `start.sh` puts it on `PATH`, so the same launchers
   (`run-reporting.ts`, `run-chat.ts`, `run-mobile.ts`) run there. Each **deletes the variable first**; left set,

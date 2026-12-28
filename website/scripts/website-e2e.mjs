@@ -837,21 +837,17 @@ console.log("\n10. The deployable archive's seed handles a reference with no par
 }
 
 // ---------------------------------------------------------------------------
-console.log("\n11. A ready-to-run zip for every published model");
+console.log("\n11. A Docker Compose zip for every published model");
 {
   const page = readFileSync(p("try-it-yourself.html"), "utf8");
   const release = "https://github.com/businessappwithai/app-with-ai/releases/download/ready-to-run/";
   const missing = readdirSync(p("html", "models"))
     .filter((file) => file.endsWith(".eml.mmd"))
-    .flatMap((file) =>
-      ["windows-x64", "macos-arm64", "macos-x64", "linux-x64"].map(
-        (machine) => `${release}${file.replace(/\.eml\.mmd$/, "")}-${machine}.zip`
-      )
-    )
+    .map((file) => `${release}${file.replace(/\.eml\.mmd$/, "")}-docker-compose.zip`)
     .filter((href) => !page.includes(`href="${href}"`));
   missing.length === 0
-    ? ok("try-it-yourself.html offers every model's ready-to-run zip")
-    : fail("try-it-yourself.html offers every model's ready-to-run zip", missing.join(", "));
+    ? ok("try-it-yourself.html offers every model's Docker Compose zip")
+    : fail("try-it-yourself.html offers every model's Docker Compose zip", missing.join(", "));
   page.includes('id="ready-to-run"')
     ? ok("try-it-yourself.html says how to start one")
     : fail("try-it-yourself.html says how to start one", "no #ready-to-run section");
