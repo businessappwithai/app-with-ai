@@ -68,6 +68,12 @@ for (const name of [".env", "backend/.env", "reporting/.env"]) {
   writeFileSync(path, lines.join("\n"));
 }
 
+// Built all at once, the images need more than a 16 GB machine has and the kernel kills the front
+// end's build, so Compose is told to build one at a time.
+const env = join(folder, ".env");
+const settings = existsSync(env) ? readFileSync(env, "utf8").replace(/\n*$/, "\n") : "";
+writeFileSync(env, `${settings}COMPOSE_PARALLEL_LIMIT=1\n`);
+
 writeFileSync(
   join(folder, "setup.yml"),
   `# Makes this copy's own secrets, once, before the first start:
@@ -105,14 +111,14 @@ free disk. Nothing else: no Bun, no Node and no database. Open a terminal in thi
    docker compose -f setup.yml run --rm setup
    \`\`\`
 
-2. Build and start everything. The first build takes a while; it creates the database and loads the data:
+2. Build and start everything. The images are built one at a time, so the first build takes a while;
+   it then creates the database and loads the data:
 
    \`\`\`
    docker compose up --build -d
    \`\`\`
 
-   If a build is stopped for lack of memory, build one service at a time, then start:
-   \`docker compose build backend\`, the same for \`frontend\` and \`report\`, then step 2 again.
+   Leave \`COMPOSE_PARALLEL_LIMIT=1\` in \`.env\`: built all at once, the images need much more memory.
 
 3. Watch it come up with \`docker compose ps\`, and read a service's log with \`docker compose logs -f <service>\`.
 
