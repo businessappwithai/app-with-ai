@@ -9,10 +9,20 @@
  * - a record a workflow opened kept the phase "draft" whatever state it was opened in;
  * - the second of two computed columns read the first as it was before the write;
  * - a rule's `transform` of a status wrote it as a plain column, past the flow;
- * - and models whose workflow could never succeed checked clean (EML273, EML514, EML517).
+ * - and models whose workflow could never succeed checked clean (EML273, EML514, EML517);
+ * - and the suites' own fresh records, which a model's workflow could move on before a test began.
  */
 
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -304,4 +314,70 @@ flowchart TD
     expect(codes(model(GOOD, early("marked_at != null and score == null")))).toContain("EML517");
     expect(codes(model(GOOD, early("score == null")))).not.toContain("EML517");
   });
+});
+
+describe("a fresh record for the suites", () => {
+  // The model escalates an urgent paper by itself, so a paper drawn urgent never stands in the
+  // first status and the arrows out of it could not be tried. The CRM's critical cases did this.
+  const escalating = model(
+    GOOD,
+    `
+%%meta name: Triage
+%%meta kind: rules
+%%rule triage on Paper event: beforeCreate priority: 5
+flowchart TD
+    A([New]) --> B([Done])
+    %%action urgent trigger-workflow when: title == "urgent" workflow: MarkAtOnce message: Marked at once
+
+%%meta name: Mark At Once
+%%meta kind: workflow
+%%workflow MarkAtOnce entity: Paper kind: saga trigger: rule
+flowchart TD
+    A([Urgent]) --> B[Mark it] --> C([Done])
+    %%step B UpdateEntity field: status value: marked
+`
+  );
+
+  it("is not one the model moves on at once, unless the test asked for that", async () => {
+    const app = mkdtempSync(join(tmpdir(), "fresh-record-"));
+    try {
+      await generateApplication({
+        sources: escalating,
+        projectName: "marks",
+        outputDir: app,
+        skipCliScaffold: true,
+        skipFrontend: true,
+        writeManifestFile: false,
+      });
+      // The suites run on Bun with their own dependencies, so the generated helper does here too.
+      symlinkSync(
+        join(import.meta.dirname, "../../../node_modules"),
+        join(app, "tests/node_modules")
+      );
+      writeFileSync(
+        join(app, "tests/fresh.ts"),
+        `import { harness } from "./harness/harness.ts";
+         import { entityByTable, newRow } from "./harness/flows.ts";
+         const sent = [];
+         harness.buildValidRecord = async (_, chosen) => ({ title: "urgent", max_score: 10, ...chosen });
+         harness.track = () => {};
+         harness.client.post = async (_, body) => (sent.push(body), { ok: true, status: 201, data: { id: "1" } });
+         harness.client.get = async () => ({ ok: true, status: 200, data: { id: "1", status: "open" } });
+         const paper = entityByTable("bus_paper");
+         await newRow(paper);
+         await newRow(paper, { title: "urgent" });
+         console.log("SENT" + JSON.stringify(sent));
+         process.exit(0);`
+      );
+      const run = spawnSync("bun", ["fresh.ts"], { cwd: join(app, "tests"), encoding: "utf8" });
+      const line = run.stdout.split("\n").find((text) => text.startsWith("SENT"));
+      expect(line, run.stderr).toBeDefined();
+      const sent = JSON.parse(line?.slice(4) ?? "[]") as Array<Record<string, unknown>>;
+      expect(sent[0]?.title).not.toBe("urgent");
+      expect(sent[0]?.max_score).toBe(10);
+      expect(sent[1]?.title).toBe("urgent");
+    } finally {
+      rmSync(app, { recursive: true, force: true });
+    }
+  }, 240_000);
 });

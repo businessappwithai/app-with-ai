@@ -299,6 +299,46 @@ export const moveOf = (edge: StateEdge): { event?: string; to: string } => ({
 });
 
 /**
+ * When the model's own rules move a new record of this table out of its first status: the
+ * conditions of every rule that starts a workflow writing that status.
+ */
+function movesOnAtOnce(machine: StateMachine): string[] {
+  return modelWorkflows
+    .filter((workflow) =>
+      workflow.steps.some(
+        (step) =>
+          step.type === "UpdateEntity" &&
+          (step.props.entity ?? workflow.tableName) === machine.tableName &&
+          step.props.field === machine.statusField
+      )
+    )
+    .flatMap((workflow) => workflow.startedBy)
+    .filter((rule) => rule.tableName === machine.tableName)
+    .map((rule) => rule.when);
+}
+
+/**
+ * A payload whose record stays where its flow starts it. A model that escalates every critical
+ * case moves one drawn `critical` on before a test has pressed anything, so whether an arrow out
+ * of the first status could be tried depended on the draw. What the caller chose is kept.
+ */
+function staysPut(entity: EntityMeta, machine: StateMachine, payload: Row, overrides: Row): Row {
+  const moving = movesOnAtOnce(machine);
+  if (moving.length === 0) return payload;
+  const table = entity.tableName;
+  const patch = solve(
+    entity,
+    payload,
+    moving,
+    (candidate) =>
+      !moving.some((when) => evaluateWhen(when, candidate) === true) &&
+      !refusedByModel(table, candidate),
+    new Set(Object.keys(overrides))
+  );
+  return patch === null ? payload : { ...payload, ...patch };
+}
+
+/**
  * A new record in the first status of its flow. A save the model's own rules or workflows
  * stop leaves it a draft with the reason on it, and that reason is what is thrown.
  */
@@ -306,7 +346,8 @@ export async function newRow(entity: EntityMeta, overrides: Row = {}): Promise<R
   const machine = stateMachineFor(entity.tableName);
   let last = "no record could be created";
   for (let attempt = 0; attempt < 4; attempt++) {
-    const payload = await harness.buildValidRecord(entity, overrides);
+    const drawn = await harness.buildValidRecord(entity, overrides);
+    const payload = machine ? staysPut(entity, machine, drawn, overrides) : drawn;
     const response = await harness.client.post<Row>(`/bus/${entity.route}`, payload, {
       allowFailure: true,
     });

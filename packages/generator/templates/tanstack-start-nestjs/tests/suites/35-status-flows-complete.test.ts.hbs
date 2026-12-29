@@ -241,6 +241,7 @@ describe("every status flow, every arrow", () => {
 
       for (let walk = 0; walk < machine.edges.length * 2 + 2 && machine.edges.some(open); walk++) {
         let record = await newRow(entity);
+        const began = String(record[machine.statusField]);
         let went = false;
 
         for (let step = 0; step < machine.edges.length * 3; step++) {
@@ -341,7 +342,8 @@ describe("every status flow, every arrow", () => {
             expect(again.doc_status, `${entity.name} reopened from ${end}`).toBe("draft");
           }
         }
-        if (!went) break;
+        // A record the model moved on by itself says nothing about the arrows it never stood at.
+        if (!went && sameState(began, machine.initial)) break;
       }
 
       totals.pressed += pressed.size;
