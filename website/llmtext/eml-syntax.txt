@@ -1239,7 +1239,8 @@ created.
 - `CreateEntity` puts the new record in the first state of its own flow, unless
   `fields` names a state. **Nothing else of a save runs for it**: not its rules, its
   hooks, its form defaults or its own `CREATE` workflows. Give every required column in
-  `fields`, and do that record's first work in this saga.
+  `fields`, and do that record's first work in this saga. A value is a column or variable
+  name, a fixed value, or text holding `{{column}}` (`"INV-{{reference}}"`).
 - `UpdateEntity` of another record's state column moves it **only along an edge its
   flow draws** from the state it is in now. Where no such edge exists the step is
   skipped and logged, and the button press still succeeds. The person's role is not

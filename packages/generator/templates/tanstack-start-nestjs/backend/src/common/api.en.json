@@ -196,6 +196,7 @@
   "sys.uploadedIconMustBase64Data": "an uploaded icon must be a base64 data URI, e.g. data:image/svg+xml;base64,...",
   "sys.windowHoldsNoBusinessRecords": "This window holds no business records, so it cannot be shown in the phone app.",
   "sys.windowIdNotFound": "Window with ID {id} not found",
+  "workflow.retryAfterMove": "The step that started \"{workflow}\" was undone, so there is nothing to run again here. Open the record and press its button again.",
   "workflow.workflowRunNotFound": "Workflow run {runId} not found",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "{entityName} already has a status flow — edit that one.",
   "workflowDefinitions.automationMustMermaidFlowchart": "An automation must be a mermaid flowchart",

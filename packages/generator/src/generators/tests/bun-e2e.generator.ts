@@ -25,13 +25,15 @@ import type {
   Relationship,
 } from "@appwithai/core/types";
 import { declaredEntityNames, entityToBusEntity } from "@appwithai/core/types";
+import type { CompiledHook } from "../../hooks";
 import type { CompiledRbac } from "../../rbac";
 import { deriveAccess } from "../../rbac/roles";
 import type { CompiledReport } from "../../reports";
 import type { ReportingPack } from "../../reporting/pack";
-import { stateFieldOf } from "../../../../../common/language/state-field";
+import { normalizeEvent, stateFieldOf } from "../../../../../common/language/state-field";
 import type { CompiledRule } from "../../rules";
 import type { CompiledWorkflow } from "../../workflows";
+import type { CompiledSaga } from "../../workflows/steps";
 import { BaseGenerator } from "../base.generator";
 
 function resolveTemplateDir(subpath: string): string {
@@ -74,6 +76,13 @@ export interface BunE2ETestGeneratorOptions {
    * drew are refused.
    */
   compiledWorkflows?: CompiledWorkflow[];
+  /**
+   * The `%%workflow … kind: saga` sections, with their steps and guards. Suite 36
+   * starts each one the way the model says it starts and checks what it did.
+   */
+  compiledSagas?: CompiledSaga[];
+  /** The `%%hook` handlers: suite 36 makes the write each is bound to and looks for its run. */
+  compiledHooks?: CompiledHook[];
   /**
    * What `%%rbac` compiled to, and — through `deriveAccess` — the accounts the
    * application seeds for the roles it names.
@@ -140,6 +149,8 @@ const HARNESS_FILES = [
   "factory.ts",
   "rules.ts",
   "workflows.ts",
+  // Walking a record through its status flow, and finding values the model's conditions accept.
+  "flows.ts",
   "manifest.ts",
   // What the run did and how long it took: the collector each suite process
   // appends to, and the merge the runner writes a report from.
@@ -214,6 +225,10 @@ const SHARED_SUITES = [
   "33-i18n.test.ts",
   // Send to another person with a note, and the Pending list it lands in.
   "34-record-sends.test.ts",
+  // Every arrow of every status flow pressed, by every role, and every arrow that is not drawn.
+  "35-status-flows-complete.test.ts",
+  // Every workflow and hook of the model, started on its own entity, and what it did.
+  "36-model-workflows.test.ts",
   // Last, so they measure the fullest the tables will be this run.
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
@@ -261,6 +276,26 @@ export function modelSizedLimits(recordTypes: number) {
     usersTimeoutMs: Math.max(75_000, recordTypes * 1_000),
     requestTimeoutMs: Math.max(30_000, recordTypes * 500),
   };
+}
+
+/** The decision-table rows of a compiled rule; none when its JSON cannot be read. */
+function decisionRows(rule: CompiledRule): Array<Record<string, string>> {
+  try {
+    const graph = JSON.parse(rule.jdmContent) as {
+      nodes?: Array<{ type?: string; content?: { rules?: Array<Record<string, string>> } }>;
+    };
+    return (graph.nodes ?? [])
+      .filter((node) => node.type === "decisionTableNode")
+      .flatMap((node) => node.content?.rules ?? []);
+  } catch {
+    return [];
+  }
+}
+
+/** The text inside a cell's quotes, as `zenLiteral` wrote it. */
+function literal(cell: string | undefined): string {
+  const text = (cell ?? "").trim();
+  return /^(['"]).*\1$/s.test(text) ? text.slice(1, -1) : text;
 }
 
 /** Files made executable after writing. */
@@ -410,27 +445,30 @@ export class BunE2ETestGenerator extends BaseGenerator {
    * contribute nothing.
    */
   private refusals(): Array<{ tableName: string; when: string }> {
-    const found: Array<{ tableName: string; when: string }> = [];
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph: {
-        nodes?: Array<{ type?: string; content?: { rules?: Array<Record<string, string>> } }>;
-      };
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
-        continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode") continue;
-        for (const row of node.content?.rules ?? []) {
-          const when = (row.i1 ?? "").trim();
-          if (row.o1 === "'prevent'" && when && when !== "true") {
-            found.push({ tableName: rule.tableName, when });
-          }
-        }
-      }
-    }
-    return found;
+    return (this.options.compiledRules ?? []).flatMap((rule) =>
+      decisionRows(rule)
+        .filter((row) => row.o1 === "'prevent'")
+        .map((row) => ({ tableName: rule.tableName, when: (row.i1 ?? "").trim() }))
+        .filter(({ when }) => when && when !== "true")
+    );
+  }
+
+  /** Every `validation-error` and `transform` of the model's rules, for suite 36 to set off. */
+  private modelActions(): Array<Record<string, string>> {
+    return (this.options.compiledRules ?? []).flatMap((rule) =>
+      decisionRows(rule)
+        .filter((row) => row.o1 === "'prevent'" || row.o1 === "'transform'")
+        .map((row) => ({
+          rule: rule.name,
+          tableName: rule.tableName,
+          operation: rule.operation,
+          type: literal(row.o1),
+          when: (row.i1 ?? "").trim() || "true",
+          message: literal(row.o2),
+          field: literal(row.o5),
+          value: literal(row.o6),
+        }))
+    );
   }
 
   /**
@@ -442,27 +480,12 @@ export class BunE2ETestGenerator extends BaseGenerator {
    * needle. The harness keeps free-text probes off these columns.
    */
   private transforms(): Array<{ tableName: string; column: string }> {
-    const found: Array<{ tableName: string; column: string }> = [];
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph: {
-        nodes?: Array<{ type?: string; content?: { rules?: Array<Record<string, string>> } }>;
-      };
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
-        continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode") continue;
-        for (const row of node.content?.rules ?? []) {
-          const column = (row.o5 ?? "").trim().replace(/^'(.*)'$/, "$1");
-          if (row.o1 === "'transform'" && column) {
-            found.push({ tableName: rule.tableName, column });
-          }
-        }
-      }
-    }
-    return found;
+    return (this.options.compiledRules ?? []).flatMap((rule) =>
+      decisionRows(rule)
+        .filter((row) => row.o1 === "'transform'")
+        .map((row) => ({ tableName: rule.tableName, column: literal(row.o5) }))
+        .filter(({ column }) => column)
+    );
   }
 
   // ── context ───────────────────────────────────────────────────────────────
@@ -471,7 +494,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
     entities: BusEntity[],
     relationships: Relationship[]
   ): Record<string, unknown> {
-    entities = this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)));
+    entities = this.withCopiedIntoUnique(
+      this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)))
+    );
     return {
       project: {
         name: this.options.projectName,
@@ -502,7 +527,11 @@ export class BunE2ETestGenerator extends BaseGenerator {
       })),
       refusals: this.refusals(),
       transforms: this.transforms(),
+      modelActions: this.modelActions(),
       stateMachines: this.stateMachines(entities),
+      modelWorkflows: this.modelWorkflows(entities),
+      modelHooks: this.modelHooks(entities),
+      moveGrants: this.moveGrants(entities),
       hasReporting: this.options.reportingPack !== undefined,
       hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
@@ -700,7 +729,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
       // would assert against transitions the guard has never heard of.
       const edges = workflow.transitions
         .filter((t) => t.from !== "[*]" && t.to !== "[*]")
-        .map((t) => ({ from: t.from, to: t.to, trigger: t.trigger ?? "" }));
+        .map((t) => ({ from: t.from, to: t.to, trigger: normalizeEvent(t.trigger ?? "") }));
       if (edges.length === 0) continue;
 
       machines.push({
@@ -715,10 +744,132 @@ export class BunE2ETestGenerator extends BaseGenerator {
         terminal: (workflow.terminal ?? []).filter(
           (state) => !edges.some((edge) => edge.from === state)
         ),
+        // Every state sent to `[*]`, one with a drawn way out included: a record there is Final.
+        ends: workflow.terminal ?? [],
         edges,
       });
     }
     return machines;
+  }
+
+  /**
+   * Mark every column a workflow copies into a unique column of the record it opens.
+   *
+   * Converting a lead opens a contact with the lead's email, and a contact's email is
+   * unique. The lead's is not, so the factory drew the same one in every run on one
+   * database and the second run's conversions were refused. The copy is a fact about
+   * the workflow, not a constraint on the column, so it is not reported as `unique`.
+   */
+  private withCopiedIntoUnique(entities: BusEntity[]): BusEntity[] {
+    const tableOf = this.tableResolver(entities);
+    const uniqueColumns = new Set<string>();
+    for (const entity of entities) {
+      for (const attribute of entity.attributes ?? []) {
+        if (attribute.unique) uniqueColumns.add(`${entity.tableName}.${attribute.columnName}`);
+      }
+    }
+    const copied = new Set<string>();
+    for (const saga of this.options.compiledSagas ?? []) {
+      for (const step of saga.steps) {
+        if (step.type !== "CreateEntity" || !step.props.entity) continue;
+        for (const [column, source] of Object.entries(createdFields(step.props.fields))) {
+          if (!uniqueColumns.has(`${tableOf(step.props.entity)}.${column}`)) continue;
+          copied.add(`${tableOf(saga.entity)}.${String(source)}`);
+        }
+      }
+    }
+    if (copied.size === 0) return entities;
+    return entities.map((entity) => ({
+      ...entity,
+      attributes: (entity.attributes ?? []).map((attribute) =>
+        copied.has(`${entity.tableName}.${attribute.columnName}`)
+          ? { ...attribute, distinct: true }
+          : attribute
+      ),
+    })) as BusEntity[];
+  }
+
+  /** However a directive spells an entity, the table it is stored in. */
+  private tableResolver(entities: BusEntity[]): (entity: string) => string | undefined {
+    const tables = new Map<string, string>();
+    for (const entity of entities) {
+      const table = entity.tableName;
+      for (const name of [entity.name, entity.originalName, table, table.replace(/^bus_/, "")]) {
+        if (name) tables.set(String(name).toLowerCase(), table);
+      }
+    }
+    return (entity) => tables.get(entity.trim().toLowerCase());
+  }
+
+  /**
+   * Every saga of the model on the table it runs on, its steps' entities resolved the
+   * way the seeded definition resolves them. One a rule starts carries the conditions
+   * that start it, read off the compiled rules.
+   */
+  private modelWorkflows(entities: BusEntity[]): Array<Record<string, unknown>> {
+    const tableOf = this.tableResolver(entities);
+    const starters = new Map<string, Array<Record<string, string>>>();
+    for (const rule of this.options.compiledRules ?? []) {
+      for (const row of decisionRows(rule)) {
+        if (row.o1 !== "'trigger-workflow'") continue;
+        const workflow = literal(row.o4);
+        const list = starters.get(workflow) ?? [];
+        list.push({
+          rule: rule.name,
+          tableName: rule.tableName,
+          operation: rule.operation,
+          when: (row.i1 ?? "").trim() || "true",
+        });
+        starters.set(workflow, list);
+      }
+    }
+    return (this.options.compiledSagas ?? []).flatMap((saga) => {
+      const tableName = tableOf(saga.entity);
+      if (!tableName) return [];
+      return [
+        {
+          name: saga.name,
+          tableName,
+          trigger: saga.trigger,
+          operation: saga.operation,
+          guards: saga.guards ?? [],
+          startedBy: starters.get(saga.name) ?? [],
+          steps: saga.steps.map((step) => ({
+            id: step.nodeId,
+            type: step.type,
+            label: step.label,
+            props: step.props.entity
+              ? { ...step.props, entity: tableOf(step.props.entity) ?? step.props.entity }
+              : step.props,
+          })),
+        },
+      ];
+    });
+  }
+
+  private modelHooks(entities: BusEntity[]): Array<Record<string, unknown>> {
+    const tableOf = this.tableResolver(entities);
+    return (this.options.compiledHooks ?? []).flatMap((hook) => {
+      const tableName = tableOf(hook.entity);
+      if (!tableName) return [];
+      return [{ tableName, type: hook.type, handler: hook.handler, status: hook.status ?? "" }];
+    });
+  }
+
+  /** The moves `%%rbac role:… on <Entity>.<event>` gives to roles, one row per drawn edge. */
+  private moveGrants(entities: BusEntity[]): Array<Record<string, unknown>> {
+    const tables = new Set(entities.map((entity) => entity.tableName));
+    return (this.options.compiledRbac?.transitions ?? [])
+      .filter((grant) => tables.has(grant.tableName))
+      .flatMap((grant) =>
+        grant.edges.map((edge) => ({
+          tableName: grant.tableName,
+          event: grant.transition,
+          from: edge.from,
+          to: edge.to,
+          roles: grant.roles,
+        }))
+      );
   }
 
   // ── writers ───────────────────────────────────────────────────────────────
@@ -828,6 +979,16 @@ export class BunE2ETestGenerator extends BaseGenerator {
 }
 
 export default BunE2ETestGenerator;
+
+/** A Create step's `fields:` as column → source; one that cannot be read copies nothing. */
+function createdFields(fields: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(fields ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * Carry a column's declared `%%field … min:` / `max:` / `updatable: false` onto its

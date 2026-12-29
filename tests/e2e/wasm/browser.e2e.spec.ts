@@ -197,10 +197,10 @@ test.describe.serial("@browser generating and running the CRM", () => {
     }
 
     expect(tally.Entities).toBe("17");
-    // 9 and 10: a record moves by its action buttons, so no rule or saga
-    // moves it; the ninth rule starts the closed-won handoff when a deal is
-    // won. The processes are the nine status flows and the five sagas.
-    expect(tally.Rules).toBe("9");
+    // 10 and 14: a record moves by its action buttons, so no rule or saga
+    // moves it; the tenth rule, caseResolution, refuses a case resolved without
+    // notes. The processes are the nine status flows and the five sagas.
+    expect(tally.Rules).toBe("10");
     expect(tally.Processes).toBe("14");
     // 88: the CRM model declares a `%%rbac … .read` rule per entity on top of
     // its write restrictions, which is what gives each seeded role its own
@@ -904,7 +904,7 @@ test.describe("@browser assembling the real stack in a tab", () => {
       ).trim();
     }
     expect(tally.Entities).toBe("17");
-    expect(tally.Rules).toBe("9");
+    expect(tally.Rules).toBe("10");
     // The CLI writes 416 files for this model; the browser writes the same but
     // for the nine binary fonts, which do not survive a JSON transport.
     expect(Number(tally.Files)).toBeGreaterThan(400);

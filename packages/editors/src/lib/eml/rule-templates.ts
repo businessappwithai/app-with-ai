@@ -60,9 +60,13 @@ export function sampleRecord(
 /*  Cell quoting for the zen decision-table engine                             */
 /* -------------------------------------------------------------------------- */
 
-/** Wrap a value as a zen single-quoted string literal. */
+/**
+ * Wrap a value as a zen string literal. zen has no escape inside a string, so the quote mark
+ * the text does not use is the one to use: a cell written `'the paper\\'s'` never matched.
+ */
 function zenLiteralCell(value: string): string {
-  return `'${value.replace(/'/g, "\\'")}'`;
+  if (!value.includes("'")) return `'${value}'`;
+  return value.includes('"') ? `'${value.replace(/'/g, "’")}'` : `"${value}"`;
 }
 
 /** True when the value is already a zen string literal (`'…'` or `"…"`). */

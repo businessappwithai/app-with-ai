@@ -90,7 +90,7 @@ function editableGraphTable(t: DecisionTable): DecisionTable {
     for (const column of t.inputs) next[column.id] = row[column.id] ?? "";
     for (const column of t.outputs) {
       const raw = String(row[column.id] ?? "").trim();
-      const text = ZEN_STRING.test(raw) ? raw.slice(1, -1).replace(/\\(.)/g, "$1") : raw;
+      const text = ZEN_STRING.test(raw) ? raw.slice(1, -1).replace(/\\(['"])/g, "$1") : raw;
       next[column.id] = column.field === "action" ? (EDITOR_ACTION[text] ?? text) : text;
     }
     return next;

@@ -258,14 +258,16 @@ export interface LifecycleMove extends LifecycleEdge {
 
 /**
  * Every move out of a value: the drawn edges, and Reopen from a locked end state
- * back to Draft unless the diagram draws its own way out of that state.
+ * back to Draft, unless the diagram draws its own \`reopen\` out of that state: two moves of
+ * one name are two buttons a request cannot tell apart, and neither could be pressed.
  */
 export function movesFrom(lifecycle: Lifecycle, value: unknown): LifecycleMove[] {
   const from = value == null ? '' : String(value);
   const moves: LifecycleMove[] = lifecycle.edges
     .filter((edge) => edge.from === from)
     .map((edge) => ({ ...edge, kind: 'move' as const }));
-  if (isLocked(lifecycle, from) && !moves.some((move) => move.to === lifecycle.draft)) {
+  const drawn = moves.some((move) => move.to === lifecycle.draft || move.event === REOPEN_EVENT);
+  if (isLocked(lifecycle, from) && !drawn) {
     moves.push({ from, to: lifecycle.draft, event: REOPEN_EVENT, label: 'Reopen', kind: 'reopen' });
   }
   return moves;

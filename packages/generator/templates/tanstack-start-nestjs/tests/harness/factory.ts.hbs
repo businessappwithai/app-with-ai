@@ -474,6 +474,13 @@ export function evaluateWhen(source: string, record: Record<string, unknown>): b
   return node ? Boolean(valueOf(node, record)) : undefined;
 }
 
+/** What arithmetic over a record's columns comes to; `undefined` for text that is not arithmetic. */
+export function evaluateNumber(source: string, record: Record<string, unknown>): number | undefined {
+  const node = /[-+*/]/.test(source) ? parseWhen(source) : null;
+  const value = node?.t === "bin" ? valueOf(node, record) : undefined;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 /**
  * Make every firing `field != expression` clause false by construction.
  *
@@ -515,7 +522,7 @@ function repairEqualities(
 }
 
 /** True when one of the model's refusing rules for this table fires on the record. */
-function refusedByModel(tableName: string, record: Record<string, unknown>): boolean {
+export function refusedByModel(tableName: string, record: Record<string, unknown>): boolean {
   return parsedRefusals.some(
     (refusal) =>
       refusal.tableName === tableName && refusal.node !== null && Boolean(valueOf(refusal.node, record))
@@ -602,7 +609,7 @@ function drawRecord(entity: EntityMeta, options: BuildOptions): Record<string, u
       record[field.name] = randomUUID();
       continue;
     }
-    record[field.name] = paired.has(field.name)
+    record[field.name] = paired.has(field.name) || field.distinct
       ? distinctValue(field, options.uniqueSalt)
       : fakeValue(field, options.uniqueSalt);
   }

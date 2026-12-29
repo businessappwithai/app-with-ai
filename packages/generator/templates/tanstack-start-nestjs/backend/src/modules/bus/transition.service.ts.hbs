@@ -447,7 +447,7 @@ export class TransitionService {
       .where('version' as any, '=', currentVersion)
       .returningAll()
       .execute();
-    const record = rows[0] as any;
+    let record = rows[0] as any;
 
     const ranWorkflows: string[] = [];
     try {
@@ -497,6 +497,15 @@ export class TransitionService {
         },
       });
     }
+
+    // The record as the workflows left it: they may have written on it, or moved it on, and the
+    // caller's next save or press names the version answered here.
+    const settled = await db
+      .selectFrom(tableName as any)
+      .selectAll()
+      .where('id' as any, '=', id)
+      .executeTakeFirst();
+    if (settled) record = settled;
 
     // Whoever moves a record they were sent has done what was asked of them.
     if (!actor.system) await this.sends.done(tableName, id, actor.sysUserId, db);

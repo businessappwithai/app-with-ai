@@ -47,5 +47,5 @@
  "8087bbe6a3": "<g1>This chapter needs the network, and a browser that allows cross-origin isolation.</g1> A WebContainer downloads its Node.js runtime from StackBlitz and then installs some two thousand packages from npm, so the first run is minutes rather than seconds and none of it works offline. Chapter 09 has neither requirement — if you want to see an application running quickly, start there.",
  "20c7c5522f": "Ready",
  "0c95a04914": "The same models chapter 09 offers, checked the same way.",
- "a2dc034d4c": "<g1>Use the CRM example</g1> <g2>Seventeen entities, 9 rules, 37 processes, 132 access restrictions.</g2> <g3>language/examples/crm.eml.mmd</g3>"
+ "c1ef9efd5a": "<g1>Use the CRM example</g1> <g2>Seventeen entities, 10 rules, 37 processes, 132 access restrictions.</g2> <g3>language/examples/crm.eml.mmd</g3>"
 }

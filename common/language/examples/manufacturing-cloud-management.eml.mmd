@@ -483,7 +483,7 @@ erDiagram
     }
     ServiceCase {
         string id PK
-        string account_id FK
+        string account_id FK OPTIONAL
         string asset_id FK OPTIONAL
         string status
         string priority
@@ -3413,8 +3413,37 @@ R3 -->|Yes| R4[Reject negative commitment]
 R3 -->|No| R5([Validation passed])
 %%action invalidAgreementPeriod validation-error when: end_date < start_date message: Agreement end date must not precede its start date
 %%action negativeAgreementValue validation-error when: committed_value < 0 message: Agreement commitment cannot be negative
+%%meta name: Rebate Claim Rules
+%%meta kind: rules
+%%rule rebateClaimValidation on RebateClaim event: customValidate priority: 10
+flowchart TD
+R0([Start validation]) --> R1{approved_amount above claimed_amount?}
+R1 -->|Yes| R2[Reject approval above the claim]
+R1 -->|No| R3([Validation passed])
 %%action claimApprovalCap validation-error when: approved_amount > claimed_amount message: Approved claim amount cannot exceed the amount claimed
+%%meta name: Warranty Claim Rules
+%%meta kind: rules
+%%rule warrantyClaimValidation on WarrantyClaim event: customValidate priority: 10
+flowchart TD
+R0([Start validation]) --> R1{approved_amount above claimed_amount?}
+R1 -->|Yes| R2[Reject approval above the claim]
+R1 -->|No| R3([Validation passed])
+%%action warrantyApprovalCap validation-error when: approved_amount > claimed_amount message: Approved claim amount cannot exceed the amount claimed
+%%meta name: Inventory Balance Rules
+%%meta kind: rules
+%%rule inventoryBalanceValidation on InventoryBalance event: customValidate priority: 10
+flowchart TD
+R0([Start validation]) --> R1{reserved and quarantined above on hand?}
+R1 -->|Yes| R2[Reject stock promised twice]
+R1 -->|No| R3([Validation passed])
 %%action inventoryReservationCap validation-error when: reserved_quantity + quarantine_quantity > on_hand_quantity message: Reserved and quarantined stock cannot exceed on-hand stock
+%%meta name: Price Book Entry Rules
+%%meta kind: rules
+%%rule priceBookEntryValidation on PriceBookEntry event: customValidate priority: 10
+flowchart TD
+R0([Start validation]) --> R1{floor_price above unit_price?}
+R1 -->|Yes| R2[Reject floor above the price]
+R1 -->|No| R3([Validation passed])
 %%action priceFloor validation-error when: floor_price > unit_price message: Floor price cannot exceed the standard unit price
 %%meta name: Account Data Governance
 %%meta kind: workflow
@@ -3441,7 +3470,7 @@ flowchart TD
 S0([Critical event]) --> S1[Create service case]
 S1 --> S2[Create remote diagnostic action]
 S2 --> S3([Response queued])
-%%step S1 CreateEntity entity: ServiceCase as: newCaseId fields: {"account_id":"asset_id","asset_id":"asset_id","priority":"critical","subject":"Critical telemetry event","description":"payload"}
+%%step S1 CreateEntity entity: ServiceCase as: newCaseId fields: {"asset_id":"asset_id","priority":"critical","subject":"Critical telemetry event","description":"{{event_type}} at {{occurred_at}}. {{payload}}"}
 %%step S2 CreateEntity entity: RemoteAction fields: {"asset_id":"asset_id","action_type":"read","requested_at":"occurred_at","successful":false}
 %%report accounts-by-type title: How many accounts are in each commercial role? entity: Account chart: bar x: listed_account_type y: total help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT account_type AS listed_account_type, COUNT(*) AS total FROM bus_account WHERE deleted_at IS NULL GROUP BY account_type
 %%report active-accounts-by-country title: Where are active accounts concentrated? entity: Account chart: bar x: account_country y: total help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT country AS account_country, COUNT(*) AS total FROM bus_account WHERE deleted_at IS NULL GROUP BY country

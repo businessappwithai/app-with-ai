@@ -96,6 +96,50 @@ export function modelAllows(
   return roles.some((role) => sameRole(role, account.declaredAs) || sameRole(role, account.roleName));
 }
 
+/** A move `%%rbac role:… on <Entity>.<event>` gives to roles, on one drawn edge. */
+export interface MoveGrant {
+  tableName: string;
+  event: string;
+  from: string;
+  to: string;
+  roles: string[];
+}
+
+export const moveGrants: MoveGrant[] = {{{json moveGrants}}};
+
+const foldEvent = (event: string) => event.trim().toLowerCase().replace(/[\s-]+/g, "_");
+
+/** The roles the model names for a move, or null when no line names it. */
+export function rolesForMove(
+  tableName: string,
+  edge: { from: string; to: string; trigger: string }
+): string[] | null {
+  const named = moveGrants.filter(
+    (grant) =>
+      grant.tableName === tableName &&
+      grant.from === edge.from &&
+      grant.to === edge.to &&
+      (foldEvent(grant.event) === foldEvent(edge.trigger) || !edge.trigger)
+  );
+  return named.length > 0 ? [...new Set(named.flatMap((grant) => grant.roles))] : null;
+}
+
+/**
+ * Whether an account may press a move, according to the model alone: the roles a line
+ * names for it, or whoever may update the record when no line does.
+ */
+export function modelAllowsMove(
+  account: RoleAccount,
+  route: string,
+  tableName: string,
+  edge: { from: string; to: string; trigger: string }
+): boolean {
+  if (account.isAdmin) return true;
+  const roles = rolesForMove(tableName, edge);
+  if (!roles) return modelAllows(account, route, "update");
+  return roles.some((role) => sameRole(role, account.declaredAs) || sameRole(role, account.roleName));
+}
+
 /** Every route the model restricts for `read`, which is what scopes navigation. */
 export function readRestrictedRoutes(): string[] {
   return [...new Set(rbacRules.filter((rule) => rule.operation === "read").map((r) => r.route))];

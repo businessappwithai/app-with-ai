@@ -247,6 +247,7 @@
   "sys.uploadedIconMustBase64Data": "يجب أن تكون الأيقونة المرفوعة عنوان بيانات base64، مثل data:image/svg+xml;base64,...",
   "sys.windowHoldsNoBusinessRecords": "لا تحتوي هذه النافذة على سجلات أعمال، لذلك لا يمكن عرضها في تطبيق الهاتف.",
   "sys.windowIdNotFound": "لم يُعثر على النافذة ذات المعرّف {id}",
+  "workflow.retryAfterMove": "أُلغيت الخطوة التي بدأت \"{workflow}\"، فلا يوجد هنا ما يُعاد تشغيله. افتح السجل واضغط زره مرة أخرى.",
   "workflow.workflowRunNotFound": "لم يُعثر على تشغيل مسار العمل {runId}",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "لدى {entityName} مسار حالات بالفعل — عدّل ذلك المسار.",
   "workflowDefinitions.automationMustMermaidFlowchart": "يجب أن تكون الأتمتة مخطط انسيابي من نوع mermaid",

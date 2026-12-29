@@ -1560,6 +1560,17 @@ flowchart TD
     %% A critical case escalates through Section 24 rather than waiting for an
     %% agent to notice it.
     %%action escalateCriticalCase trigger-workflow when: priority == "critical" workflow: CriticalCaseEscalation message: Critical case — escalating and raising an escalation task
+
+%%meta name: Case Resolution
+%%meta kind: rules
+%%rule caseResolution on SupportCase event: beforeUpdate priority: 6
+flowchart TD
+    A([Case saved or moved]) --> B{Resolved without notes?}
+    B -->|Yes| R[Refuse: say how it was resolved]
+    B -->|No| P[Accept]
+    R --> E([End])
+    P --> E
+
     %%action requireResolutionNotes validation-error when: status == "resolved" and resolution_notes == null message: A resolved case needs resolution notes
     %%action requireResolutionNotesOnMove validation-error when: resolved_at != null and resolution_notes == null message: A resolved case needs resolution notes
 
@@ -1571,24 +1582,19 @@ flowchart TD
 %%meta kind: rules
 %%rule renewalRisk on Contract event: beforeUpdate priority: 15
 flowchart TD
-    A([Start: Renewal Window Opened]) --> B{account health_score < 40?}
-    B -->|Yes| C[Grade renewal at risk]
-    B -->|No| D{open critical cases > 0?}
-    D -->|Yes| E[Grade renewal watch]
-    D -->|No| F{annual_value >= 250000?}
+    A([Start: Renewal Window Opened]) --> F{annual_value >= 250000?}
     F -->|Yes| G{auto_renew == true?}
     G -->|Yes| H[Grade renewal secure and confirm terms]
     G -->|No| I[Grade renewal strategic and assign an executive]
     F -->|No| J{auto_renew == true?}
     J -->|Yes| K[Grade renewal automatic]
     J -->|No| L[Grade renewal standard]
-    C --> M((Compute renewal probability))
-    E --> M
-    H --> M
-    I --> M
-    K --> M
-    L --> M
-    M --> Z([End: Renewal Graded])
+    H --> Z([End: Renewal Graded])
+    I --> Z
+    K --> Z
+    L --> Z
+
+    %%jdm-graph {"nodes":[{"id":"input","type":"inputNode","name":"Contract","position":{"x":80,"y":200}},{"id":"grade","type":"decisionTableNode","name":"Renewal grade","position":{"x":340,"y":200},"content":{"hitPolicy":"first","inputs":[{"id":"i1","name":"Annual value","field":"annual_value"},{"id":"i2","name":"Auto renew","field":"auto_renew"}],"outputs":[{"id":"o1","name":"Renewal grade","field":"renewalGrade"}],"rules":[{"_id":"secure","i1":">= 250000","i2":"== true","o1":"'secure: confirm terms'"},{"_id":"strategic","i1":">= 250000","i2":"","o1":"'strategic: assign an executive'"},{"_id":"automatic","i1":"","i2":"== true","o1":"'automatic'"},{"_id":"standard","i1":"","i2":"","o1":"'standard'"}]}},{"id":"output","type":"outputNode","name":"Grade","position":{"x":680,"y":200}}],"edges":[{"id":"input-grade","type":"edge","sourceId":"input","targetId":"grade"},{"id":"grade-output","type":"edge","sourceId":"grade","targetId":"output"}]}
 
 %% ---- Section 10: Workflow — lead lifecycle (state machine) -----------------
 %%meta name: Lead Lifecycle
@@ -1695,6 +1701,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> new
     new                 --> assigned            : assign
+    new                 --> escalated           : escalate
     assigned            --> in_progress         : start_work
     in_progress         --> waiting_on_customer : request_information
     waiting_on_customer --> in_progress         : customer_responded

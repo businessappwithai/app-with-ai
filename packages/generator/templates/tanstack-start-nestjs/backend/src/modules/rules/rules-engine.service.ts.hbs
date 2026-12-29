@@ -499,7 +499,7 @@ export class RulesEngine implements OnModuleDestroy {
               // Every row needs a cell in the new column: zen skips a row that has none.
               if (!isTransform || !target) return { ...row, [dataColumn.id]: row[dataColumn.id] ?? '' };
               const value = literal(row[valueColumn.id]) ?? String(row[valueColumn.id] ?? '');
-              const data = JSON.stringify({ [target]: value }).replace(/'/g, "\\'");
+              const data = JSON.stringify({ [target]: value }).replace(/'/g, '\\u0027');
               return { ...row, [dataColumn.id]: `'${data}'` };
             }),
           },
@@ -530,7 +530,11 @@ export class RulesEngine implements OnModuleDestroy {
       return jdmContent;
     }
 
-    const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+    // zen has no escape inside a string: the quote mark the text does not use is the one to use.
+    const quote = (text: string) => {
+      if (!text.includes("'")) return `'${text}'`;
+      return text.includes('"') ? `'${text.replace(/'/g, '’')}'` : `"${text}"`;
+    };
     const isLiteral = (text: string) =>
       /^'.*'$|^".*"$/.test(text) ||
       /^-?\d+(\.\d+)?$/.test(text) ||

@@ -483,6 +483,15 @@ class CheckEngine {
    * state a saga writes is one its entity's machine draws.
    */
   private sagaWrites = new Set<string>();
+  /** Every fixed value a step or a rule writes into a column, for EML518. */
+  private fixedWrites: Array<{
+    what: string;
+    line: number;
+    trigger: string;
+    entity: string;
+    column: string;
+    value: string;
+  }> = [];
   private src: SourceIndex;
   private def = loadLanguageDefinition();
   private validHookTypes: Set<string>;
@@ -1910,6 +1919,145 @@ class CheckEngine {
   // -------------------------------------------------------------------------
   // EML150-EML159: %%index directive checks
   // -------------------------------------------------------------------------
+
+  // -------------------------------------------------------------------------
+  // EML520: a rule's condition reads a column its entity does not have
+  // -------------------------------------------------------------------------
+
+  /** The engine reads an absent column as nothing, so the condition never holds and nobody is told. */
+  private checkRuleColumns(): void {
+    const words = new Set(["and", "or", "not", "in", "true", "false", "null", "contains"]);
+    let entity: EmlEntity | undefined;
+    let rule = "";
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const header = text.match(/^\s*%%rule\s+(\w+)\s+on\s+(\w+)/);
+      if (header) {
+        rule = header[1] ?? "";
+        entity = this.model.entities.find((candidate) => candidate.name === header[2]);
+        continue;
+      }
+      const when = text.match(
+        /\bwhen:\s*(.*?)(?=\s+(?:message|field|value|workflow|target):|$)/
+      )?.[1];
+      if (!entity || !when) continue;
+      const known = new Set(entity.attributes.map((attribute) => attribute.name));
+      const read = when
+        .replace(/"[^"]*"|'[^']*'/g, " ")
+        .matchAll(/(?<![\w.])([a-z_]\w*)(?![\w(.]|\s*\()/g);
+      const missing = [...new Set([...read].map((match) => match[1] ?? ""))].filter(
+        (name) =>
+          name.includes("_") &&
+          !words.has(name) &&
+          !known.has(name) &&
+          !MANAGED_COLUMN_NAMES.has(name)
+      );
+      if (missing.length === 0) continue;
+      const owners = this.model.entities.filter((candidate) =>
+        missing.every((name) => candidate.attributes.some((attribute) => attribute.name === name))
+      );
+      this.warn(
+        "EML520",
+        `Rule "${rule}" on ${entity.name} reads ${missing.join(", ")}, which ${entity.name} does not have: the condition never holds.`,
+        {
+          line: lineNo,
+          hint: owners.length
+            ? `Move this line to a rule of its own on ${owners
+                .slice(0, 3)
+                .map((owner) => owner.name)
+                .join(" or ")}, or add the column to ${entity.name}.`
+            : `Use one of ${entity.name}'s columns, or add the column to it.`,
+        }
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML518: a fixed value a workflow or a rule writes that the column's list does not have
+  // -------------------------------------------------------------------------
+
+  /**
+   * A workflow writes past the form, so nothing refuses the value: the record shows a word no
+   * dropdown offers, no filter finds and no rule is keyed on. Text written in quotes of its own
+   * (`"'open'"`) is read as the value inside them.
+   */
+  private checkFixedWrites(): void {
+    const key = (name: string) => name.replace(/^bus_/i, "").replace(/[_-]/g, "").toLowerCase();
+    const lists = new Map<string, string[]>();
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      const values = this.model.enums.find((e) => e.name === m?.[3])?.values;
+      if (m?.[1] && m[2] && values?.length) lists.set(`${key(m[1])}.${m[2]}`, values);
+    }
+    // A name an earlier step publishes is a reference, as a column of the record that started
+    // the workflow is. A decision publishes what its table's output columns are called.
+    const published = new Set<string>();
+    for (const { text } of this.src.findAll(/^\s*%%(?:step|jdm-graph)\b/)) {
+      for (const match of text.matchAll(/"(?:field|key)"\s*:\s*"(\w+)"/g))
+        published.add(match[1] ?? "");
+      for (const match of text.matchAll(
+        /\b(?:as|target|publish):\s*([\w,\s]+?)(?=\s+\w+:|\s*$)/g
+      )) {
+        for (const name of (match[1] ?? "").split(",")) published.add(name.trim());
+      }
+    }
+    const writes = [...this.fixedWrites];
+    let ruled = "";
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const rule = text.match(/^\s*%%rule\s+\w+\s+on\s+(\w+)/);
+      if (rule?.[1]) ruled = rule[1];
+      const set = text.match(
+        /^\s*%%action\s+(\w+)\s+transform\b.*\bfield:\s*(\w+)\s+value:\s*(.+?)(?=\s+(?:message|priority):|$)/
+      );
+      if (!ruled || !set?.[1] || !set[2] || !set[3]) continue;
+      writes.push({
+        what: `%%action ${set[1]}`,
+        line: lineNo,
+        trigger: ruled,
+        entity: ruled,
+        column: set[2],
+        value: set[3],
+      });
+    }
+    // EML519: a reference filled from a reference to something else. The id is a real one, of the
+    // wrong table: the foreign key refuses the insert, and the workflow fails every time it runs.
+    const declared = new Map(this.model.entities.map((e) => [key(e.name), e]));
+    const pointsAt = (entity: EmlEntity | undefined, column: string): string | undefined => {
+      const attribute = entity?.attributes.find((candidate) => candidate.name === column);
+      if (!attribute?.isForeignKey || !column.endsWith("_id")) return undefined;
+      return declared.get(key(this.fkToEntityName(column)))?.name;
+    };
+    for (const { what, line, trigger, entity, column, value } of this.fixedWrites) {
+      const target = declared.get(key(entity));
+      const wanted = pointsAt(target, column);
+      const from = declared.get(key(trigger));
+      const given = value === "id" ? from?.name : pointsAt(from, value);
+      if (!target || !wanted || !given || wanted === given) continue;
+      this.warn(
+        "EML519",
+        `${what} puts the id of ${/^[AEIOU]/.test(given) ? "an" : "a"} ${given} (${value}) in ${target.name}.${column}, which names ${/^[AEIOU]/.test(wanted) ? "an" : "a"} ${wanted}: the insert is refused every time.`,
+        {
+          line,
+          hint: `Give a column that holds the ${wanted}, or one an earlier step published with as:. If ${trigger} has none, add it, or mark ${target.name}.${column} OPTIONAL and leave it out.`,
+        }
+      );
+    }
+
+    for (const { what, line, trigger, entity, column, value } of writes) {
+      const list = lists.get(`${key(entity)}.${column}`);
+      const text = value.trim().replace(/^(["'])(.*)\1$/, "$2");
+      if (!list || list.includes(text) || text === "null" || text.includes("{{")) continue;
+      const columns = this.model.entities.find((e) => key(e.name) === key(trigger))?.attributes;
+      if (published.has(text) || columns?.some((attribute) => attribute.name === text)) continue;
+      this.warn(
+        "EML518",
+        `${what} writes "${text}" into ${entity}.${column}, whose list does not have it: ${list.join(", ")}.`,
+        {
+          line,
+          hint: `Write one of the listed values, or add ${text} to the column's %%enum. Nothing refuses it: the record would show a value no dropdown offers and no filter or rule finds.`,
+        }
+      );
+    }
+  }
 
   // -------------------------------------------------------------------------
   // EML600-EML607: field properties (language/field-properties.ts)
@@ -4740,6 +4888,18 @@ class CheckEngine {
   // EML260-EML279: %%step directive checks (saga workflows)
   // -------------------------------------------------------------------------
 
+  /** The rules that hold something the engine can run: conditions in a drawing are only text. */
+  private rulesThatDecide(): Set<string> {
+    const found = new Set<string>();
+    let rule = "";
+    for (const { text } of this.src.findAll(/^\s*%%(?:rule|action|jdm-graph|decision-table)\b/)) {
+      const named = text.match(/^\s*%%rule\s+(\w+)/)?.[1];
+      if (named) rule = named;
+      else if (rule) found.add(rule);
+    }
+    return found;
+  }
+
   /**
    * Validate the executable steps of every `kind: saga` workflow.
    *
@@ -4762,6 +4922,7 @@ class CheckEngine {
         .map(({ text }) => text.match(/^%%rule\s+(\w+)/)?.[1])
         .filter((name): name is string => !!name),
     ]);
+    const deciding = this.rulesThatDecide();
 
     for (const section of this.sagaSections()) {
       // Variables a step can read: whatever an earlier step published, plus the
@@ -4823,6 +4984,16 @@ class CheckEngine {
         if (typeName === "UpdateEntity" && has("field") && has("value")) {
           const target = (props.entity ?? section.entity).trim();
           this.sagaWrites.add(`${target}.${props.field!.trim()}=${props.value!.trim()}`);
+          if (!has("source")) {
+            this.fixedWrites.push({
+              what: `%%step ${nodeId}`,
+              line: lineNo,
+              trigger: section.entity,
+              entity: target,
+              column: props.field!.trim(),
+              value: props.value!.trim(),
+            });
+          }
         }
 
         // EML262: properties the step cannot run without.
@@ -4917,14 +5088,25 @@ class CheckEngine {
         }
 
         // EML514: a CreateEntity step inserts exactly the columns it names, and nothing
-        // fills a required reference it leaves out — the insert is refused (NOT NULL), the
-        // process fails and, for a rule-started one, so does the save that triggered it.
+        // fills a required column it leaves out but the state its flow starts in — the insert
+        // is refused (NOT NULL), the process fails and with it the press or save that ran it.
         if (typeName === "CreateEntity" && has("fields") && entityProp) {
           let named: Set<string> | undefined;
           try {
             const parsed = JSON.parse(props.fields!);
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
               named = new Set(Object.keys(parsed).map((key) => key.trim()));
+              for (const [column, value] of Object.entries(parsed as Record<string, unknown>)) {
+                if (typeof value !== "string") continue;
+                this.fixedWrites.push({
+                  what: `%%step ${nodeId}`,
+                  line: lineNo,
+                  trigger: section.entity,
+                  entity: entityProp,
+                  column: column.trim(),
+                  value,
+                });
+              }
             }
           } catch {
             named = undefined; // EML267 already says so
@@ -4938,19 +5120,27 @@ class CheckEngine {
             return entity.name.toLowerCase() === wanted || snake === wanted;
           });
           if (named && target) {
+            const state = stateFieldOf(target.attributes.map((attribute) => attribute.name));
+            const computed = new RegExp(
+              `^\\s*%%field\\s+${target.name}\\.(\\w+)\\s+(?:rollup|calculated):`
+            );
+            const unstored = new Set(
+              this.src.findAll(computed).map(({ text }) => text.match(computed)?.[1])
+            );
             const missing = target.attributes
               .filter(
                 (attribute) =>
                   attribute.required &&
-                  attribute.isForeignKey &&
                   !attribute.isPrimaryKey &&
+                  attribute.name !== state &&
+                  !unstored.has(attribute.name) &&
                   !named.has(attribute.name)
               )
               .map((attribute) => attribute.name);
             if (missing.length > 0) {
               this.warn(
                 "EML514",
-                `%%step ${nodeId} (CreateEntity ${target.name}) leaves required reference${
+                `%%step ${nodeId} (CreateEntity ${target.name}) leaves required column${
                   missing.length > 1 ? "s" : ""
                 } ${missing.join(", ")} unset, so the insert is refused.`,
                 {
@@ -4959,7 +5149,7 @@ class CheckEngine {
                     .map((name) => `"${name}"`)
                     .join(
                       ", "
-                    )} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`,
+                    )} to fields (a column of the triggering record, text with {{column}} in it, a fixed value, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`,
                 }
               );
             }
@@ -5021,6 +5211,15 @@ class CheckEngine {
             {
               line: lineNo,
               hint: "Declare it in a `kind: rules` flowchart, or author the table inline with decisionTable. A rule seeded outside the model still resolves at runtime.",
+            }
+          );
+        } else if (typeName === "Decision" && has("rule") && !deciding.has(props.rule!.trim())) {
+          this.warn(
+            "EML273",
+            `%%step ${nodeId} (Decision) names rule "${props.rule!.trim()}", which is only a drawn flowchart: it decides nothing, and no later step gets a value from it.`,
+            {
+              line: lineNo,
+              hint: "Give the rule a %%decision-table or %%jdm-graph line, or author the table inline in this step with decisionTable.",
             }
           );
         }
@@ -5996,6 +6195,44 @@ class CheckEngine {
         );
       }
     }
+
+    // EML517: the rules of a create judge the record as the draft it is saved as — its flow's
+    // first state is written after them. A condition that wants another state there never holds,
+    // so what the rule refuses is accepted, silently ("a resolved case needs its notes").
+    let created: { rule: string; entity: string } | undefined;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const header = text.match(/^\s*%%rule\s+(\w+)\s+on\s+(\w+)\s+event:\s*(\w+)/);
+      if (header) {
+        const [, rule = "", entity = "", event = ""] = header;
+        created = /create/i.test(event) ? { rule, entity } : undefined;
+        continue;
+      }
+      if (/^\s*%%rule\b/.test(text)) created = undefined;
+      const field = created && stateFields.get(created.entity);
+      const flow = this.model.workflows.find(
+        (wf) => wf.kind === "state" && wf.entity === created?.entity
+      );
+      const when = text.match(/\bwhen:\s*(.*?)(?=\s+\w+:\s|$)/)?.[1] ?? "";
+      if (!created || !field || !flow || /\bor\b/.test(when)) continue;
+      const states = new Set(flow.transitions.flatMap((t) => [t.from, t.to]));
+      const wanted =
+        when.match(new RegExp(`\\b${field}\\s*==\\s*["']([^"']*)["']`))?.[1] ??
+        [...states].find((state) =>
+          new RegExp(`\\b${state.toLowerCase().replace(/\W/g, "")}_at\\s*!=\\s*null`).test(when)
+        );
+      if (!wanted || wanted === "[*]" || wanted.toLowerCase() === "draft") continue;
+      this.warn(
+        "EML517",
+        `Rule "${created.rule}" runs when ${created.entity} records are created and asks for "${wanted}", a state no new record is in yet: the condition never holds.`,
+        {
+          line: lineNo,
+          hint: `Put this line in a rule of its own with event: beforeUpdate — a button press into "${wanted}" is judged by it — or leave ${field} out of the condition if it is about the new record.`,
+        }
+      );
+    }
+
+    this.checkFixedWrites();
+    this.checkRuleColumns();
 
     // EML513: a machine that ends at the state a record starts in. Every `x --> [*]` state is
     // Final, and a Final record is locked — so every record of the entity is locked the moment it is

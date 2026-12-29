@@ -123,6 +123,8 @@ Key suites for lifecycle/workflows:
 | `06b-workflow-transitions` | State machine edges: drawn accepted, undrawn refused |
 | `06c-status-bound-workflow` | Two-transaction button press: 422 on failure, typed values survive, retry works |
 | `15-record-lifecycle` | Promotion on create, doc_status, locked Final records |
+| `35-status-flows-complete` | Every arrow of every status flow, by each role that may press it; undrawn moves and other roles refused |
+| `36-model-workflows` | Every saga, rule action and hook the model declares, held to what the tables hold after. Read its "not set off" lines |
 
 **Run every suite TWICE on one database** — unique constraints behave
 differently on repeat runs.

@@ -567,7 +567,7 @@ flowchart TD
     R2 --> E
     P --> E
 
-    %%action requirePackOrDropIn validation-error when: class_pack_id == null and status == "held" message: A place needs either an active class pack or a drop-in payment recorded at the desk.
+    %%action requirePackOrDropIn validation-error when: class_pack_id == null message: A place needs either an active class pack or a drop-in payment recorded at the desk.
     %%action requireWaiverReason validation-error when: fee_waived == true and waiver_reason == null message: A waived forfeit needs a reason — it appears on the monthly exceptions report.
     %%action stampBookingHeld transform when: true field: status value: held
 
@@ -622,7 +622,7 @@ flowchart TD
     B --> C[Create the booking] --> D([Promoted])
 
     %%step B UpdateEntity field: status value: promoted
-    %%step C CreateEntity entity: Booking as: promotedBookingId fields: {"class_session_id":"class_session_id","member_id":"member_id","status":"held"}
+    %%step C CreateEntity entity: Booking as: promotedBookingId fields: {"class_session_id":"class_session_id","member_id":"member_id","booked_at":"updated_at","fee_waived":false,"status":"held"}
 
 %% ---- Workflow — lifecycle hooks -------------------------------------------
 %%meta name: Booking Hooks

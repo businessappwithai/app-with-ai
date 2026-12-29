@@ -30,6 +30,12 @@ export interface FieldMeta {
   type: FieldType;
   required: boolean;
   unique: boolean;
+  /**
+   * A workflow of the model copies this column into a unique column of the record it opens,
+   * so two records with one value here cannot both go through it. The column itself takes
+   * the same value twice.
+   */
+  distinct?: true;
   /** True for *_id columns that point at another bus_ table. */
   isForeignKey: boolean;
   maxLength?: number;
@@ -159,6 +165,9 @@ export const entities: EntityMeta[] = [
         type: "{{type}}",
         required: {{#if required}}true{{else}}false{{/if}},
         unique: {{#if unique}}true{{else}}false{{/if}},
+{{#if distinct}}
+        distinct: true,
+{{/if}}
         isForeignKey: {{#if isForeignKey}}true{{else}}false{{/if}},
 {{#if maxLength}}
         maxLength: {{maxLength}},

@@ -383,9 +383,13 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | Every `%%rbac` target is a CRUD operation or a move the entity's flow draws — its event, `from->to`, or `reopen` | `EML214` |
 | No rule and saga move a record its buttons move, every value a saga writes is a state the machine draws, `final` and `error` are not state names, and a move no `%%rbac` line names is listed | `EML512` `EML508` `EML509` `EML511` |
 | No state machine ends the diagram at the state a record starts in (`draft --> [*]` beside `[*] --> draft`): every `x --> [*]` state is Final and locked, so every record would be locked as soon as it is saved | `EML513` |
-| A `CreateEntity` step names every required reference (an FK not marked OPTIONAL) of the entity it creates — nothing fills one it leaves out, so the insert is refused | `EML514` |
+| A `CreateEntity` step names every required column (one not marked OPTIONAL) of the entity it creates, its status aside — nothing fills one it leaves out, so the insert is refused | `EML514` |
 | A column bound to an `%%enum` of words is declared `string` — an integer, decimal, boolean or date column refuses the first value the dropdown offers | `EML515` |
 | No entity is named `Dashboard`, `Login`, `Admin`, `Api`, `Auth` or `Index` — its list page would replace the application's own page of that name | `EML516` |
+| No rule with `event: beforeCreate` asks for a state of the entity's flow (`status == "resolved"`, `resolved_at != null`) — a new record is judged as a draft, so it never holds; use `event: beforeUpdate` | `EML517` |
+| Every fixed value a step (`fields`, `value`) or a `transform` writes into a column with an `%%enum` is on that list | `EML518` |
+| A step fills a reference only with the id of the entity it names (`"account_id":"asset_id"` is refused every time) | `EML519` |
+| Every column a rule's `when:` reads belongs to the rule's own entity | `EML520` |
 | No `%%section` row places the state field — it is shown read-only in the form's header and always in the list grid | `EML178` |
 | A cross-entity step's `targetField` is a column of the target entity; a child reaching its parent uses `targetSource: <fk>` | `EML275` |
 | Every `kind: saga` marked `trigger: rule` is named by some `%%action` | `EML286` |
@@ -558,7 +562,7 @@ in the report itself, under the line it names.
 | `EML270` | error | two steps bound to one node |
 | `EML271` | error | a decision table with no rows, or that is not JSON |
 | `EML272` | error | a decision table row that leaves an output empty |
-| `EML273` | warning | a Decision step naming a rule the model does not declare |
+| `EML273` | warning | a Decision step naming a rule the model does not declare, or one that is only a drawn flowchart and so decides nothing |
 | `EML274` | error | a step with properties and no type: |
 | `EML280` | error | a `%%action` line that does not parse |
 | `EML281` | error | an action type that does not exist |

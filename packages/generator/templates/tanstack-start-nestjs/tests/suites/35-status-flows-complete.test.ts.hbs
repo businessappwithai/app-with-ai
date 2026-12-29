@@ -1,0 +1,375 @@
+/**
+ * Every arrow of every status flow, pressed.
+ *
+ * Suite 06b proves the flows are stored and tries one move of each. This one leaves
+ * none out. For each `%%workflow … kind: state` of the model, records are walked until
+ * every drawn arrow has been pressed once, and at every status on the way:
+ *
+ *   offered    the buttons the administrator is offered are the arrows drawn from there,
+ *              and each role is offered exactly those the model lets it press;
+ *   refused    every status no arrow leads to answers 409 INVALID_TRANSITION, and a role
+ *              the model does not name for a move answers 403;
+ *   moved      a press by a role the model does name puts the record in the status,
+ *              stamps `<status>_at`, raises the version and sets the phase; the same
+ *              press again on the old version answers 409 VERSION_CONFLICT;
+ *   locked     a record in an end status takes no edit and no delete, and Reopen is the
+ *              administrator's unless the model says otherwise.
+ *
+ * An arrow that was not pressed fails the flow's test, by name and with the reason. The
+ * one exception is an arrow into a status for which the model's own rules accept no
+ * values this suite can find; it is printed with the rule.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  asMoved,
+  entityByTable,
+  errorOf,
+  type EntityMeta,
+  harness,
+  type HttpClient,
+  modelAllows,
+  modelAllowsMove,
+  modelMovesRecords,
+  moveGrants,
+  moveOf,
+  newRow,
+  press,
+  readRow,
+  readyFor,
+  refusing,
+  type RoleAccount,
+  roleAccounts,
+  roleSession,
+  routeTo,
+  type Row,
+  sameState,
+  type StateEdge,
+  type StateMachine,
+  stateMachines,
+  statesOf,
+  writableFields,
+} from "../harness/index.ts";
+
+/** Roles tried per arrow that must be refused. Which ones differs from arrow to arrow. */
+const REFUSED_ROLES = Number(process.env.E2E_REFUSED_ROLES ?? 2);
+const FLOW_TIMEOUT_MS = 15 * 60_000;
+
+interface Action {
+  event: string;
+  to: string;
+  kind: string;
+}
+
+const roles = roleAccounts.filter((account) => !account.isAdmin);
+const keyOf = (edge: { from: string; to: string; trigger: string }) =>
+  `${edge.from} → ${edge.to}${edge.trigger ? ` (${edge.trigger})` : ""}`;
+
+/** A status called Draft is the phase of that name: its record is not yet under way. */
+const isDraft = (state: string) => sameState(state, "draft");
+
+const totals = { flows: 0, arrows: 0, pressed: 0, byRole: 0, refusedUndrawn: 0, refusedRole: 0 };
+const unread: string[] = [];
+
+async function actionsFor(client: HttpClient, entity: EntityMeta, id: string) {
+  const response = await client.get<Action[] | { data: Action[] }>(
+    `/bus/${entity.route}/${id}/actions`,
+    { allowFailure: true }
+  );
+  const body = response.data as Action[] | { data?: Action[] } | undefined;
+  return { status: response.status, actions: Array.isArray(body) ? body : (body?.data ?? []) };
+}
+
+const offeredMoves = (actions: Action[]) =>
+  actions
+    .filter((action) => action.kind === "move")
+    .map((action) => `${action.event}>${action.to}`)
+    .sort();
+const drawnMoves = (edges: StateEdge[]) =>
+  [...new Set(edges.map((edge) => `${edge.trigger || edge.to}>${edge.to}`))].sort();
+/** A move with no label is offered under an empty event or under the status it enters. */
+const plain = (moves: string[]) => moves.map((move) => (move.startsWith(">") ? move.slice(1) + move : move));
+
+/** What each role is offered on a record standing in `state`, against what the model says. */
+async function checkOffers(entity: EntityMeta, machine: StateMachine, record: Row, state: string) {
+  const drawn = machine.edges.filter((edge) => edge.from === state);
+  const admin = await actionsFor(harness.client, entity, String(record.id));
+  expect(admin.status, `${entity.name} in ${state}: the administrator's buttons`).toBe(200);
+  expect(
+    plain(offeredMoves(admin.actions)).sort(),
+    `${entity.name} in ${state}: what the administrator is offered`
+  ).toEqual(drawnMoves(drawn));
+
+  await Promise.all(
+    roles.map(async (account) => {
+      const client = await roleSession(account.email);
+      if (!client) return;
+      const answer = await actionsFor(client, entity, String(record.id));
+      if (!modelAllows(account, entity.route, "read")) {
+        expect(answer.status, `${account.roleName} may not read ${entity.name}`).toBe(403);
+        return;
+      }
+      const allowed = drawn.filter((edge) =>
+        modelAllowsMove(account, entity.route, machine.tableName, edge)
+      );
+      expect(
+        plain(offeredMoves(answer.actions)).sort(),
+        `${account.roleName} on ${entity.name} in ${state}`
+      ).toEqual(drawnMoves(allowed));
+    })
+  );
+}
+
+/** Every status no arrow leads to from here, asked for by name. */
+async function checkUndrawn(entity: EntityMeta, machine: StateMachine, record: Row, state: string) {
+  const drawn = new Set(machine.edges.filter((edge) => edge.from === state).map((edge) => edge.to));
+  // From an end status Reopen leads to Draft, which a model may also draw as a status.
+  if (machine.ends.includes(state)) {
+    for (const draft of statesOf(machine).filter(isDraft)) drawn.add(draft);
+  }
+  for (const target of statesOf(machine).filter((candidate) => !drawn.has(candidate))) {
+    const refused = await press(harness.client, entity, record, { to: target });
+    expect(refused.status, `${entity.name}: ${state} → ${target} is not drawn`).toBe(409);
+    expect(errorOf(refused).code, `${entity.name}: ${state} → ${target}`).toBe("INVALID_TRANSITION");
+    totals.refusedUndrawn++;
+  }
+  const after = await readRow(entity, String(record.id));
+  expect(after.version, `${entity.name}: a refused move changes nothing`).toBe(record.version);
+  expect(after[machine.statusField]).toBe(record[machine.statusField]);
+}
+
+/** Roles the model does not let press this arrow, each refused. */
+async function checkRefusedRoles(
+  entity: EntityMeta,
+  machine: StateMachine,
+  record: Row,
+  edge: StateEdge,
+  turn: number
+) {
+  const outside = roles.filter(
+    (account) =>
+      !modelAllows(account, entity.route, "read") ||
+      !modelAllowsMove(account, entity.route, machine.tableName, edge)
+  );
+  // One who may read the record is the interesting case: only the move is refused.
+  const readers = outside.filter((account) => modelAllows(account, entity.route, "read"));
+  const others = outside.filter((account) => !readers.includes(account));
+  const pick = <T,>(list: T[], count: number) =>
+    list.length === 0
+      ? []
+      : Array.from({ length: Math.min(count, list.length) }, (_unused, i) => list[(turn + i) % list.length] as T);
+  const chosen = pick(readers, REFUSED_ROLES);
+  chosen.push(...pick(others, REFUSED_ROLES - chosen.length));
+  for (const account of chosen) {
+    const client = await roleSession(account.email);
+    if (!client) continue;
+    const refused = await press(client, entity, record, moveOf(edge));
+    expect(refused.status, `${account.roleName} pressing ${entity.name} ${keyOf(edge)}`).toBe(403);
+    if (readers.includes(account)) {
+      expect(errorOf(refused).code, `${account.roleName}, ${entity.name} ${keyOf(edge)}`).toBe(
+        "TRANSITION_FORBIDDEN"
+      );
+    }
+    totals.refusedRole++;
+  }
+}
+
+/** An allowed role to press an arrow, a different one from arrow to arrow; null for the administrator. */
+function presserOf(entity: EntityMeta, machine: StateMachine, edge: StateEdge, turn: number): RoleAccount | null {
+  const named = roles.filter((account) =>
+    modelAllowsMove(account, entity.route, machine.tableName, edge)
+  );
+  const able = named.filter((account) => modelAllows(account, entity.route, "read"));
+  if (named.length > 0 && able.length === 0) unread.push(`${entity.name} ${keyOf(edge)}`);
+  return able[turn % Math.max(able.length, 1)] ?? null;
+}
+
+/** What a record in an end status takes: nothing but Reopen. */
+async function checkLocked(entity: EntityMeta, record: Row, state: string) {
+  // Not the state field: writing that is refused wherever the record is, for a reason of its own.
+  const field = writableFields(entity).find((candidate) => /^(string|text)$/.test(candidate.type));
+  const edit = await harness.client.patch(
+    `/bus/${entity.route}/${record.id}`,
+    { [field?.name ?? "is_active"]: field ? "changed" : false },
+    { allowFailure: true }
+  );
+  expect(edit.status, `editing a ${entity.name} in its end status ${state}`).toBe(409);
+  expect(errorOf(edit).code).toBe("RECORD_FINAL");
+  const removal = await harness.client.delete(`/bus/${entity.route}/${record.id}`, {
+    allowFailure: true,
+  });
+  expect(removal.status, `deleting a ${entity.name} in its end status ${state}`).toBe(409);
+  expect(errorOf(removal).code).toBe("RECORD_FINAL");
+}
+
+describe("every status flow, every arrow", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it("has flows to press, or the model declares none", () => {
+    if (stateMachines.length === 0) console.log("  the model declares no status flow");
+    expect(stateMachines.every((machine) => machine.edges.length > 0)).toBe(true);
+  });
+
+  for (const [index, machine] of stateMachines.entries()) {
+    const entity = entityByTable(machine.tableName);
+    if (!entity) {
+      it.skip(`${machine.entity}: the model lets nobody add one (%%tab), so none can be walked`);
+      continue;
+    }
+
+    it(`${machine.entity}: ${machine.edges.length} arrows`, async () => {
+      totals.flows++;
+      totals.arrows += machine.edges.length;
+      const pressed = new Set<string>();
+      const blocked = new Map<string, string>();
+      const checked = new Set<string>();
+      const lockedAt = new Set<string>();
+      // Statuses the model's own workflow moves a record on from the moment it arrives.
+      const passedThrough = new Set<string>();
+      let reopened = false;
+      let turn = index;
+      const drifts = modelMovesRecords(machine);
+      const open = (edge: StateEdge) => !pressed.has(keyOf(edge)) && !blocked.has(keyOf(edge));
+
+      for (let walk = 0; walk < machine.edges.length * 2 + 2 && machine.edges.some(open); walk++) {
+        let record = await newRow(entity);
+        const began = String(record[machine.statusField]);
+        let went = false;
+
+        for (let step = 0; step < machine.edges.length * 3; step++) {
+          const state = String(record[machine.statusField]);
+          if (!checked.has(state)) {
+            checked.add(state);
+            await checkOffers(entity, machine, record, state);
+            await checkUndrawn(entity, machine, record, state);
+          }
+          if (machine.ends.includes(state) && !lockedAt.has(state)) {
+            lockedAt.add(state);
+            await checkLocked(entity, record, state);
+          }
+
+          const edge = routeTo(machine, state, open, (candidate) => blocked.has(keyOf(candidate)))?.[0];
+          if (!edge) break;
+
+          const ready = await readyFor(entity, machine, record, edge.to);
+          if (!ready) {
+            const moved = asMoved(entity, machine, record, edge.to);
+            blocked.set(keyOf(edge), `the model refuses it: ${refusing(machine.tableName, moved).join("; ")}`);
+            continue;
+          }
+          record = ready;
+          if (String(ready[machine.statusField]) !== state) continue; // the save itself moved it
+
+          turn++;
+          await checkRefusedRoles(entity, machine, record, edge, turn);
+          const account = presserOf(entity, machine, edge, turn);
+          const client = account ? await roleSession(account.email) : harness.client;
+          const who = account ? account.roleName : "the administrator";
+          const moved = await press(client ?? harness.client, entity, record, moveOf(edge));
+          const told = errorOf(moved);
+          expect(
+            moved.status,
+            `${who} pressing ${entity.name} ${keyOf(edge)}: ${told.code} ${told.message}`
+          ).toBe(200);
+
+          const lifecycle = moved.data.lifecycle as { from?: string; to?: string; phase?: string } | undefined;
+          expect(sameState(lifecycle?.from, edge.from), `${keyOf(edge)} left ${lifecycle?.from}`).toBe(true);
+          expect(sameState(lifecycle?.to, edge.to), `${keyOf(edge)} went to ${lifecycle?.to}`).toBe(true);
+
+          const before = record;
+          record = await readRow(entity, String(before.id));
+          const now = String(record[machine.statusField]);
+          if (now !== edge.to) {
+            expect(
+              drifts,
+              `${entity.name} ${keyOf(edge)} ended in ${now}, and nothing in the model moves it on`
+            ).toBe(true);
+            passedThrough.add(edge.to);
+          } else {
+            if (machine.statusField !== "doc_status") {
+              expect(record.doc_status, `${entity.name} in ${now}: its phase`).toBe(
+                machine.ends.includes(now) ? "final" : isDraft(now) ? "draft" : "active"
+              );
+            }
+            const stamp = `${edge.to.toLowerCase()}_at`;
+            if (entity.fields.some((field) => field.name === stamp)) {
+              expect(Boolean(record[stamp]), `${entity.name} ${keyOf(edge)} stamps ${stamp}`).toBe(true);
+            }
+          }
+          expect(
+            Number(record.version) > Number(before.version),
+            `${entity.name} ${keyOf(edge)} raises the version`
+          ).toBe(true);
+          expect(record.doc_status_message ?? null, `${entity.name} ${keyOf(edge)}: no error left`).toBe(null);
+
+          // The same button, pressed again from a screen that has not been reloaded.
+          const stale = await press(harness.client, entity, before, moveOf(edge));
+          expect(stale.status, `${entity.name} ${keyOf(edge)} on the old version`).toBe(409);
+          expect(errorOf(stale).code).toBe("VERSION_CONFLICT");
+
+          pressed.add(keyOf(edge));
+          went = true;
+          if (account) totals.byRole++;
+        }
+
+        // The last record of a walk that ended in a locked status: Reopen, once per flow.
+        const end = String(record[machine.statusField]);
+        if (!reopened && machine.ends.includes(end)) {
+          const { actions } = await actionsFor(harness.client, entity, String(record.id));
+          if (actions.some((action) => action.kind === "reopen")) {
+            reopened = true;
+            // With no line of the model naming it, Reopen is the administrator's alone.
+            const granted = moveGrants.some(
+              (grant) => grant.tableName === machine.tableName && /^reopen$/i.test(grant.event)
+            );
+            const reader = roles.find((account) => modelAllows(account, entity.route, "read"));
+            const outsider = !granted && reader ? await roleSession(reader.email) : null;
+            if (outsider) {
+              const refused = await press(outsider, entity, record, { event: "reopen" });
+              expect(refused.status, `${reader?.roleName} reopening ${entity.name}`).toBe(403);
+            }
+            const back = await press(harness.client, entity, record, { event: "reopen" });
+            expect(back.status, `reopening ${entity.name} from ${end}: ${errorOf(back).message}`).toBe(200);
+            const again = await readRow(entity, String(record.id));
+            expect(again.doc_status, `${entity.name} reopened from ${end}`).toBe("draft");
+          }
+        }
+        // A record the model moved on by itself says nothing about the arrows it never stood at.
+        if (!went && sameState(began, machine.initial)) break;
+      }
+
+      totals.pressed += pressed.size;
+      for (const edge of machine.edges.filter(open)) {
+        if (passedThrough.has(edge.from) && !checked.has(edge.from)) {
+          blocked.set(keyOf(edge), `a workflow of the model moves the record on from ${edge.from} at once`);
+        }
+      }
+      const missed = machine.edges
+        .filter((edge) => !pressed.has(keyOf(edge)) && !blocked.has(keyOf(edge)))
+        .map(keyOf);
+      for (const [edge, why] of blocked) console.log(`  not pressed: ${machine.entity} ${edge} — ${why}`);
+      expect(missed, `${machine.entity}: arrows nobody could reach`).toEqual([]);
+      expect(lockedAt.size > 0 || machine.ends.length === 0, `${machine.entity}: no end status reached`).toBe(true);
+    }, FLOW_TIMEOUT_MS);
+  }
+
+  it("says what was covered", () => {
+    if (stateMachines.length === 0) return;
+    console.log(
+      `  ${totals.pressed} of ${totals.arrows} arrows pressed over ${totals.flows} flows, ` +
+        `${totals.byRole} presses by a role the model names; refused: ` +
+        `${totals.refusedUndrawn} moves nobody drew, ${totals.refusedRole} presses by other roles`
+    );
+    for (const move of [...new Set(unread)]) {
+      console.log(`  the model gives ${move} to roles that may not read the record; the administrator pressed it`);
+    }
+  });
+});
