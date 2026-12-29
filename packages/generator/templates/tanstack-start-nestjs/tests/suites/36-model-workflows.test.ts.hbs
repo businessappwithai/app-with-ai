@@ -1,0 +1,987 @@
+/**
+ * Every workflow and every hook the model declares, started and followed to its end.
+ *
+ * The other workflow suites build a workflow of their own and run that. This one takes
+ * the model's: for each `%%workflow … kind: saga` it makes a record of the workflow's own
+ * entity satisfy the model's guards and rule conditions, starts it the way the model says
+ * it starts (a create, an update, a delete, a button into a status, a rule that names
+ * it), and then looks at the records:
+ *
+ *   it ran      once, for that record, with no step skipped;
+ *   it worked   what each step should have written is worked out here, from the model,
+ *               and compared with what the tables now hold: a formula's result, every
+ *               column of a record it created, a status it moved, a row it deleted;
+ *   not else    it had not run before that, and a second record that misses one of its
+ *               guards, or the rule's condition, does not start it.
+ *
+ * Each `%%action` of a rule that refuses or changes a record is set off the same way: the
+ * write it refuses is refused in the model's words, and the column it writes holds what
+ * the model says, a status by the arrow the flow draws.
+ *
+ * Each `%%hook` is run by the write it is bound to and looked for in the backend's own log
+ * (`hooks.executed`). Where that log cannot be read, the test is skipped and says so.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it, sleep } from "../harness/testing.ts";
+import {
+  asValues,
+  asMoved,
+  entityByTable,
+  errorOf,
+  type EntityMeta,
+  evaluateNumber,
+  evaluateWhen,
+  FlowError,
+  harness,
+  type ModelAction,
+  modelActions,
+  modelHooks,
+  type ModelWorkflow,
+  modelWorkflows,
+  moveOf,
+  newRow,
+  press,
+  readRow,
+  readyFor,
+  refusalsOf,
+  refusedByModel,
+  routeTo,
+  rowExists,
+  type Row,
+  sameState,
+  sameStored,
+  saveRow,
+  solve,
+  type StateMachine,
+  stateMachineFor,
+  statesOf,
+  walkTo,
+  type WorkflowGuard,
+} from "../harness/index.ts";
+
+const TIMEOUT_MS = 10 * 60_000;
+
+interface Run {
+  id: string;
+  workflow_name: string;
+  status: string;
+  operation: string;
+  error_details?: unknown;
+  mutations_applied?: unknown;
+}
+type Mutation = Row & { nodeType?: string; skipped?: string };
+
+async function runsOf(workflow: ModelWorkflow, id: string): Promise<Run[]> {
+  const response = await harness.client.get<Run[] | { data: Run[] }>(
+    `/workflows/entity/${workflow.tableName}/${id}`,
+    { allowFailure: true }
+  );
+  const body = response.data;
+  const rows = Array.isArray(body) ? body : ((body as { data?: Run[] })?.data ?? []);
+  return rows.filter((run) => run.workflow_name === workflow.name);
+}
+
+function mutationsOf(run: Run): Mutation[] {
+  const applied = run.mutations_applied;
+  return (typeof applied === "string" ? JSON.parse(applied) : (applied ?? [])) as Mutation[];
+}
+
+// ── the model's conditions, read independently of the application ──
+
+function guardHolds(guard: WorkflowGuard, record: Row): boolean {
+  const raw = record[guard.field.split(".").pop() ?? guard.field];
+  const empty = raw === null || raw === undefined || raw === "";
+  const both = !empty && guard.value !== "" && !Number.isNaN(Number(raw)) && !Number.isNaN(Number(guard.value));
+  const [left, right] = [Number(raw), Number(guard.value)];
+  switch (guard.operator) {
+    case "isEmpty":
+      return empty;
+    case "isNotEmpty":
+      return !empty;
+    case "eq":
+      return both ? left === right : String(raw ?? "") === guard.value;
+    case "neq":
+      return both ? left !== right : String(raw ?? "") !== guard.value;
+    case "gt":
+      return both && left > right;
+    case "gte":
+      return both && left >= right;
+    case "lt":
+      return both && left < right;
+    case "lte":
+      return both && left <= right;
+    case "contains":
+      return String(raw ?? "").includes(guard.value);
+    case "startsWith":
+      return String(raw ?? "").startsWith(guard.value);
+    default:
+      return false;
+  }
+}
+
+/** A guard written as text `solve` can take column names and values from. */
+const guardText = (guard: WorkflowGuard) => `${guard.field} ${guard.operator} "${guard.value}" ${guard.value}`;
+
+/** Everything that has to be true of a record for the workflow to start on it. */
+function starts(workflow: ModelWorkflow, record: Row): boolean {
+  if (!workflow.guards.every((guard) => guardHolds(guard, record))) return false;
+  if (workflow.trigger !== "rule") return true;
+  return workflow.startedBy.some((rule) => evaluateWhen(rule.when, record) === true);
+}
+
+const conditionsOf = (workflow: ModelWorkflow): string[] => [
+  ...workflow.guards.map(guardText),
+  ...workflow.startedBy.map((rule) => rule.when),
+];
+
+/** The columns of the record that its steps read: empty, they would leave the step nothing to do. */
+function columnsRead(workflow: ModelWorkflow, entity: EntityMeta): string[] {
+  const names = new Set<string>();
+  for (const { props } of workflow.steps) {
+    const values = [props.source, props.targetSource, props.operand, props.fields, props.bodyTemplate, props.decisionTable];
+    for (const value of values) for (const word of (value ?? "").match(/[A-Za-z_]\w*/g) ?? []) names.add(word);
+  }
+  return entity.fields
+    .map((field) => field.name)
+    .filter((name) => names.has(name) && !/^(id|version|created_|updated_|deleted_)/.test(name));
+}
+
+// ── what the steps should do, worked out from the model ──
+
+type Expected =
+  | { kind: "value"; table: string; id: string; column: string; value: unknown; step: string }
+  | { kind: "gone"; table: string; id: string; step: string };
+
+const REFERENCE = /\{\{\s*([\w.]+)\s*\}\}/g;
+
+function valueFrom(source: unknown, context: Row): unknown {
+  if (typeof source !== "string") return source;
+  const quoted = /^'([^']*)'$/.exec(source.trim());
+  if (quoted) return quoted[1];
+  if (context[source] !== undefined) return context[source];
+  const whole = /^\s*\{\{\s*([\w.]+)\s*\}\}\s*$/.exec(source);
+  if (whole?.[1]) return context[whole[1]];
+  return source.replace(REFERENCE, (_match, name: string) => String(context[name] ?? ""));
+}
+
+/** One cell of a decision table; undefined for a form this does not read. */
+function cellMatches(cell: string, value: unknown): boolean | undefined {
+  const text = cell.trim();
+  if (text === "" || text === "-") return true;
+  const compared = /^(>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)$/.exec(text);
+  if (compared) {
+    const [left, right] = [Number(value), Number(compared[2])];
+    if (value === null || value === undefined) return false;
+    if (compared[1] === ">=") return left >= right;
+    if (compared[1] === "<=") return left <= right;
+    if (compared[1] === ">") return left > right;
+    if (compared[1] === "<") return left < right;
+    return compared[1] === "==" ? left === right : left !== right;
+  }
+  const words = text.split(",").map((word) => word.trim());
+  if (words.every((word) => /^(["']).*\1$/.test(word))) {
+    return words.some((word) => word.slice(1, -1) === String(value ?? ""));
+  }
+  if (/^(true|false)$/.test(text)) return String(value) === text;
+  return undefined;
+}
+
+/** What an inline decision table publishes for this record, or undefined when it cannot be read here. */
+function decide(table: string, context: Row): Row | undefined {
+  const content = JSON.parse(table) as {
+    inputs: Array<{ id: string; field?: string }>;
+    outputs: Array<{ id: string; field: string }>;
+    rules: Array<Record<string, string>>;
+  };
+  for (const row of content.rules) {
+    const verdicts = content.inputs.map((input) =>
+      input.field ? cellMatches(row[input.id] ?? "", context[input.field]) : undefined
+    );
+    if (verdicts.includes(false)) continue;
+    if (verdicts.includes(undefined)) return undefined;
+    const published: Row = {};
+    for (const output of content.outputs) {
+      const cell = (row[output.id] ?? "").trim();
+      if (cell === "" || cell === "''" || cell === '""') continue;
+      if (/^(["']).*\1$/.test(cell)) published[output.field] = cell.slice(1, -1);
+      else if (/^-?\d+(\.\d+)?$/.test(cell)) published[output.field] = Number(cell);
+      else if (/^(true|false)$/.test(cell)) published[output.field] = cell === "true";
+      else return undefined;
+    }
+    return published;
+  }
+  return {};
+}
+
+/**
+ * Follow the steps over the record the workflow started on, comparing each with what the
+ * run says it did, and return what the tables should hold once it has finished.
+ */
+function follow(
+  workflow: ModelWorkflow,
+  record: Row,
+  mutations: Mutation[],
+  prepared: Prepared,
+  notes: string[]
+): Expected[] {
+  const vars: Row = {};
+  const outcome = new Map<string, Expected>();
+  const context = () => ({ ...vars, ...record });
+  const put = (expected: Expected) =>
+    outcome.set(
+      `${expected.table}/${expected.id}/${expected.kind === "value" ? expected.column : ""}`,
+      expected
+    );
+  expect(mutations.length, `${workflow.name}: one entry for each of its steps`).toBe(workflow.steps.length);
+
+  for (const [index, step] of workflow.steps.entries()) {
+    const did = mutations[index] ?? {};
+    const { props } = step;
+    const name = `${workflow.name}, step ${index + 1} (${step.type} ${step.label || step.id})`;
+    expect(did.nodeType, name).toBe(step.type);
+
+    if (step.type === "Agent") {
+      // The application answers an Agent step with a placeholder. Said, so nobody reads
+      // "every step ran" as "an agent did something".
+      notes.push(`${name}: agent steps do nothing yet`);
+      continue;
+    }
+    if (step.type === "REST") {
+      notes.push(`${name}: called ${props.url}, answer not judged`);
+      continue;
+    }
+    expect(did.skipped ?? "", `${name} was skipped`).toBe("");
+
+    if (step.type === "Formula") {
+      const operation = props.operation || "multiply";
+      const from = context() as Row;
+      const left = Number(from[props.source ?? ""]);
+      const right = Number(valueFrom(props.operand, from));
+      const value =
+        operation === "set"
+          ? (props.value ?? "")
+          : operation === "copy"
+            ? from[props.source ?? ""]
+            : operation === "add"
+              ? left + right
+              : operation === "subtract"
+                ? left - right
+                : operation === "divide"
+                  ? left / right
+                  : left * right;
+      const agrees =
+        typeof value === "number" ? Math.abs(Number(did.value) - value) < 0.0001 : did.value === value;
+      expect(agrees, `${name}: ${left} ${operation} ${right} is ${value}, the run says ${did.value}`).toBe(true);
+      vars[props.target ?? ""] = value;
+    } else if (step.type === "Decision") {
+      const published = (did.published ?? {}) as Row;
+      const worked = props.decisionTable ? decide(props.decisionTable, context()) : undefined;
+      if (worked) expect(published, `${name}: what the table decides`).toEqual(worked);
+      expect(Object.keys(published).length > 0, `${name} decided nothing for this record`).toBe(true);
+      Object.assign(vars, published);
+    } else if (step.type === "CreateEntity") {
+      const table = props.entity || workflow.tableName;
+      const id = String(did.createdId ?? "");
+      expect(id.length > 0, `${name} created a record`).toBe(true);
+      const from = context();
+      for (const [column, source] of Object.entries(JSON.parse(props.fields ?? "{}") as Row)) {
+        put({ kind: "value", table, id, column, value: valueFrom(source, from), step: name });
+      }
+      vars[props.as || `${table.replace(/^bus_/, "")}Id`] = id;
+    } else if (step.type === "UpdateEntity") {
+      const table = props.entity || workflow.tableName;
+      const from = context() as Row;
+      const read = props.source ? from[props.source] : undefined;
+      const value = read !== undefined ? read : props.value === "null" ? null : props.value;
+      const column = props.field ?? "";
+      const byParent = !props.targetSource && (props.targetField ?? "id") !== "id";
+      const ids = byParent
+        ? prepared.children.filter((child) => child.step === index).map((child) => child.id)
+        : [String(props.targetSource ? from[props.targetSource] : record.id)];
+      if (byParent && ids.length === 0) notes.push(`${name}: this record has no ${table} for it to change`);
+      for (const id of ids) put({ kind: "value", table, id, column, value, step: name });
+      if (table === workflow.tableName && ids.includes(String(record.id))) record[column] = value;
+    } else if (step.type === "DeleteEntity") {
+      const table = props.entity || workflow.tableName;
+      const children = prepared.children.filter((child) => child.step === index);
+      if (children.length === 0) notes.push(`${name}: this record has no ${table} for it to delete`);
+      for (const child of children) put({ kind: "gone", table, id: child.id, step: name });
+    }
+  }
+  return [...outcome.values()];
+}
+
+/** The tables, held to what the steps should have left in them. */
+async function verify(workflow: ModelWorkflow, expected: Expected[]): Promise<void> {
+  const rows = new Map<string, Row | null>();
+  const problems: string[] = [];
+  const created = new Set<string>();
+  for (const item of expected) {
+    const entity = entityByTable(item.table);
+    if (!entity) {
+      problems.push(`${item.step}: ${item.table} is not one of the application's entities`);
+      continue;
+    }
+    if (item.kind === "gone") {
+      if (await rowExists(entity, item.id)) problems.push(`${item.step}: the ${entity.name} is still there`);
+      continue;
+    }
+    const key = `${item.table}/${item.id}`;
+    if (!rows.has(key)) rows.set(key, (await rowExists(entity, item.id)) ? await readRow(entity, item.id) : null);
+    const row = rows.get(key);
+    if (!row) {
+      // The record itself is gone after a DELETE workflow; its last update went with it.
+      if (workflow.operation === "DELETE" && item.table === workflow.tableName) continue;
+      problems.push(`${item.step}: there is no ${entity.name} ${item.id}`);
+      continue;
+    }
+    const field = entity.fields.find((candidate) => candidate.name === item.column);
+    if (!field && !(item.column in row)) {
+      problems.push(`${item.step}: ${entity.name} has no column ${item.column}`);
+      continue;
+    }
+    const stored = row[item.column];
+    const machine = stateMachineFor(item.table);
+    if (machine?.statusField === item.column) {
+      // The status a step writes may start a workflow of its own that moves it further.
+      const further =
+        sameState(stored, item.value) ||
+        (modelWorkflows.some((other) => sameState(other.operation, `ENTER:${String(item.value)}`) && other.tableName === item.table) &&
+          routeTo(machine, String(item.value), (edge) => sameState(edge.to, stored)) !== null);
+      if (!further) problems.push(`${item.step}: ${entity.name} is ${stored}, not ${item.value}`);
+      if (!statesOf(machine).includes(String(stored))) {
+        problems.push(`${item.step}: ${entity.name} is in ${stored}, which its flow does not have`);
+      }
+      const phase = machine.ends.includes(String(stored))
+        ? "final"
+        : sameState(stored, "draft")
+          ? "draft"
+          : "active";
+      if (item.column !== "doc_status" && row.doc_status !== phase) {
+        problems.push(`${item.step}: ${entity.name} in ${stored} has the phase ${row.doc_status}, not ${phase}`);
+      }
+      continue;
+    }
+    if (!sameStored(field, stored, item.value)) {
+      problems.push(
+        `${item.step}: ${entity.name}.${item.column} is ${JSON.stringify(stored)}, not ${JSON.stringify(item.value)}`
+      );
+    }
+    if (field?.enumValues?.length && stored != null && !field.enumValues.includes(String(stored))) {
+      problems.push(`${item.step}: ${entity.name}.${item.column} is ${JSON.stringify(stored)}, which its list does not have`);
+    }
+    created.add(key);
+  }
+  expect(problems, `what ${workflow.name} left behind`).toEqual([]);
+}
+
+// ── starting one ──
+
+interface Prepared {
+  overrides: Row;
+  children: Array<{ step: number; id: string }>;
+}
+
+/** A record of another table stands where a step can move it: in a status with an arrow to the one it writes. */
+async function placeFor(entity: EntityMeta, row: Row, column: string, value: unknown): Promise<Row> {
+  const machine = stateMachineFor(entity.tableName);
+  if (!machine || machine.statusField !== column) return row;
+  const from = machine.edges.filter((edge) => sameState(edge.to, value)).map((edge) => edge.from);
+  if (from.includes(String(row[column]))) return row;
+  let last: unknown;
+  for (const state of from) {
+    try {
+      return await walkTo(entity, row, state);
+    } catch (error) {
+      last = error;
+      row = await newRow(entity);
+    }
+  }
+  throw last ?? new Error(`no arrow of ${entity.name} leads to ${value}`);
+}
+
+/** The records of other tables that the workflow changes, made before it starts. */
+async function prepareParents(workflow: ModelWorkflow): Promise<Prepared> {
+  const prepared: Prepared = { overrides: {}, children: [] };
+  const own = entityByTable(workflow.tableName);
+  for (const { type, props } of workflow.steps) {
+    const target = entityByTable(props.entity ?? "");
+    const column = props.targetSource;
+    if (type !== "UpdateEntity" || !target || !column || prepared.overrides[column]) continue;
+    if (!own?.fields.some((field) => field.name === column)) continue; // a value an earlier step publishes
+    const row = await placeFor(target, await newRow(target), props.field ?? "", props.value);
+    prepared.overrides[column] = String(row.id);
+  }
+  return prepared;
+}
+
+/** The rows that belong to the record and that a step finds by its foreign key. */
+async function prepareChildren(workflow: ModelWorkflow, record: Row, prepared: Prepared): Promise<void> {
+  for (const [step, { type, props }] of workflow.steps.entries()) {
+    const child = entityByTable(props.entity ?? "");
+    const link = props.targetField ?? "id";
+    if (!/^(Update|Delete)Entity$/.test(type) || !child || props.targetSource || link === "id") continue;
+    if (child.tableName === workflow.tableName) continue;
+    let row = await newRow(child, { [link]: record.id });
+    if (type === "UpdateEntity") {
+      const machine = stateMachineFor(child.tableName);
+      if (machine && machine.statusField === props.field) {
+        const from = machine.edges.filter((edge) => sameState(edge.to, props.value)).map((edge) => edge.from);
+        if (!from.includes(String(row[machine.statusField])) && from[0]) row = await walkTo(child, row, from[0]);
+      }
+    }
+    prepared.children.push({ step, id: String(row.id) });
+  }
+}
+
+const enteredBy = (workflow: ModelWorkflow): string | null =>
+  /^ENTER:/i.test(workflow.operation) ? workflow.operation.slice(6) : null;
+
+/** What starts it: the write a rule is bound to, or the workflow's own. */
+const writeOf = (workflow: ModelWorkflow): string =>
+  workflow.trigger === "rule"
+    ? (workflow.startedBy[0]?.operation ?? workflow.operation)
+    : workflow.operation;
+
+/** A new record's values that the workflow starts on (`want`), or does not. */
+async function createValues(entity: EntityMeta, workflow: ModelWorkflow, overrides: Row, want: boolean) {
+  const conditions = conditionsOf(workflow);
+  const reads = want ? columnsRead(workflow, entity) : [];
+  const machine = stateMachineFor(entity.tableName);
+  const keep = new Set(Object.keys(overrides));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const drawn = await harness.buildValidRecord(entity, overrides);
+    for (const name of reads) {
+      const field = entity.fields.find((candidate) => candidate.name === name);
+      if (drawn[name] === undefined && field && /^(string|text)$/.test(field.type)) drawn[name] = "e2e";
+    }
+    const asCreated = (candidate: Row) =>
+      machine ? { ...candidate, [machine.statusField]: machine.initial } : candidate;
+    const patch = solve(
+      entity,
+      drawn,
+      [...conditions, ...refusalsOf(entity.tableName)],
+      (candidate) =>
+        starts(workflow, asCreated(candidate)) === want && !refusedByModel(entity.tableName, asCreated(candidate)),
+      keep
+    );
+    if (patch) return { ...drawn, ...patch };
+  }
+  return null;
+}
+
+interface Started {
+  /** The record as the workflow saw it, before any step ran. */
+  before: Row;
+  run: Run;
+}
+
+/** Make the write that starts the workflow, on a record that satisfies it, and find its run. */
+async function start(workflow: ModelWorkflow, entity: EntityMeta, prepared: Prepared): Promise<Started> {
+  const machine = stateMachineFor(entity.tableName);
+  const state = enteredBy(workflow);
+  const write = writeOf(workflow);
+  let id: string;
+  let before: Row;
+
+  if (!state && /^(CREATE|ALL)$/.test(write)) {
+    const values = await createValues(entity, workflow, prepared.overrides, true);
+    if (!values) throw new Error(`no values found that start ${workflow.name}`);
+    const response = await harness.client.post<Row>(`/bus/${entity.route}`, values, { allowFailure: true });
+    if (!response.ok) throw new FlowError(`creating a ${entity.name} for ${workflow.name}`, response);
+    id = String(response.data.id);
+    harness.track(entity.route, id);
+    before = asValues(entity, { ...(await readRow(entity, id)), ...values, id });
+  } else {
+    let row = await newRow(entity, prepared.overrides);
+    id = String(row.id);
+    const keep = new Set(Object.keys(prepared.overrides));
+    const wanted = {
+      conditions: conditionsOf(workflow),
+      accept: (candidate: Row) =>
+        starts(workflow, candidate) && columnsRead(workflow, entity).every((name) => candidate[name] != null || !fillable(entity, name)),
+    };
+    if (state && machine) {
+      const into = machine.edges.filter((edge) => sameState(edge.to, state));
+      const last = into.map((edge) => edge.from);
+      const from = String(row[machine.statusField]);
+      // The status before the one that starts it: the nearest the record can stand in.
+      const nearest = last.includes(from)
+        ? from
+        : (routeTo(machine, from, (edge) => last.includes(edge.to))?.pop()?.to ?? last[0]);
+      row = await walkTo(entity, row, String(nearest));
+      await prepareChildren(workflow, row, prepared);
+      const ready =
+        (await readyFor(entity, machine, row, state, { ...wanted, conditions: [...wanted.conditions, ...columnsRead(workflow, entity)] }, keep)) ??
+        (await readyFor(entity, machine, row, state, { conditions: wanted.conditions, accept: (c) => starts(workflow, c) }, keep));
+      if (!ready) throw new Error(`no values found that start ${workflow.name} in ${state}`);
+      expect(await runsOf(workflow, id), `${workflow.name} has not run before ${state}`).toEqual([]);
+      const edge = into.find((candidate) => sameState(candidate.from, ready[machine.statusField]));
+      if (!edge) throw new Error(`${entity.name} moved to ${ready[machine.statusField]} by itself`);
+      before = asValues(entity, asMoved(entity, machine, ready, edge.to));
+      const moved = await press(harness.client, entity, ready, moveOf(edge));
+      if (!moved.ok) throw new FlowError(`${entity.name} ${edge.from} → ${edge.to}`, moved);
+    } else if (write === "DELETE") {
+      await prepareChildren(workflow, row, prepared);
+      before = asValues(entity, row);
+      const removed = await harness.client.delete(`/bus/${entity.route}/${id}`, { allowFailure: true });
+      if (!removed.ok) throw new FlowError(`deleting a ${entity.name}`, removed);
+    } else {
+      await prepareChildren(workflow, row, prepared);
+      // A rule may name the status the record has to be in; walk there first.
+      let found: Row | null = null;
+      for (const at of machine ? [String(row[machine.statusField]), ...statesOf(machine)] : [""]) {
+        const standing = machine ? { ...row, [machine.statusField]: at } : row;
+        const patch = solve(entity, standing, [...wanted.conditions, ...refusalsOf(entity.tableName)],
+          (candidate) => starts(workflow, candidate) && !refusedByModel(entity.tableName, candidate), keep);
+        if (!patch) continue;
+        if (machine) row = await walkTo(entity, row, at);
+        found = patch;
+        break;
+      }
+      if (!found) throw new Error(`no values found that start ${workflow.name}`);
+      const touched = Object.keys(found).length > 0 ? found : touch(entity, row);
+      before = asValues(entity, { ...row, ...found });
+      await saveRow(entity, row, touched);
+    }
+  }
+
+  const run = await waitForRun(workflow, id);
+  return { before, run };
+}
+
+/** A column a person can write; one the application fills itself is not worth waiting for. */
+const fillable = (entity: EntityMeta, name: string) => {
+  const field = entity.fields.find((candidate) => candidate.name === name);
+  return Boolean(field) && field?.updatable !== false && !field?.isForeignKey && !name.endsWith("_id");
+};
+
+/** An edit that changes nothing but the version, for a workflow any save starts. */
+function touch(entity: EntityMeta, row: Row): Row {
+  const field = entity.fields.find((candidate) => candidate.required && row[candidate.name] != null && !candidate.isForeignKey);
+  return field ? { [field.name]: row[field.name] } : {};
+}
+
+async function waitForRun(workflow: ModelWorkflow, id: string): Promise<Run> {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const runs = await runsOf(workflow, id);
+    const done = runs.filter((run) => run.status !== "draft");
+    if (done.length > 0) {
+      expect(done.length, `${workflow.name} ran once`).toBe(1);
+      return done[0] as Run;
+    }
+    await sleep(250);
+  }
+  const entity = entityByTable(workflow.tableName);
+  const row = entity && (await rowExists(entity, id)) ? await readRow(entity, id) : null;
+  throw new Error(
+    `${workflow.name} never ran on ${workflow.tableName} ${id}` +
+      (row ? ` (doc_status ${row.doc_status}, ${row.doc_status_message ?? "no message"})` : "")
+  );
+}
+
+/** A record the workflow's guards or its rule leave out, given the same write. */
+async function doesNotStart(workflow: ModelWorkflow, entity: EntityMeta): Promise<string> {
+  const machine = stateMachineFor(entity.tableName);
+  const state = enteredBy(workflow);
+  let id: string;
+  if (!state && /^(CREATE|ALL)$/.test(writeOf(workflow))) {
+    const values = await createValues(entity, workflow, {}, false);
+    if (!values) return "the model's other rules accept no record it would leave out";
+    const response = await harness.client.post<Row>(`/bus/${entity.route}`, values, { allowFailure: true });
+    if (!response.ok) throw new FlowError(`creating a ${entity.name} that ${workflow.name} leaves out`, response);
+    id = String(response.data.id);
+    harness.track(entity.route, id);
+  } else if (state && machine) {
+    let row = await newRow(entity);
+    id = String(row.id);
+    const into = machine.edges.filter((edge) => sameState(edge.to, state)).map((edge) => edge.from);
+    const from = String(row[machine.statusField]);
+    const near = into.includes(from) ? from : routeTo(machine, from, (edge) => into.includes(edge.to))?.pop()?.to;
+    row = await walkTo(entity, row, String(near ?? into[0]));
+    const ready = await readyFor(entity, machine, row, state, {
+      conditions: conditionsOf(workflow),
+      accept: (candidate) => !starts(workflow, candidate),
+    });
+    if (!ready) return "the model's other rules accept no record it would leave out";
+    await walkTo(entity, ready, state);
+  } else {
+    return "started by every such write";
+  }
+  await sleep(500);
+  expect(await runsOf(workflow, id), `${workflow.name} on a record it leaves out`).toEqual([]);
+  return "";
+}
+
+describe("the model's workflows", () => {
+  const notes: string[] = [];
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+    for (const note of notes) console.log(`  ${note}`);
+  });
+
+  it("has workflows to start, or the model declares none", () => {
+    if (modelWorkflows.length === 0) console.log("  the model declares no workflow with steps");
+    for (const workflow of modelWorkflows) {
+      if (workflow.trigger !== "rule") continue;
+      expect(workflow.startedBy.length > 0, `${workflow.name}: some rule starts it`).toBe(true);
+    }
+  });
+
+  for (const workflow of modelWorkflows) {
+    const entity = entityByTable(workflow.tableName);
+    const how = workflow.trigger === "rule" ? `rule ${workflow.startedBy.map((r) => r.rule).join(", ")}` : workflow.operation;
+    if (!entity) {
+      it.skip(`${workflow.name}: the model lets nobody write ${workflow.tableName} (%%tab)`);
+      continue;
+    }
+
+    it(`${workflow.name} (${how}) does what its ${workflow.steps.length} steps say`, async () => {
+      const prepared = await prepareParents(workflow);
+      const { before, run } = await start(workflow, entity, prepared);
+      expect(run.status, `${workflow.name}: ${JSON.stringify(run.error_details ?? "")}`).toBe("success");
+      const expected = follow(workflow, before, mutationsOf(run), prepared, notes);
+      await verify(workflow, expected);
+    }, TIMEOUT_MS);
+
+    if (workflow.guards.length > 0 || workflow.trigger === "rule") {
+      it(`${workflow.name} leaves alone a record its conditions do not hold for`, async () => {
+        const why = await doesNotStart(workflow, entity);
+        if (why) notes.push(`${workflow.name}: no record to leave out — ${why}`);
+      }, TIMEOUT_MS);
+    }
+  }
+});
+
+// ── what the rules refuse, and what they write ──
+
+/** Statuses a record can still be edited in, the one it stands in first. */
+const editableStates = (machine: StateMachine | undefined, row: Row): string[] =>
+  machine
+    ? [...new Set([String(row[machine.statusField]), ...statesOf(machine)])].filter((s) => !machine.ends.includes(s))
+    : [""];
+
+/** Values for a new record that set the action off, or null when the search finds none. */
+async function creating(entity: EntityMeta, action: ModelAction, others: boolean): Promise<Row | null> {
+  const machine = stateMachineFor(entity.tableName);
+  // The rules of a create judge the record as the draft it is saved as.
+  const saved = (candidate: Row) => (machine ? { ...candidate, [machine.statusField]: "draft" } : candidate);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const drawn = await harness.buildValidRecord(entity);
+    const patch = solve(
+      entity,
+      drawn,
+      [action.when, ...(others ? refusalsOf(entity.tableName) : [])],
+      (candidate) =>
+        evaluateWhen(action.when, saved(candidate)) === true &&
+        (!others || !refusedByModel(entity.tableName, saved(candidate)))
+    );
+    if (patch) return { ...drawn, ...patch };
+  }
+  return null;
+}
+
+/** A record and an edit of it that set the action off, wherever along its flow that is. */
+async function editing(entity: EntityMeta, action: ModelAction, others: boolean) {
+  const machine = stateMachineFor(entity.tableName);
+  const row = await newRow(entity);
+  for (const at of editableStates(machine, row)) {
+    const standing = machine ? { ...row, [machine.statusField]: at } : row;
+    const patch = solve(
+      entity,
+      standing,
+      [action.when, ...(others ? refusalsOf(entity.tableName) : [])],
+      (candidate) =>
+        evaluateWhen(action.when, candidate) === true &&
+        (!others || !refusedByModel(entity.tableName, candidate))
+    );
+    if (!patch) continue;
+    try {
+      const there = machine ? await walkTo(entity, row, at) : row;
+      // Any walk may have changed columns: what the edit has to say is worked out again.
+      const again = solve(entity, there, [action.when], (candidate) => evaluateWhen(action.when, candidate) === true);
+      if (again) return { row: there, patch: Object.keys(again).length > 0 ? again : touch(entity, there) };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** A record one press away from what the action refuses: it holds only once the move is made. */
+async function moving(entity: EntityMeta, action: ModelAction) {
+  const machine = stateMachineFor(entity.tableName);
+  for (const edge of machine?.edges ?? []) {
+    if (!machine) break;
+    const accept = (candidate: Row) =>
+      !refusedByModel(entity.tableName, candidate) &&
+      evaluateWhen(action.when, asMoved(entity, machine, candidate, edge.to)) === true;
+    const row = await newRow(entity);
+    const conditions = [action.when, ...refusalsOf(entity.tableName)];
+    if (!solve(entity, { ...row, [machine.statusField]: edge.from }, conditions, accept)) continue;
+    const there = await walkTo(entity, row, edge.from);
+    const patch = solve(entity, there, conditions, accept);
+    if (patch) return { row: await saveRow(entity, there, patch), edge };
+  }
+  return null;
+}
+
+const refusedInWords = (action: ModelAction, answer: { status: number }, message: string, sent: Row = {}) => {
+  expect(
+    [400, 422].includes(answer.status),
+    `${action.rule}: ${action.when} answered ${answer.status} to ${JSON.stringify(sent)}`
+  ).toBe(true);
+  // A column the model also makes mandatory (%%field … mandatory:) is asked for before the
+  // rules are, in the form's words.
+  if (action.message && !/ is required\b/.test(message)) {
+    expect(message, `${action.rule}: the reason given`).toContain(action.message);
+  }
+};
+
+describe("the model's rules, each action", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  for (const [index, action] of modelActions.entries()) {
+    const entity = entityByTable(action.tableName);
+    const what = `${action.rule} ${index + 1}: ${action.type === "prevent" ? "refuses" : `writes ${action.field} when`} ${action.when}`;
+    if (!entity || action.operation === "DELETE") {
+      it.skip(`${what} — ${entity ? "judged on a delete" : "the model lets nobody write it (%%tab)"}`);
+      continue;
+    }
+
+    it(what, async () => {
+      const onCreate = action.operation === "CREATE" || action.operation === "ALL";
+      const values = onCreate ? await creating(entity, action, action.type === "transform") : null;
+
+      if (action.type === "prevent") {
+        if (values) {
+          const refused = await harness.client.post<Row>(`/bus/${entity.route}`, values, { allowFailure: true });
+          if (refused.ok) harness.track(entity.route, String(refused.data.id));
+          refusedInWords(action, refused, errorOf(refused).message);
+          return;
+        }
+        const edit = action.operation === "CREATE" ? null : await editing(entity, action, false);
+        if (edit) {
+          const refused = await harness.client.patch<Row>(`/bus/${entity.route}/${edit.row.id}`, edit.patch, { allowFailure: true });
+          refusedInWords(action, refused, errorOf(refused).message, edit.patch);
+          expect((await readRow(entity, String(edit.row.id))).version, `${action.rule}: nothing was saved`).toBe(edit.row.version);
+          return;
+        }
+        const step = action.operation === "CREATE" ? null : await moving(entity, action);
+        if (step) {
+          const refused = await press(harness.client, entity, step.row, moveOf(step.edge));
+          refusedInWords(action, refused, errorOf(refused).message);
+          expect((await readRow(entity, String(step.row.id))).version, `${action.rule}: nothing moved`).toBe(step.row.version);
+          return;
+        }
+        console.log(`  not set off: ${what} — no record found that it refuses`);
+        return;
+      }
+
+      let before: Row;
+      let id: string;
+      if (values) {
+        const response = await harness.client.post<Row>(`/bus/${entity.route}`, values, { allowFailure: true });
+        if (!response.ok) throw new FlowError(`creating a ${entity.name} for ${action.rule}`, response);
+        id = String(response.data.id);
+        harness.track(entity.route, id);
+        before = asValues(entity, values);
+      } else {
+        const edit = action.operation === "CREATE" ? null : await editing(entity, action, true);
+        if (!edit) {
+          console.log(`  not set off: ${what} — no record found that it applies to`);
+          return;
+        }
+        id = String(edit.row.id);
+        before = asValues(entity, { ...edit.row, ...edit.patch });
+        await saveRow(entity, edit.row, edit.patch);
+      }
+      // The rule's transforms run in order, each reading what the one before it wrote.
+      const working = { ...before };
+      for (const other of modelActions) {
+        const applies = other.rule === action.rule && other.tableName === action.tableName && other.type === "transform";
+        if (!applies || evaluateWhen(other.when, before) !== true) continue;
+        working[other.field] = evaluateNumber(other.value, working) ?? other.value;
+      }
+      const after = await readRow(entity, id);
+      const machine = stateMachineFor(entity.tableName);
+      const field = entity.fields.find((candidate) => candidate.name === action.field);
+      expect(
+        sameStored(field, after[action.field], working[action.field]),
+        `${entity.name}.${action.field} is ${after[action.field]}, not ${working[action.field]} (${after.doc_status_message ?? ""})`
+      ).toBe(true);
+      if (machine?.statusField !== action.field) return;
+      // A status is written the way a button would write it.
+      const state = String(after[action.field]);
+      expect(statesOf(machine)).toContain(state);
+      if (action.field !== "doc_status" && !sameState(state, "draft")) {
+        expect(after.doc_status, `${entity.name} in ${state}: its phase`).toBe(machine.ends.includes(state) ? "final" : "active");
+      }
+      const stamp = `${state.toLowerCase()}_at`;
+      if (!values && entity.fields.some((candidate) => candidate.name === stamp)) {
+        expect(Boolean(after[stamp]), `${action.rule} stamps ${stamp}`).toBe(true);
+      }
+    }, TIMEOUT_MS);
+  }
+});
+
+// ── hooks ──
+
+const LOG =
+  process.env.E2E_BACKEND_LOG ??
+  join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".backend.log");
+
+const logSize = () => (existsSync(LOG) ? statSync(LOG).size : 0);
+
+/** The events written to the backend's log since `from`, in either of its two forms. */
+function eventsSince(from: number): Row[] {
+  if (!existsSync(LOG)) return [];
+  // eslint-disable-next-line no-control-regex
+  const text = readFileSync(LOG).subarray(from).toString("utf8").replace(/\u001b\[[0-9;]*m/g, "");
+  const events: Row[] = [];
+  for (const line of text.split("\n")) {
+    if (line.startsWith("{")) {
+      try {
+        events.push(JSON.parse(line) as Row);
+      } catch {
+        // a line still being written
+      }
+    } else if (/^\S/.test(line)) events.push({});
+    else {
+      const pair = /^\s+(\w+):\s+"?(.*?)"?$/.exec(line);
+      const last = events[events.length - 1];
+      if (pair?.[1] && last) last[pair[1]] = pair[2];
+    }
+  }
+  return events;
+}
+
+describe("the model's hooks", () => {
+  let readable = false;
+  let logFrom = 0;
+
+  beforeAll(async () => {
+    await harness.setup();
+    if (modelHooks.length === 0) return;
+    logFrom = logSize();
+    // Hook runs are logged at debug. Turned up here, back down afterwards; that the change
+    // itself is in the log is what shows this file is the running backend's.
+    await harness.client.put("/logging/levels/hooks", { level: "debug", persist: false }, { allowFailure: true });
+    for (let attempt = 0; attempt < 20 && !readable; attempt++) {
+      await sleep(250);
+      readable = eventsSince(logFrom).some((event) => event.event === "logging.level.changed");
+    }
+  });
+  afterAll(async () => {
+    if (modelHooks.length > 0) {
+      await harness.client.delete("/logging/levels/hooks", { allowFailure: true });
+    }
+    await harness.teardown();
+  });
+
+  const same = (a: unknown, b: string) => sameState(a, b);
+  const waitForHook = async (from: number, type: string, handler: string, status: string) => {
+    const name = status ? `${type}@${status}` : type;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const ran = eventsSince(from).some(
+        (event) => event.event === "hooks.executed" && event.handler === handler && same(event.hook, name)
+      );
+      if (ran) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+
+  for (const table of new Set(modelHooks.map((hook) => hook.tableName))) {
+    const entity = entityByTable(table);
+    if (!entity) {
+      it.skip(`${table}: the model lets nobody write it (%%tab)`);
+      continue;
+    }
+    const hooks = modelHooks.filter((hook) => hook.tableName === table);
+    const machine: StateMachine | undefined = stateMachineFor(table);
+    const names = hooks.map((hook) => `${hook.type}${hook.status ? `@${hook.status}` : ""} ${hook.handler}`);
+
+    it(`${entity.name}: ${names.join(", ")}`, async () => {
+      if (!readable) {
+        console.log(`  not checked: ${LOG} is not the running backend's log (set E2E_BACKEND_LOG)`);
+        return;
+      }
+      const missing: string[] = [];
+      const check = async (from: number, matching: typeof hooks) => {
+        for (const hook of matching) {
+          if (!(await waitForHook(from, hook.type, hook.handler, hook.status))) {
+            missing.push(`${hook.type}${hook.status ? `@${hook.status}` : ""} ${hook.handler}`);
+          }
+        }
+      };
+      const plain = hooks.filter((hook) => !hook.status);
+      const typed = (...types: string[]) => plain.filter((hook) => types.includes(hook.type));
+
+      let from = logSize();
+      let row = await newRow(entity);
+      await check(from, typed("beforeCreate", "afterCreate", "customValidate"));
+
+      if (typed("beforeRead", "afterRead").length > 0) {
+        from = logSize();
+        await readRow(entity, String(row.id));
+        await check(from, typed("beforeRead", "afterRead"));
+      }
+      if (typed("beforeList", "afterList", "beforeQuery", "afterQuery").length > 0) {
+        from = logSize();
+        await harness.client.get(`/bus/${entity.route}?limit=1`);
+        await check(from, typed("beforeList", "afterList", "beforeQuery", "afterQuery"));
+      }
+      if (typed("beforeUpdate", "afterUpdate").length > 0) {
+        from = logSize();
+        const patched = await saveRow(entity, row, touch(entity, row));
+        await check(from, typed("beforeUpdate", "afterUpdate"));
+        row = patched;
+      }
+      for (const status of new Set(hooks.filter((hook) => hook.status).map((hook) => hook.status))) {
+        const target = machine && statesOf(machine).find((state) => sameState(state, status));
+        if (!machine || !target) {
+          missing.push(`${status} is not a status of ${entity.name}`);
+          continue;
+        }
+        // Each status on a record of its own: two of them are often ends of different branches.
+        let fresh = await newRow(entity);
+        // A record that starts there has to leave and come back: the hook is of the move.
+        if (sameState(fresh[machine.statusField], target)) {
+          const back = machine.edges.find(
+            (edge) => edge.to === target && routeTo(machine, target, (step) => step.to === edge.from)
+          );
+          if (!back) {
+            console.log(`  not checked: ${entity.name} starts in ${target} and no button leads back to it`);
+            continue;
+          }
+          fresh = await walkTo(entity, fresh, back.from);
+        }
+        from = logSize();
+        await walkTo(entity, fresh, target);
+        await check(from, hooks.filter((hook) => hook.status === status));
+      }
+      if (typed("beforeDelete", "afterDelete").length > 0) {
+        from = logSize();
+        const removed = await harness.client.delete(`/bus/${entity.route}/${row.id}`, { allowFailure: true });
+        expect(removed.ok, `deleting a ${entity.name}: ${errorOf(removed).message}`).toBe(true);
+        await check(from, typed("beforeDelete", "afterDelete"));
+      }
+      expect(missing, `hooks of ${entity.name} that did not run`).toEqual([]);
+    }, TIMEOUT_MS);
+  }
+});

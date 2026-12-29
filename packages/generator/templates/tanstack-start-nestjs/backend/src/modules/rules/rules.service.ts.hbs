@@ -1027,24 +1027,40 @@ export class RulesService {
             if (transformData && Object.keys(transformData).length > 0) {
               // A value that is arithmetic over the record's columns is computed, in order: the
               // next transform of the same write sees what this one produced. The stored row
-              // supplies the columns a partial update did not send.
+              // holds the write already and what an earlier action of the rule put there, so it
+              // wins: with the request on top, a gross amount was the sum of the old net.
               const stored = await db
                 .selectFrom(entityName as any)
                 .selectAll()
                 .where('id' as any, '=', entityId)
                 .executeTakeFirst();
-              const working: Record<string, unknown> = { ...((stored as Record<string, unknown>) ?? {}), ...data };
+              const working: Record<string, unknown> = { ...data, ...((stored as Record<string, unknown>) ?? {}) };
               const computed: Record<string, unknown> = {};
+              let moveTo: unknown;
               for (const [column, value] of Object.entries(transformData)) {
                 const number = typeof value === 'string' ? evaluateArithmetic(value, working) : undefined;
                 computed[column] = number ?? value;
                 working[column] = computed[column];
               }
-              await db
-                .updateTable(entityName as any)
-                .set({ ...computed, updated_at: new Date() } as any)
-                .where('id' as any, '=', entityId)
-                .execute();
+              // A status is a move, whoever makes it: written as a workflow's Update step writes
+              // one — along a drawn arrow only, stamping `<status>_at`, setting the phase, and
+              // starting the workflows bound to the status — never as a plain column.
+              const state = stateFieldOf(entityName);
+              if (state && state.field in computed) {
+                moveTo = computed[state.field];
+                delete computed[state.field];
+              }
+              if (Object.keys(computed).length > 0) {
+                await db
+                  .updateTable(entityName as any)
+                  .set({ ...computed, updated_at: new Date() } as any)
+                  .where('id' as any, '=', entityId)
+                  .execute();
+              }
+              if (moveTo !== undefined && String(stored?.[state!.field as never] ?? '') !== String(moveTo)) {
+                const moved = await this.workflowService.writeState(entityName, entityId, String(moveTo), options.db);
+                await this.followStateWrites(moved, options, depth);
+              }
               this.log.event('rules.action.performed', {
               entity: entityName,
               rule: result.ruleName,

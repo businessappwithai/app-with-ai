@@ -1,0 +1,401 @@
+/**
+ * Walking a record through its status flow, and finding the values that let it.
+ *
+ * Suite 35 presses every arrow the model draws and suite 36 starts every workflow, so
+ * both need a record in a named status, holding values the model's own rules accept
+ * there. A model says "no invoice is paid with an amount open"; pressing Pay on a record
+ * the factory drew is refused by that rule and tests nothing about the arrow. `solve`
+ * reads the conditions and works out which columns to change first.
+ *
+ * Nothing here gives up quietly. A move that cannot be made throws `FlowError` with the
+ * application's own words, and the suite decides what that means.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { loginShared } from "./auth.ts";
+import {
+  type EntityMeta,
+  entities,
+  type FieldMeta,
+  isReference,
+  SERVER_MANAGED_FIELDS,
+  writableFields,
+} from "./entities.ts";
+import { evaluateWhen, refusedByModel } from "./factory.ts";
+import { harness } from "./harness.ts";
+import { type ApiResponse, HttpClient } from "./http.ts";
+import {
+  modelWorkflows,
+  refusals,
+  type StateEdge,
+  type StateMachine,
+  stateMachineFor,
+  statesOf,
+  transforms,
+} from "./model.ts";
+
+export type Row = Record<string, unknown>;
+
+/** What the application said when it would not do what the model allows. */
+export class FlowError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(what: string, response: ApiResponse<unknown>) {
+    const said = errorOf(response);
+    super(`${what}: ${response.status} ${said.code} ${said.message}`.trim());
+    this.name = "FlowError";
+    this.status = response.status;
+    this.code = said.code;
+  }
+}
+
+/** The code and the message of a refusal, wherever the answer carries them. */
+export function errorOf(response: ApiResponse<unknown>): { code: string; message: string } {
+  const body = (response.data ?? {}) as Row;
+  const nested = (body.error && typeof body.error === "object" ? body.error : {}) as Row;
+  const details = (body.details ?? nested.details ?? {}) as Row;
+  // A rule's own words come beside the general sentence, one for each rule that refused.
+  const reasons = [body.errors, details.errors, nested.errors].find(Array.isArray) ?? [];
+  return {
+    code: String(details.code ?? body.code ?? nested.code ?? ""),
+    message: [body.message ?? nested.message ?? "", ...reasons.map(String)].join(" ").trim(),
+  };
+}
+
+export const entityByTable = (table: string): EntityMeta | undefined =>
+  entities.find((entity) => entity.tableName === table);
+
+const foldState = (value: unknown) =>
+  String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+export const sameState = (a: unknown, b: unknown): boolean => foldState(a) === foldState(b);
+
+const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
+const roleSessions = new Map<string, Promise<HttpClient | null>>();
+
+/** A signed-in client for a seeded role's account; null when it cannot sign in (suite 12 owns that). */
+export function roleSession(email: string): Promise<HttpClient | null> {
+  let session = roleSessions.get(email);
+  if (!session) {
+    const client = new HttpClient();
+    session = loginShared(client, email, ROLE_PASSWORD).then(
+      () => client,
+      () => null
+    );
+    roleSessions.set(email, session);
+  }
+  return session;
+}
+
+/** A record as the model's conditions read it: numbers as numbers, whatever the API sent. */
+export function asValues(entity: EntityMeta, record: Row): Row {
+  const values: Row = { ...record };
+  for (const field of entity.fields) {
+    const value = values[field.name];
+    if (typeof value === "string" && value !== "" && /^(integer|decimal)$/.test(field.type)) {
+      values[field.name] = Number(value);
+    }
+  }
+  return values;
+}
+
+/** Whether a stored value is the one expected, in the terms of the column that holds it. */
+export function sameStored(field: FieldMeta | undefined, stored: unknown, expected: unknown): boolean {
+  const empty = (value: unknown) => value === null || value === undefined || value === "";
+  if (empty(stored) || empty(expected)) return empty(stored) && empty(expected);
+  if (field && /^(integer|decimal)$/.test(field.type)) {
+    return Math.abs(Number(stored) - Number(expected)) < 0.01;
+  }
+  if (field && /^date/.test(field.type)) {
+    const [a, b] = [new Date(String(stored)), new Date(String(expected))];
+    // A date column drops the time, and a stored time may be read in another zone.
+    return Math.abs(a.getTime() - b.getTime()) <= (field.type === "date" ? 86_400_000 : 1000);
+  }
+  if (typeof stored === "object" || typeof expected === "object") {
+    const plain = (value: unknown) => {
+      if (typeof value !== "string") return JSON.stringify(value);
+      try {
+        return JSON.stringify(JSON.parse(value));
+      } catch {
+        return JSON.stringify(value);
+      }
+    };
+    return plain(stored) === plain(expected);
+  }
+  const text = String(expected);
+  // A column of limited length keeps the start of a longer text.
+  return String(stored) === (field?.maxLength ? text.slice(0, field.maxLength) : text);
+}
+
+/** Columns a person may still change on a stored record, that hold a plain value. */
+function changeable(entity: EntityMeta): FieldMeta[] {
+  return writableFields(entity).filter(
+    (field) =>
+      field.updatable !== false && !SERVER_MANAGED_FIELDS.has(field.name) && field.type !== "json"
+  );
+}
+
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+/** Values worth trying in a column, given the conditions that read it. */
+function candidates(entity: EntityMeta, field: FieldMeta, conditions: string[], record: Row): unknown[] {
+  const text = conditions.join("\n");
+  const list: unknown[] = [];
+  if (isReference(entity, field)) {
+    // A reference is only ever emptied here; pointing one somewhere needs a real record.
+    return field.required || field.isForeignKey === false ? [] : [null];
+  }
+  if (field.enumValues?.length) list.push(...field.enumValues);
+  else if (field.type === "boolean") list.push(true, false);
+  else if (/^(integer|decimal)$/.test(field.type)) {
+    const named = [...text.matchAll(/(?<![\w.])\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
+    const others = entity.fields
+      .filter((other) => /^(integer|decimal)$/.test(other.type) && new RegExp(`\\b${other.name}\\b`).test(text))
+      .map((other) => Number(record[other.name]))
+      .filter(Number.isFinite);
+    for (const value of [0, 1, 10, 100, ...named.flatMap((n) => [n, n - 1, n + 1]), ...others]) {
+      list.push(field.type === "integer" ? Math.round(value) : value);
+    }
+  } else if (/^date/.test(field.type)) {
+    const dates = [day(-400), day(-30), day(-1), day(0), day(1), day(30), day(400)];
+    list.push(...(field.type === "date" ? dates : dates.map((value) => `${value}T09:00:00.000Z`)));
+  } else {
+    const quoted = [...text.matchAll(/(?:'([^']*)'|"([^"]*)")/g)].map((match) => match[1] ?? match[2]);
+    list.push(...quoted, "filled in", `e2e-${Date.now()}`);
+  }
+  if (!field.required) list.push(null);
+  const inBounds = (value: unknown) =>
+    typeof value !== "number" ||
+    ((field.minValue === undefined || value >= field.minValue) &&
+      (field.maxValue === undefined || value <= field.maxValue));
+  const fits = (value: unknown) =>
+    typeof value !== "string" || !field.maxLength || value.length <= field.maxLength;
+  return [...new Set(list)].filter((value) => inBounds(value) && fits(value));
+}
+
+/**
+ * The smallest change to a record that makes `accept` hold, or null when none was found.
+ *
+ * `conditions` are the texts that `accept` weighs: the columns they name are the ones
+ * tried, one at a time, then two, then many at once.
+ */
+export function solve(
+  entity: EntityMeta,
+  record: Row,
+  conditions: string[],
+  accept: (candidate: Row) => boolean,
+  keep: ReadonlySet<string> = new Set()
+): Row | null {
+  const base = asValues(entity, record);
+  if (accept(base)) return {};
+  const text = conditions.join("\n");
+  const columns = changeable(entity)
+    .filter((field) => !keep.has(field.name) && new RegExp(`\\b${field.name}\\b`).test(text))
+    .map((field) => ({ name: field.name, values: candidates(entity, field, conditions, base) }))
+    .filter((column) => column.values.length > 0);
+
+  for (const column of columns) {
+    for (const value of column.values) {
+      if (accept({ ...base, [column.name]: value })) return { [column.name]: value };
+    }
+  }
+  for (let i = 0; i < columns.length; i++) {
+    for (let j = i + 1; j < columns.length; j++) {
+      const [a, b] = [columns[i], columns[j]];
+      if (!a || !b) continue;
+      for (const left of a.values) {
+        for (const right of b.values) {
+          const patch = { [a.name]: left, [b.name]: right };
+          if (accept({ ...base, ...patch })) return patch;
+        }
+      }
+    }
+  }
+  for (let attempt = 0; attempt < 20_000 && columns.length > 2; attempt++) {
+    const patch: Row = {};
+    for (const column of columns) {
+      if (Math.random() < 0.6) {
+        patch[column.name] = column.values[Math.floor(Math.random() * column.values.length)];
+      }
+    }
+    if (accept({ ...base, ...patch })) return patch;
+  }
+  return null;
+}
+
+/** The conditions under which the model refuses a write of this table. */
+export const refusalsOf = (table: string): string[] =>
+  refusals.filter((refusal) => refusal.tableName === table).map((refusal) => refusal.when);
+
+/** The model's rules that would refuse this record, in the model's words. */
+export const refusing = (table: string, record: Row): string[] =>
+  refusalsOf(table).filter((when) => evaluateWhen(when, record) === true);
+
+/** A record as it will stand once a move has put it in `state`. */
+export function asMoved(entity: EntityMeta, machine: StateMachine, record: Row, state: string): Row {
+  const moved: Row = { ...record, [machine.statusField]: state };
+  const stamp = `${state.toLowerCase()}_at`;
+  if (entity.fields.some((field) => field.name === stamp)) moved[stamp] = new Date().toISOString();
+  return moved;
+}
+
+/**
+ * Does something in the model itself write this table's status: a workflow step or a
+ * `transform` rule? Then a record may already have moved on from where a press put it.
+ */
+export function modelMovesRecords(machine: StateMachine): boolean {
+  return (
+    transforms.some((t) => t.tableName === machine.tableName && t.column === machine.statusField) ||
+    modelWorkflows.some((workflow) =>
+      workflow.steps.some(
+        (step) =>
+          step.type === "UpdateEntity" &&
+          (step.props.entity ?? workflow.tableName) === machine.tableName &&
+          step.props.field === machine.statusField
+      )
+    )
+  );
+}
+
+export async function readRow(entity: EntityMeta, id: string): Promise<Row> {
+  const response = await harness.client.get<Row>(`/bus/${entity.route}/${id}`, { allowFailure: true });
+  if (!response.ok) throw new FlowError(`reading ${entity.name}`, response);
+  return response.data;
+}
+
+/** Whether a record is still there to be read. */
+export async function rowExists(entity: EntityMeta, id: string): Promise<boolean> {
+  return (await harness.client.get(`/bus/${entity.route}/${id}`, { allowFailure: true })).ok;
+}
+
+export async function saveRow(entity: EntityMeta, record: Row, patch: Row): Promise<Row> {
+  if (Object.keys(patch).length === 0) return record;
+  const response = await harness.client.patch<Row>(`/bus/${entity.route}/${record.id}`, patch, {
+    allowFailure: true,
+  });
+  if (!response.ok) {
+    throw new FlowError(`saving ${entity.name} with ${JSON.stringify(patch)}`, response);
+  }
+  return readRow(entity, String(record.id));
+}
+
+/** Press a button: the move along `edge`, on the version of the record in hand. */
+export function press(
+  client: HttpClient,
+  entity: EntityMeta,
+  record: Row,
+  move: { event?: string; to?: string; data?: Row }
+): Promise<ApiResponse<Row>> {
+  return client.post<Row>(`/bus/${entity.route}/${record.id}/transition`, move, {
+    allowFailure: true,
+    headers: { "If-Match": `"${record.version}"` },
+  });
+}
+
+export const moveOf = (edge: StateEdge): { event?: string; to: string } => ({
+  ...(edge.trigger ? { event: edge.trigger } : {}),
+  to: edge.to,
+});
+
+/**
+ * A new record in the first status of its flow. A save the model's own rules or workflows
+ * stop leaves it a draft with the reason on it, and that reason is what is thrown.
+ */
+export async function newRow(entity: EntityMeta, overrides: Row = {}): Promise<Row> {
+  const machine = stateMachineFor(entity.tableName);
+  let last = "no record could be created";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const payload = await harness.buildValidRecord(entity, overrides);
+    const response = await harness.client.post<Row>(`/bus/${entity.route}`, payload, {
+      allowFailure: true,
+    });
+    if (!response.ok) {
+      const said = errorOf(response);
+      last = `${response.status} ${said.code} ${said.message}`;
+      continue;
+    }
+    const id = String(response.data.id);
+    harness.track(entity.route, id);
+    const row = await readRow(entity, id);
+    if (!machine || statesOf(machine).includes(String(row[machine.statusField]))) return row;
+    last = `it stayed ${row[machine.statusField]}: ${row.doc_status_message ?? "no reason given"}`;
+  }
+  throw new Error(`${entity.name}: ${last}`);
+}
+
+/**
+ * Ready a record for a move: change what the model's rules would refuse once it is in
+ * `to`. Null when no values were found that the rules accept there.
+ */
+export async function readyFor(
+  entity: EntityMeta,
+  machine: StateMachine,
+  record: Row,
+  to: string,
+  also: { conditions: string[]; accept: (moved: Row) => boolean } = { conditions: [], accept: () => true },
+  keep: ReadonlySet<string> = new Set()
+): Promise<Row | null> {
+  const table = entity.tableName;
+  const patch = solve(
+    entity,
+    record,
+    [...refusalsOf(table), ...also.conditions],
+    (candidate) => {
+      const moved = asMoved(entity, machine, candidate, to);
+      return !refusedByModel(table, candidate) && !refusedByModel(table, moved) && also.accept(moved);
+    },
+    keep
+  );
+  return patch === null ? null : saveRow(entity, record, patch);
+}
+
+/** The arrows from one status to the nearest one that `wanted` accepts, or null. */
+export function routeTo(
+  machine: StateMachine,
+  from: string,
+  wanted: (edge: StateEdge) => boolean,
+  avoid: (edge: StateEdge) => boolean = () => false
+): StateEdge[] | null {
+  const queue: Array<{ state: string; path: StateEdge[] }> = [{ state: from, path: [] }];
+  const seen = new Set([from]);
+  while (queue.length > 0) {
+    const at = queue.shift();
+    if (!at) break;
+    for (const edge of machine.edges.filter((candidate) => candidate.from === at.state)) {
+      if (avoid(edge)) continue;
+      const path = [...at.path, edge];
+      if (wanted(edge)) return path;
+      if (!seen.has(edge.to)) {
+        seen.add(edge.to);
+        queue.push({ state: edge.to, path });
+      }
+    }
+  }
+  return null;
+}
+
+/** Walk a record, as the administrator, until it stands in `state`. */
+export async function walkTo(entity: EntityMeta, record: Row, state: string): Promise<Row> {
+  const machine = stateMachineFor(entity.tableName);
+  if (!machine) return record;
+  let row = record;
+  for (let step = 0; step < machine.edges.length + 2; step++) {
+    const at = String(row[machine.statusField]);
+    if (sameState(at, state)) return row;
+    const edge = routeTo(machine, at, (candidate) => sameState(candidate.to, state))?.[0];
+    if (!edge) throw new Error(`${entity.name}: no arrow leads from ${at} to ${state}`);
+    const ready = await readyFor(entity, machine, row, edge.to);
+    if (!ready) {
+      throw new Error(`${entity.name}: the model's rules accept no values found for ${edge.to}`);
+    }
+    if (String(ready[machine.statusField]) !== at) {
+      row = ready;
+      continue;
+    }
+    const moved = await press(harness.client, entity, ready, moveOf(edge));
+    if (!moved.ok) throw new FlowError(`${entity.name} ${edge.from} → ${edge.to}`, moved);
+    row = await readRow(entity, String(row.id));
+  }
+  throw new Error(`${entity.name}: never arrived in ${state}`);
+}

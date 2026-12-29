@@ -15,7 +15,7 @@
  */
 
 import { say } from '../../common/say';
-import { Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 
 import { getLogger } from '../../common/logging/logger.service';
 import { Kysely, sql } from 'kysely';
@@ -442,7 +442,12 @@ export class WorkflowService {
       if (runId) {
         await db
           .updateTable('sys_workflow_runs')
-          .set({ status: 'error', completed_at: new Date(), duration_ms: Date.now() - startMs } as any)
+          .set({
+            status: 'error',
+            error_details: err?.message ?? String(err),
+            completed_at: new Date(),
+            duration_ms: Date.now() - startMs,
+          } as any)
           .where('id', '=', runId)
           .execute()
           .catch(() => {});
@@ -865,7 +870,13 @@ export class WorkflowService {
       return { nodeType: 'UpdateEntity', table: targetTable, field, skipped: `no drawn edge reaches "${String(resolvedValue)}"` };
     }
     const now = new Date();
-    const changes: Record<string, unknown> = { [field]: resolvedValue, updated_at: now };
+    // The version goes up as on any save: a person with the record open is told it changed
+    // under them (409) rather than writing over what the workflow did.
+    const changes: Record<string, unknown> = {
+      [field]: resolvedValue,
+      updated_at: now,
+      version: sql`COALESCE(version, 0) + 1`,
+    };
     if (isMove) {
       // On a flow drawn over doc_status the field is the state: no phase on top.
       if (lifecycle!.column !== 'doc_status') changes.doc_status = phaseOf(lifecycle!, resolvedValue);
@@ -894,6 +905,18 @@ export class WorkflowService {
       matchedOn: `${targetField}=${String(targetValue)}`,
       rowsAffected,
     };
+  }
+
+  /**
+   * Put a record in a status for a rule's `transform`, the way an Update step does. Returns
+   * what was written, for the caller to start the workflows bound to that status; a status no
+   * arrow leads to from where the record is changes nothing.
+   */
+  async writeState(table: string, id: string, value: string, db: Kysely<any> = this.db): Promise<Record<string, unknown>[]> {
+    const field = lifecycleOf(table)?.column;
+    if (!field) return [];
+    const written = await this.executeUpdateEntity({ nodeType: 'UpdateEntity', field, value }, table, { id }, { id }, db);
+    return written ? [written] : [];
   }
 
   /** Whether a table has a column — for the `<state>_at` a move stamps when the model keeps one. */
@@ -942,13 +965,16 @@ export class WorkflowService {
     const now = new Date();
     const values: Record<string, unknown> = { created_at: now, updated_at: now };
     for (const [column, source] of entries) {
-      // Three readings, in order: the name of a value (`opportunity.id`), one
+      // Text in quotes of its own (`'open'`, as a decision table's cell is written) is that
+      // text; else three readings, in order: the name of a value (`opportunity.id`), one
       // \{{reference}} (its value, typed), and text with references in it
       // (`Commission \{{commission}}`), which a REST body already filled in and a
       // created record wrote verbatim.
       let value: unknown = source;
       if (typeof source === 'string') {
-        if (context[source] !== undefined) value = context[source];
+        const quoted = /^'([^']*)'$/.exec(source.trim());
+        if (quoted) value = quoted[1];
+        else if (context[source] !== undefined) value = context[source];
         else if (/\{\{\s*[\w.]+\s*\}\}/.test(source)) {
           const single = this.resolveReference(source, context);
           value = single !== source ? single : this.interpolate(source, context);
@@ -964,6 +990,11 @@ export class WorkflowService {
     const initial = flow?.hasMachine ? flow.afterDraft : state?.initial;
     if (state && initial && (values[state.field] === undefined || values[state.field] === null)) {
       values[state.field] = initial;
+    }
+    // Its phase goes with the state: left at the column's default, a record a workflow opened
+    // in "planned" was a draft to every screen that reads the phase.
+    if (values.doc_status === undefined && flow) {
+      values.doc_status = flow.hasMachine ? phaseOf(flow, values[flow.column]) : 'final';
     }
 
     const inserted = await db
@@ -1439,26 +1470,50 @@ export class WorkflowService {
     return { data: rows, byTable };
   }
 
-  async retry(workflowRunId: string): Promise<void> {
+  /**
+   * Run the workflow of one recorded run again, and only that one: the others the same write
+   * started did their work, and a second run would open their records twice. A run a move
+   * started belongs to that move — while the record is not in the state, the press was undone,
+   * and it is the button that has to be pressed again.
+   */
+  async retry(workflowRunId: string): Promise<string | undefined> {
     const workflowRun = await this.db
       .selectFrom('sys_workflow_runs')
       .selectAll()
       .where('id', '=', workflowRunId)
       .executeTakeFirst();
 
-    if (!workflowRun) throw new Error(`Workflow run ${workflowRunId} not found`);
+    if (!workflowRun) throw new NotFoundException(say('workflow.workflowRunNotFound', { runId: workflowRunId }));
 
-    const entityRow = await this.db
+    const entityRow = (await this.db
       .selectFrom(workflowRun.entity_name as any)
       .selectAll()
       .where('id', '=', workflowRun.entity_id)
-      .executeTakeFirst();
+      .executeTakeFirst()) as Record<string, unknown> | undefined;
 
-    await this.runLocalWorkflows(
+    const operation = String(workflowRun.operation ?? 'UPDATE').toLowerCase();
+    const entered = /^enter:(.+)$/.exec(operation)?.[1];
+    const lifecycle = lifecycleOf(workflowRun.entity_name);
+    if (entered && lifecycle && String(entityRow?.[lifecycle.column] ?? '').toLowerCase() !== entered) {
+      throw new ConflictException(say('workflow.retryAfterMove', { workflow: workflowRun.workflow_name }));
+    }
+
+    await this.triggerByWorkflowName(
+      workflowRun.workflow_name,
       workflowRun.entity_name,
       workflowRun.entity_id,
-      workflowRun.operation.toLowerCase() as 'create' | 'update' | 'delete',
+      operation as 'create' | 'update' | 'delete',
       entityRow ?? {},
     );
+    const latest = await this.db
+      .selectFrom('sys_workflow_runs')
+      .select('id' as any)
+      .where('workflow_name', '=', workflowRun.workflow_name)
+      .where('entity_id', '=', workflowRun.entity_id)
+      .orderBy('created_at', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const newRunId = (latest as { id?: string } | undefined)?.id;
+    return newRunId === workflowRunId ? undefined : newRunId;
   }
 }

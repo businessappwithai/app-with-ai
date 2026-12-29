@@ -56,6 +56,7 @@ Opened in the **Support Case** window, on the **Support Case** tab.
 A Support Case starts at New and is final at Closed. Open the record and press one of its buttons; you see the ones you may press.
 
 - **Assigned** (assign): moves it from New to Assigned. Pressed by Support Manager.
+- **Escalated** (escalate): moves it from New to Escalated. Pressed by Support Manager.
 - **In progress** (start work): moves it from Assigned to In progress. Pressed by Support Agent, Support Manager.
 - **Waiting on customer** (request information): moves it from In progress to Waiting on customer. Pressed by Support Agent, Support Manager.
 - **In progress** (customer responded): moves it from Waiting on customer to In progress. Pressed by Support Agent, Support Manager.
@@ -68,6 +69,7 @@ A Support Case starts at New and is final at Closed. Open the record and press o
 
 ## What can refuse a change
 - Rule Case Triage, on beforeCreate (CREATE).
+- Rule Case Resolution, on beforeUpdate (UPDATE).
 When a change is refused, the application says why.
 
 ## Who may read it

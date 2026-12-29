@@ -286,6 +286,9 @@ export class FullStackGenerator {
         // dictionary the same generator wrote.
         modelEnums: this.options.modelEnums,
         compiledWorkflows: this.options.compiledWorkflows,
+        // Suite 36 starts each of these on its own entity.
+        compiledSagas: this.options.compiledSagas,
+        compiledHooks: this.options.compiledHooks,
         // The access suite drives every %%rbac rule as the role it names, so it
         // needs both the rules and the addresses the seeds gave those roles.
         compiledRbac: this.options.compiledRbac,

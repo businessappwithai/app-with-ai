@@ -761,6 +761,8 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:${{ env.BACKEND_PORT }}
           E2E_ORIGIN: http://localhost:${{ env.FRONTEND_PORT }}
+          # Suite 36 reads which hook handlers ran from what the backend logged.
+          E2E_BACKEND_LOG: ${{ github.workspace }}/run-logs/backend.log
         run: bun run.ts --no-server
 
       - name: The application's own logs, whatever happened

@@ -8,6 +8,7 @@
  * Project: {{project.name}}
  */
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -73,7 +74,7 @@ export async function login(
 }
 
 /**
- * Sign in as the administrator, reusing the session an earlier suite process
+ * Sign in — as the administrator, or as whoever is named — reusing the session an earlier suite process
  * left behind when it is still good.
  *
  * Every suite is its own process and most finish in about a second, so a fresh
@@ -83,10 +84,14 @@ export async function login(
  * with one cheap read; a dead one (a suite that signs out ends it) is replaced
  * by a real sign-in and written back.
  */
-export async function loginShared(client: HttpClient): Promise<SessionUser> {
+export async function loginShared(
+  client: HttpClient,
+  email: string = config.admin.email,
+  password: string = config.admin.password
+): Promise<SessionUser> {
   const file = join(
     tmpdir(),
-    `e2e-session-${Buffer.from(`${config.baseUrl}|${config.admin.email}`).toString("hex").slice(0, 48)}.json`
+    `e2e-session-${createHash("sha256").update(`${config.baseUrl}|${email}`).digest("hex").slice(0, 48)}.json`
   );
   try {
     const saved = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
@@ -100,7 +105,7 @@ export async function loginShared(client: HttpClient): Promise<SessionUser> {
     // No cache, or an unreadable one: sign in below.
   }
   client.jar.clear();
-  const user = await login(client);
+  const user = await login(client, email, password);
   try {
     mkdirSync(tmpdir(), { recursive: true });
     writeFileSync(file, JSON.stringify(client.jar.snapshot()), { mode: 0o600 });

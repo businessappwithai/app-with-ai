@@ -141,6 +141,24 @@ async function updateEntity(db, model, triggering, record, step, context) {
   };
 }
 
+/**
+ * What a CreateEntity step puts in a column, read as the NestJS executor reads it: text in quotes
+ * of its own is that text, then the name of a value, one {{reference}} (typed), and text with
+ * references in it.
+ */
+function fieldValue(source, context) {
+  const quoted = /^'([^']*)'$/.exec(source.trim());
+  if (quoted) return quoted[1];
+  if (context[source] !== undefined) return context[source];
+  const single = /^\s*\{\{\s*([\w.]+)\s*\}\}\s*$/.exec(source);
+  if (single) return context[single[1]] ?? null;
+  return source.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key) => {
+    const value = context[key];
+    if (value === undefined || value === null) return "";
+    return value instanceof Date ? value.toISOString() : String(value);
+  });
+}
+
 async function createEntity(db, model, step, context) {
   const props = step.props || {};
   const target = entityNamed(model, props.entity);
@@ -153,8 +171,7 @@ async function createEntity(db, model, step, context) {
   }
   const values = {};
   for (const [column, source] of Object.entries(fields)) {
-    values[column] =
-      typeof source === "string" && context[source] !== undefined ? context[source] : source;
+    values[column] = typeof source === "string" ? fieldValue(source, context) : source;
   }
   // A record a workflow creates starts in its machine's initial state, as one
   // a person creates does, unless the step names the state itself.

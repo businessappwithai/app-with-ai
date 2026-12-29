@@ -26,35 +26,22 @@ import {
   getEntity,
   harness,
   HttpClient,
-  login,
   modelAllows,
   type RoleAccount,
   roleAccounts,
+  roleSession,
   sameRole,
   scopedSalt,
   stateMachines,
 } from "../harness/index.ts";
 
-const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
 const FLOWS = Number(process.env.E2E_SEND_FLOWS ?? 4);
 const NOWHERE = "00000000-0000-4000-8000-000000000000";
 
 interface Person { id: string; name: string; email: string; roles: string[] }
 interface Pending { id: string; _received?: Array<{ from: string; role: string | null; note: string | null; at: string }>; [column: string]: unknown }
 
-const sessions = new Map<string, HttpClient | null>();
-async function sessionFor(email: string): Promise<HttpClient | null> {
-  if (!sessions.has(email)) {
-    const client = new HttpClient();
-    try {
-      await login(client, email, ROLE_PASSWORD);
-      sessions.set(email, client);
-    } catch {
-      sessions.set(email, null); // access control (12) owns sign-in failures
-    }
-  }
-  return sessions.get(email) ?? null;
-}
+const sessionFor = roleSession;
 
 const roles = roleAccounts.filter((account) => !account.isAdmin);
 const readers = (entity: EntityMeta) => roles.filter((r) => modelAllows(r, entity.route, "read"));

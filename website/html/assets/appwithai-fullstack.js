@@ -9267,6 +9267,7 @@ class CheckEngine {
   model;
   issues = [];
   sagaWrites = new Set;
+  fixedWrites = [];
   src;
   def = loadLanguageDefinition();
   validHookTypes;
@@ -10201,6 +10202,101 @@ class CheckEngine {
           hint: `Declare  %%enum ${entity.name}Status: ...  and bind it with  %%field ${entity.name}.${attr.name} enum: ${entity.name}Status. Unbound, the Application Dictionary records free text and the form accepts values the state machine cannot act on.`
         });
       }
+    }
+  }
+  checkRuleColumns() {
+    const words = new Set(["and", "or", "not", "in", "true", "false", "null", "contains"]);
+    let entity;
+    let rule = "";
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const header = text.match(/^\s*%%rule\s+(\w+)\s+on\s+(\w+)/);
+      if (header) {
+        rule = header[1] ?? "";
+        entity = this.model.entities.find((candidate) => candidate.name === header[2]);
+        continue;
+      }
+      const when = text.match(/\bwhen:\s*(.*?)(?=\s+(?:message|field|value|workflow|target):|$)/)?.[1];
+      if (!entity || !when)
+        continue;
+      const known = new Set(entity.attributes.map((attribute) => attribute.name));
+      const read = when.replace(/"[^"]*"|'[^']*'/g, " ").matchAll(/(?<![\w.])([a-z_]\w*)(?![\w(.]|\s*\()/g);
+      const missing = [...new Set([...read].map((match) => match[1] ?? ""))].filter((name) => name.includes("_") && !words.has(name) && !known.has(name) && !MANAGED_COLUMN_NAMES2.has(name));
+      if (missing.length === 0)
+        continue;
+      const owners = this.model.entities.filter((candidate) => missing.every((name) => candidate.attributes.some((attribute) => attribute.name === name)));
+      this.warn("EML520", `Rule "${rule}" on ${entity.name} reads ${missing.join(", ")}, which ${entity.name} does not have: the condition never holds.`, {
+        line: lineNo,
+        hint: owners.length ? `Move this line to a rule of its own on ${owners.slice(0, 3).map((owner) => owner.name).join(" or ")}, or add the column to ${entity.name}.` : `Use one of ${entity.name}'s columns, or add the column to it.`
+      });
+    }
+  }
+  checkFixedWrites() {
+    const key = (name) => name.replace(/^bus_/i, "").replace(/[_-]/g, "").toLowerCase();
+    const lists = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      const values = this.model.enums.find((e) => e.name === m?.[3])?.values;
+      if (m?.[1] && m[2] && values?.length)
+        lists.set(`${key(m[1])}.${m[2]}`, values);
+    }
+    const published = new Set;
+    for (const { text } of this.src.findAll(/^\s*%%(?:step|jdm-graph)\b/)) {
+      for (const match of text.matchAll(/"(?:field|key)"\s*:\s*"(\w+)"/g))
+        published.add(match[1] ?? "");
+      for (const match of text.matchAll(/\b(?:as|target|publish):\s*([\w,\s]+?)(?=\s+\w+:|\s*$)/g)) {
+        for (const name of (match[1] ?? "").split(","))
+          published.add(name.trim());
+      }
+    }
+    const writes = [...this.fixedWrites];
+    let ruled = "";
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const rule = text.match(/^\s*%%rule\s+\w+\s+on\s+(\w+)/);
+      if (rule?.[1])
+        ruled = rule[1];
+      const set = text.match(/^\s*%%action\s+(\w+)\s+transform\b.*\bfield:\s*(\w+)\s+value:\s*(.+?)(?=\s+(?:message|priority):|$)/);
+      if (!ruled || !set?.[1] || !set[2] || !set[3])
+        continue;
+      writes.push({
+        what: `%%action ${set[1]}`,
+        line: lineNo,
+        trigger: ruled,
+        entity: ruled,
+        column: set[2],
+        value: set[3]
+      });
+    }
+    const declared = new Map(this.model.entities.map((e) => [key(e.name), e]));
+    const pointsAt = (entity, column) => {
+      const attribute = entity?.attributes.find((candidate) => candidate.name === column);
+      if (!attribute?.isForeignKey || !column.endsWith("_id"))
+        return;
+      return declared.get(key(this.fkToEntityName(column)))?.name;
+    };
+    for (const { what, line, trigger, entity, column, value } of this.fixedWrites) {
+      const target = declared.get(key(entity));
+      const wanted = pointsAt(target, column);
+      const from = declared.get(key(trigger));
+      const given = value === "id" ? from?.name : pointsAt(from, value);
+      if (!target || !wanted || !given || wanted === given)
+        continue;
+      this.warn("EML519", `${what} puts the id of ${/^[AEIOU]/.test(given) ? "an" : "a"} ${given} (${value}) in ${target.name}.${column}, which names ${/^[AEIOU]/.test(wanted) ? "an" : "a"} ${wanted}: the insert is refused every time.`, {
+        line,
+        hint: `Give a column that holds the ${wanted}, or one an earlier step published with as:. If ${trigger} has none, add it, or mark ${target.name}.${column} OPTIONAL and leave it out.`
+      });
+    }
+    for (const { what, line, trigger, entity, column, value } of writes) {
+      const list = lists.get(`${key(entity)}.${column}`);
+      const text = value.trim().replace(/^(["'])(.*)\1$/, "$2");
+      if (!list || list.includes(text) || text === "null" || text.includes("{{"))
+        continue;
+      const columns = this.model.entities.find((e) => key(e.name) === key(trigger))?.attributes;
+      if (published.has(text) || columns?.some((attribute) => attribute.name === text))
+        continue;
+      this.warn("EML518", `${what} writes "${text}" into ${entity}.${column}, whose list does not have it: ${list.join(", ")}.`, {
+        line,
+        hint: `Write one of the listed values, or add ${text} to the column's %%enum. Nothing refuses it: the record would show a value no dropdown offers and no filter or rule finds.`
+      });
     }
   }
   checkFieldProperties() {
@@ -11903,6 +11999,18 @@ class CheckEngine {
       }
     }
   }
+  rulesThatDecide() {
+    const found = new Set;
+    let rule = "";
+    for (const { text } of this.src.findAll(/^\s*%%(?:rule|action|jdm-graph|decision-table)\b/)) {
+      const named = text.match(/^\s*%%rule\s+(\w+)/)?.[1];
+      if (named)
+        rule = named;
+      else if (rule)
+        found.add(rule);
+    }
+    return found;
+  }
   checkStepDirectives() {
     const stepTypes = new Map(stepNodeTypes().map((step) => [step.name, step]));
     const entitySpellings = this.entitySpellings();
@@ -11910,6 +12018,7 @@ class CheckEngine {
       ...this.model.rules.map((rule) => rule.name),
       ...this.src.findAll(/^%%rule\b/).map(({ text }) => text.match(/^%%rule\s+(\w+)/)?.[1]).filter((name) => !!name)
     ]);
+    const deciding = this.rulesThatDecide();
     for (const section of this.sagaSections()) {
       const published = new Set;
       const trigger = this.model.entities.find((candidate) => candidate.name.toLowerCase() === section.entity.toLowerCase());
@@ -11943,6 +12052,16 @@ class CheckEngine {
         if (typeName === "UpdateEntity" && has("field") && has("value")) {
           const target = (props.entity ?? section.entity).trim();
           this.sagaWrites.add(`${target}.${props.field.trim()}=${props.value.trim()}`);
+          if (!has("source")) {
+            this.fixedWrites.push({
+              what: `%%step ${nodeId}`,
+              line: lineNo,
+              trigger: section.entity,
+              entity: target,
+              column: props.field.trim(),
+              value: props.value.trim()
+            });
+          }
         }
         const missing = [];
         for (const key of contract.required ?? []) {
@@ -12014,6 +12133,18 @@ class CheckEngine {
             const parsed = JSON.parse(props.fields);
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
               named = new Set(Object.keys(parsed).map((key) => key.trim()));
+              for (const [column, value] of Object.entries(parsed)) {
+                if (typeof value !== "string")
+                  continue;
+                this.fixedWrites.push({
+                  what: `%%step ${nodeId}`,
+                  line: lineNo,
+                  trigger: section.entity,
+                  entity: entityProp,
+                  column: column.trim(),
+                  value
+                });
+              }
             }
           } catch {
             named = undefined;
@@ -12024,11 +12155,14 @@ class CheckEngine {
             return entity.name.toLowerCase() === wanted || snake === wanted;
           });
           if (named && target) {
-            const missing = target.attributes.filter((attribute) => attribute.required && attribute.isForeignKey && !attribute.isPrimaryKey && !named.has(attribute.name)).map((attribute) => attribute.name);
+            const state = stateFieldOf(target.attributes.map((attribute) => attribute.name));
+            const computed = new RegExp(`^\\s*%%field\\s+${target.name}\\.(\\w+)\\s+(?:rollup|calculated):`);
+            const unstored = new Set(this.src.findAll(computed).map(({ text }) => text.match(computed)?.[1]));
+            const missing = target.attributes.filter((attribute) => attribute.required && !attribute.isPrimaryKey && attribute.name !== state && !unstored.has(attribute.name) && !named.has(attribute.name)).map((attribute) => attribute.name);
             if (missing.length > 0) {
-              this.warn("EML514", `%%step ${nodeId} (CreateEntity ${target.name}) leaves required reference${missing.length > 1 ? "s" : ""} ${missing.join(", ")} unset, so the insert is refused.`, {
+              this.warn("EML514", `%%step ${nodeId} (CreateEntity ${target.name}) leaves required column${missing.length > 1 ? "s" : ""} ${missing.join(", ")} unset, so the insert is refused.`, {
                 line: lineNo,
-                hint: `Add ${missing.map((name) => `"${name}"`).join(", ")} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`
+                hint: `Add ${missing.map((name) => `"${name}"`).join(", ")} to fields (a column of the triggering record, text with {{column}} in it, a fixed value, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`
               });
             }
           }
@@ -12065,6 +12199,11 @@ class CheckEngine {
           this.warn("EML273", `%%step ${nodeId} (Decision) names rule "${props.rule.trim()}", which the model does not declare.`, {
             line: lineNo,
             hint: "Declare it in a `kind: rules` flowchart, or author the table inline with decisionTable. A rule seeded outside the model still resolves at runtime."
+          });
+        } else if (typeName === "Decision" && has("rule") && !deciding.has(props.rule.trim())) {
+          this.warn("EML273", `%%step ${nodeId} (Decision) names rule "${props.rule.trim()}", which is only a drawn flowchart: it decides nothing, and no later step gets a value from it.`, {
+            line: lineNo,
+            hint: "Give the rule a %%decision-table or %%jdm-graph line, or author the table inline in this step with decisionTable."
           });
         }
         if ((typeName === "UpdateEntity" || typeName === "DeleteEntity") && entityProp && !has("targetSource") && (props.targetField ?? "id").trim() === "id") {
@@ -12704,6 +12843,32 @@ class CheckEngine {
         });
       }
     }
+    let created;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:rule|action)\b/)) {
+      const header = text.match(/^\s*%%rule\s+(\w+)\s+on\s+(\w+)\s+event:\s*(\w+)/);
+      if (header) {
+        const [, rule = "", entity = "", event = ""] = header;
+        created = /create/i.test(event) ? { rule, entity } : undefined;
+        continue;
+      }
+      if (/^\s*%%rule\b/.test(text))
+        created = undefined;
+      const field = created && stateFields.get(created.entity);
+      const flow = this.model.workflows.find((wf) => wf.kind === "state" && wf.entity === created?.entity);
+      const when = text.match(/\bwhen:\s*(.*?)(?=\s+\w+:\s|$)/)?.[1] ?? "";
+      if (!created || !field || !flow || /\bor\b/.test(when))
+        continue;
+      const states = new Set(flow.transitions.flatMap((t) => [t.from, t.to]));
+      const wanted = when.match(new RegExp(`\\b${field}\\s*==\\s*["']([^"']*)["']`))?.[1] ?? [...states].find((state) => new RegExp(`\\b${state.toLowerCase().replace(/\W/g, "")}_at\\s*!=\\s*null`).test(when));
+      if (!wanted || wanted === "[*]" || wanted.toLowerCase() === "draft")
+        continue;
+      this.warn("EML517", `Rule "${created.rule}" runs when ${created.entity} records are created and asks for "${wanted}", a state no new record is in yet: the condition never holds.`, {
+        line: lineNo,
+        hint: `Put this line in a rule of its own with event: beforeUpdate — a button press into "${wanted}" is judged by it — or leave ${field} out of the condition if it is about the new record.`
+      });
+    }
+    this.checkFixedWrites();
+    this.checkRuleColumns();
     for (const wf of this.model.workflows) {
       if (wf.kind !== "state" || !wf.entity)
         continue;
@@ -14323,9 +14488,13 @@ var appwithai_language_default = {
       EML500: "A `kind: state` workflow bound to an entity with no status/state/stage column at all - the machine has nothing to track.",
       EML275: "error — a cross-entity UpdateEntity/DeleteEntity step whose targetField is not a column of the target entity. targetField is matched on the target table against the triggering record's id; a child reaching its parent writes targetSource: <fk column> instead.",
       EML513: "warning — a `kind: state` machine ends the diagram at its first state (`draft --> [*]` beside `[*] --> draft`). Every `x --> [*]` state is Final and a Final record is locked, so every record of the entity is locked as soon as it is saved: it can be neither edited nor deleted and moves on only by a button. Remove the `--> [*]` line; if a record may be discarded from the start state, draw a move to a state that ends the diagram instead.",
-      EML514: "warning — a `CreateEntity` step inserts exactly the columns its `fields` map names, and nothing fills a required reference (an FK not marked OPTIONAL) it leaves out. The insert is refused with a NOT NULL violation, the process fails and, when a rule starts it, so does the save that triggered it. Add the column to `fields` (a column of the triggering record, or a variable an earlier step published with `as:`), or mark it OPTIONAL in the erDiagram.",
+      EML514: "warning — a `CreateEntity` step inserts exactly the columns its `fields` map names, and nothing fills a required column (one not marked OPTIONAL) it leaves out, except the state the entity's own flow starts in. The insert is refused with a NOT NULL violation, the process fails and, with it, the button press or the save that ran it. Add the column to `fields` (a column of the triggering record, text with `{{column}}` in it, a fixed value, or a variable an earlier step published with `as:`), or mark it OPTIONAL in the erDiagram.",
       EML515: "warning — a column bound to a `%%enum` of words (`%%field E.c enum: X`) is declared integer, decimal, boolean or a date. The dictionary offers the enum's values as the column's dropdown, the database type refuses the first one chosen (400, \"a value was not valid for its column type\"), and no record of the entity can be created from its form. Declare the column string, or drop the binding if the column is a number.",
       EML516: "warning — an entity is named like a page of the generated application (`Dashboard`, `Login`, `Admin`, `Api`, `Auth`, `Index`). Each entity's list page is written to a route named after it, so the entity's grid replaces that page: `Dashboard` replaces the home dashboard that lists every category, so the application has no way to its screens. Rename the entity and the columns that point at it.",
+      EML517: 'warning — an %%action of a rule that runs on create (event: beforeCreate) asks for a state of the entity\'s flow (`status == "resolved"`, or `resolved_at != null`). A new record is judged as the draft it is saved as, so the condition never holds and what the rule refuses is accepted. Put the line in a rule with event: beforeUpdate, which a button press into that state is judged by.',
+      EML518: "warning — a fixed value a workflow step (CreateEntity `fields`, UpdateEntity `value`) or a rule's `transform` writes is not on the column's %%enum list. Nothing refuses it: the record would show a value no dropdown offers and no filter or rule finds. Write a listed value, or add this one to the %%enum.",
+      EML519: 'warning — a CreateEntity step fills a reference with the id of another kind of record (`"account_id":"asset_id"`). The foreign key refuses the insert, so the workflow fails every time it runs.',
+      EML520: "warning — the when: of an %%action reads a column the rule's entity does not have, so the condition never holds. Move the line to a rule on the entity that has the column.",
       EML509: "error — a `kind: state` machine draws a state named `final` or `error`. The record lifecycle reserves both as stored values: Final is every state the diagram ends, and Error is where a record whose Draft workflows failed goes. Compared exactly, so a `FINAL` status is an ordinary state.",
       EML511: "info — a move the state diagram draws that no %%rbac line names. It is open to anyone who may update the entity, and the administrator; reported once per machine, listing the moves, so the choice is a visible one.",
       EML512: "warning — a move rule (`<Entity>StateProgress`) or move saga (`<Entity><State>Move`) left from before action buttons: the saga only writes the state field and clears `_at` columns, the rule only starts such sagas. A button makes the move now, so they would move the record a second time. Auto-fixable: the section is removed and the `<state>_at` help rewritten (language/move-facts.ts).",
@@ -15703,7 +15872,7 @@ var appwithai_language_default = {
       EML270: "error - two steps bound to one node.",
       EML271: "error - a decision table with no rows, or that is not JSON.",
       EML272: "error - a decision table row that leaves an output empty.",
-      EML273: "warning - a Decision step naming a rule the model does not declare.",
+      EML273: "warning - a Decision step naming a rule the model does not declare, or one that is only a drawn flowchart and so decides nothing.",
       EML274: "error - a step with properties and no type:.",
       EML280: "error - a %%action line that does not parse.",
       EML281: "error - an action type that does not exist.",
@@ -23561,14 +23730,14 @@ var log_spec_default = {
       channel: "hooks",
       level: "debug",
       message: "Lifecycle hook executed",
-      fields: ["entity", "event", "handler", "durationMs"]
+      fields: ["entity", "hook", "handler", "durationMs"]
     },
     {
       id: "hooks.failed",
       channel: "hooks",
       level: "error",
       message: "Lifecycle hook failed",
-      fields: ["entity", "event", "handler", "err"]
+      fields: ["entity", "hook", "handler", "err"]
     },
     {
       id: "entity.created",
@@ -26081,14 +26250,16 @@ export interface LifecycleMove extends LifecycleEdge {
 
 /**
  * Every move out of a value: the drawn edges, and Reopen from a locked end state
- * back to Draft unless the diagram draws its own way out of that state.
+ * back to Draft, unless the diagram draws its own \`reopen\` out of that state: two moves of
+ * one name are two buttons a request cannot tell apart, and neither could be pressed.
  */
 export function movesFrom(lifecycle: Lifecycle, value: unknown): LifecycleMove[] {
   const from = value == null ? '' : String(value);
   const moves: LifecycleMove[] = lifecycle.edges
     .filter((edge) => edge.from === from)
     .map((edge) => ({ ...edge, kind: 'move' as const }));
-  if (isLocked(lifecycle, from) && !moves.some((move) => move.to === lifecycle.draft)) {
+  const drawn = moves.some((move) => move.to === lifecycle.draft || move.event === REOPEN_EVENT);
+  if (isLocked(lifecycle, from) && !drawn) {
     moves.push({ from, to: lifecycle.draft, event: REOPEN_EVENT, label: 'Reopen', kind: 'reopen' });
   }
   return moves;
@@ -26941,6 +27112,7 @@ ${keyFn}` + `export const ENTITY_HOOKS: Record<string, Record<string, Record<str
  * @generated
  */
 
+import { getLogger } from '../../common/logging/logger.service';
 import { ENTITY_HOOKS, hookKey } from './handlers';
 
 export interface HookRegistry {
@@ -26957,6 +27129,23 @@ export interface HookRegistry {
   afterRead?: Record<string, (...args: unknown[]) => unknown>;
   beforeList?: Record<string, (...args: unknown[]) => unknown>;
   afterList?: Record<string, (...args: unknown[]) => unknown>;
+}
+
+/**
+ * Run one handler and say so: \`hooks.executed\` on the hooks channel names the entity,
+ * the write and the handler. A handler that throws refuses the write, so its error goes
+ * to whoever asked for the write as it is.
+ */
+async function run(entity: string, hook: string, handler: string, hookFn: any, argument: unknown): Promise<any> {
+  const startedAt = Date.now();
+  const result = await hookFn(argument);
+  getLogger('hooks').event('hooks.executed', {
+    entity,
+    hook,
+    handler,
+    durationMs: Date.now() - startedAt,
+  });
+  return result;
 }
 
 /**
@@ -26982,7 +27171,7 @@ export async function executeBeforeCreateHooks(
   let result = data;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeCreate', hookName, hookFn, result);
   }
   return result;
 }
@@ -26999,7 +27188,7 @@ export async function executeAfterCreateHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterCreate', hookName, hookFn, data);
   }
 }
 
@@ -27016,7 +27205,7 @@ export async function executeBeforeUpdateHooks(
   let result = data;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeUpdate', hookName, hookFn, result);
   }
   return result;
 }
@@ -27033,14 +27222,14 @@ export async function executeAfterUpdateHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterUpdate', hookName, hookFn, data);
   }
 }
 
 /** The handlers bound to entering a state (\`%%workflow … kind: hook status: <state>\`). */
 function enterHooks(entity: string, type: 'beforeUpdate' | 'afterUpdate', state: string) {
   const key = \`\${type}@\${state.trim().toLowerCase().replace(/[\\s-]+/g, '_')}\`;
-  return Object.values(ENTITY_HOOKS[hookKey(entity)]?.[key] ?? {});
+  return Object.entries(ENTITY_HOOKS[hookKey(entity)]?.[key] ?? {});
 }
 
 /**
@@ -27052,8 +27241,8 @@ export async function executeBeforeEnterHooks(
   data: any
 ): Promise<any> {
   let result = data;
-  for (const hookFn of enterHooks(entity, 'beforeUpdate', state)) {
-    result = await hookFn(result);
+  for (const [hookName, hookFn] of enterHooks(entity, 'beforeUpdate', state)) {
+    result = await run(entity, \`beforeUpdate@\${state}\`, hookName, hookFn, result);
   }
   return result;
 }
@@ -27066,8 +27255,8 @@ export async function executeAfterEnterHooks(
   state: string,
   data: any
 ): Promise<void> {
-  for (const hookFn of enterHooks(entity, 'afterUpdate', state)) {
-    await hookFn(data);
+  for (const [hookName, hookFn] of enterHooks(entity, 'afterUpdate', state)) {
+    await run(entity, \`afterUpdate@\${state}\`, hookName, hookFn, data);
   }
 }
 
@@ -27083,7 +27272,7 @@ export async function executeBeforeDeleteHooks(
 
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    const result = await hookFn(id);
+    const result = await run(entity, 'beforeDelete', hookName, hookFn, id);
     if (result === false) return false;
   }
   return true;
@@ -27101,7 +27290,7 @@ export async function executeAfterDeleteHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterDelete', hookName, hookFn, data);
   }
 }
 
@@ -27118,7 +27307,7 @@ export async function executeBeforeReadHooks(
   let result = params;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeRead', hookName, hookFn, result);
   }
   return result;
 }
@@ -27135,7 +27324,7 @@ export async function executeAfterReadHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterRead', hookName, hookFn, data);
   }
 }
 
@@ -27147,12 +27336,14 @@ export async function executeBeforeListHooks(
   params: any
 ): Promise<any> {
   const hooks = getHooks(entity);
-  const beforeHooks = hooks.beforeList || {};
 
+  // \`beforeQuery\` is the query itself — the one place a list can be narrowed — so it has
+  // the last word on what \`beforeList\` left.
   let result = params;
-  for (const hookName of Object.keys(beforeHooks)) {
-    const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+  for (const hook of ['beforeList', 'beforeQuery'] as const) {
+    for (const [hookName, hookFn] of Object.entries(hooks[hook] ?? {})) {
+      result = await run(entity, hook, hookName, hookFn, result);
+    }
   }
   return result;
 }
@@ -27165,11 +27356,11 @@ export async function executeAfterListHooks(
   data: any[]
 ): Promise<void> {
   const hooks = getHooks(entity);
-  const afterHooks = hooks.afterList || {};
 
-  for (const hookName of Object.keys(afterHooks)) {
-    const hookFn = afterHooks[hookName];
-    await hookFn(data);
+  for (const hook of ['afterQuery', 'afterList'] as const) {
+    for (const [hookName, hookFn] of Object.entries(hooks[hook] ?? {})) {
+      await run(entity, hook, hookName, hookFn, data);
+    }
   }
 }
 
@@ -27188,7 +27379,7 @@ export async function executeCustomValidateHooks(
 
   for (const hookName of Object.keys(validators)) {
     const hookFn = validators[hookName];
-    await hookFn(data);
+    await run(entity, 'customValidate', hookName, hookFn, data);
   }
 }
 `;
@@ -29231,6 +29422,7 @@ var HARNESS_FILES = [
   "factory.ts",
   "rules.ts",
   "workflows.ts",
+  "flows.ts",
   "manifest.ts",
   "metrics.ts",
   "report.ts",
@@ -29269,6 +29461,8 @@ var SHARED_SUITES = [
   "29-app-and-reports-together.test.ts",
   "33-i18n.test.ts",
   "34-record-sends.test.ts",
+  "35-status-flows-complete.test.ts",
+  "36-model-workflows.test.ts",
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
@@ -29293,6 +29487,18 @@ function modelSizedLimits(recordTypes) {
     usersTimeoutMs: Math.max(75000, recordTypes * 1000),
     requestTimeoutMs: Math.max(30000, recordTypes * 500)
   };
+}
+function decisionRows(rule) {
+  try {
+    const graph = JSON.parse(rule.jdmContent);
+    return (graph.nodes ?? []).filter((node) => node.type === "decisionTableNode").flatMap((node) => node.content?.rules ?? []);
+  } catch {
+    return [];
+  }
+}
+function literal(cell) {
+  const text = (cell ?? "").trim();
+  return /^(['"]).*\1$/s.test(text) ? text.slice(1, -1) : text;
 }
 var EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
 
@@ -29377,48 +29583,22 @@ class BunE2ETestGenerator extends BaseGenerator {
     }));
   }
   refusals() {
-    const found = [];
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph;
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
-        continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode")
-          continue;
-        for (const row of node.content?.rules ?? []) {
-          const when = (row.i1 ?? "").trim();
-          if (row.o1 === "'prevent'" && when && when !== "true") {
-            found.push({ tableName: rule.tableName, when });
-          }
-        }
-      }
-    }
-    return found;
+    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'prevent'").map((row) => ({ tableName: rule.tableName, when: (row.i1 ?? "").trim() })).filter(({ when }) => when && when !== "true"));
+  }
+  modelActions() {
+    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'prevent'" || row.o1 === "'transform'").map((row) => ({
+      rule: rule.name,
+      tableName: rule.tableName,
+      operation: rule.operation,
+      type: literal(row.o1),
+      when: (row.i1 ?? "").trim() || "true",
+      message: literal(row.o2),
+      field: literal(row.o5),
+      value: literal(row.o6)
+    })));
   }
   transforms() {
-    const found = [];
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph;
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
-        continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode")
-          continue;
-        for (const row of node.content?.rules ?? []) {
-          const column = (row.o5 ?? "").trim().replace(/^'(.*)'$/, "$1");
-          if (row.o1 === "'transform'" && column) {
-            found.push({ tableName: rule.tableName, column });
-          }
-        }
-      }
-    }
-    return found;
+    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'transform'").map((row) => ({ tableName: rule.tableName, column: literal(row.o5) })).filter(({ column }) => column));
   }
   buildContext(entities, relationships) {
     entities = this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)));
@@ -29450,7 +29630,11 @@ class BunE2ETestGenerator extends BaseGenerator {
       })),
       refusals: this.refusals(),
       transforms: this.transforms(),
+      modelActions: this.modelActions(),
       stateMachines: this.stateMachines(entities),
+      modelWorkflows: this.modelWorkflows(entities),
+      modelHooks: this.modelHooks(entities),
+      moveGrants: this.moveGrants(entities),
       hasReporting: this.options.reportingPack !== undefined,
       hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
@@ -29573,7 +29757,7 @@ class BunE2ETestGenerator extends BaseGenerator {
         continue;
       const columns = (entity.attributes ?? []).map((attribute) => attribute.columnName ?? attribute.name);
       const statusField = stateFieldOf(columns.filter((name) => !!name)) ?? "workflow_status";
-      const edges = workflow.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]").map((t) => ({ from: t.from, to: t.to, trigger: t.trigger ?? "" }));
+      const edges = workflow.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]").map((t) => ({ from: t.from, to: t.to, trigger: normalizeEvent(t.trigger ?? "") }));
       if (edges.length === 0)
         continue;
       machines.push({
@@ -29582,10 +29766,81 @@ class BunE2ETestGenerator extends BaseGenerator {
         statusField,
         initial: workflow.initial ?? "",
         terminal: (workflow.terminal ?? []).filter((state) => !edges.some((edge) => edge.from === state)),
+        ends: workflow.terminal ?? [],
         edges
       });
     }
     return machines;
+  }
+  tableResolver(entities) {
+    const tables = new Map;
+    for (const entity of entities) {
+      const table = entity.tableName;
+      for (const name of [entity.name, entity.originalName, table, table.replace(/^bus_/, "")]) {
+        if (name)
+          tables.set(String(name).toLowerCase(), table);
+      }
+    }
+    return (entity) => tables.get(entity.trim().toLowerCase());
+  }
+  modelWorkflows(entities) {
+    const tableOf = this.tableResolver(entities);
+    const starters = new Map;
+    for (const rule of this.options.compiledRules ?? []) {
+      for (const row of decisionRows(rule)) {
+        if (row.o1 !== "'trigger-workflow'")
+          continue;
+        const workflow = literal(row.o4);
+        const list = starters.get(workflow) ?? [];
+        list.push({
+          rule: rule.name,
+          tableName: rule.tableName,
+          operation: rule.operation,
+          when: (row.i1 ?? "").trim() || "true"
+        });
+        starters.set(workflow, list);
+      }
+    }
+    return (this.options.compiledSagas ?? []).flatMap((saga) => {
+      const tableName = tableOf(saga.entity);
+      if (!tableName)
+        return [];
+      return [
+        {
+          name: saga.name,
+          tableName,
+          trigger: saga.trigger,
+          operation: saga.operation,
+          guards: saga.guards ?? [],
+          startedBy: starters.get(saga.name) ?? [],
+          steps: saga.steps.map((step) => ({
+            id: step.nodeId,
+            type: step.type,
+            label: step.label,
+            props: step.props.entity ? { ...step.props, entity: tableOf(step.props.entity) ?? step.props.entity } : step.props
+          }))
+        }
+      ];
+    });
+  }
+  modelHooks(entities) {
+    const tableOf = this.tableResolver(entities);
+    return (this.options.compiledHooks ?? []).flatMap((hook) => {
+      const tableName = tableOf(hook.entity);
+      if (!tableName)
+        return [];
+      return [{ tableName, type: hook.type, handler: hook.handler, status: hook.status ?? "" }];
+    });
+  }
+  moveGrants(entities) {
+    const tables = new Set(entities.map((entity) => entity.tableName));
+    return (this.options.compiledRbac?.transitions ?? []).filter((grant) => tables.has(grant.tableName)).flatMap((grant) => grant.edges.map((edge) => ({
+      tableName: grant.tableName,
+      event: grant.transition,
+      from: edge.from,
+      to: edge.to,
+      roles: grant.roles
+    })));
   }
   async writeRootFiles(testsDir, context) {
     for (const file of ROOT_FILES2) {
@@ -29777,6 +30032,8 @@ class FullStackGenerator {
         recordsPerEntity: this.options.recordsPerEntity,
         modelEnums: this.options.modelEnums,
         compiledWorkflows: this.options.compiledWorkflows,
+        compiledSagas: this.options.compiledSagas,
+        compiledHooks: this.options.compiledHooks,
         compiledRbac: this.options.compiledRbac,
         compiledReports: this.options.compiledReports,
         compiledRules: this.options.compiledRules,
@@ -34051,7 +34308,12 @@ function parseRuleActions(flowchart) {
   return actions;
 }
 function zenLiteral(value) {
-  return `'${value.replace(/'/g, "\\'")}'`;
+  if (!value.includes("'"))
+    return `'${value}'`;
+  return value.includes('"') ? `'${value.replace(/'/g, "’")}'` : `"${value}"`;
+}
+function transformDataLiteral(data) {
+  return zenLiteral(JSON.stringify(data).replace(/'/g, "\\u0027"));
 }
 var DECISION_TABLE_DIRECTIVE = "%%decision-table ";
 function parseDecisionTableDirective(flowchart) {
@@ -34196,7 +34458,7 @@ function withTransformData(content) {
       if (!isTransform || !target)
         return { ...row, [dataColumn.id]: row[dataColumn.id] ?? "" };
       const value = literalText(row[valueColumn.id]) ?? String(row[valueColumn.id] ?? "");
-      return { ...row, [dataColumn.id]: zenLiteral(JSON.stringify({ [target]: value })) };
+      return { ...row, [dataColumn.id]: transformDataLiteral({ [target]: value }) };
     })
   };
 }
@@ -34276,7 +34538,7 @@ function transformDataCell(action) {
   const field = (action.props.field ?? "").trim();
   if (action.type !== "transform" || !field)
     return zenLiteral("");
-  return zenLiteral(JSON.stringify({ [field]: action.props.value ?? "" }));
+  return transformDataLiteral({ [field]: action.props.value ?? "" });
 }
 function buildActionDecisionTable(ruleName, actions) {
   const cells = [

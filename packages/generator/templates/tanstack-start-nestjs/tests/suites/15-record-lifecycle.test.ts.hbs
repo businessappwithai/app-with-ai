@@ -85,11 +85,13 @@ describe("record lifecycle", () => {
         }
       });
 
-      it("starts version at 1 and moves it on update", async () => {
+      it("starts at a version and moves it on update", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
         if (!created?.id) return;
 
-        expect(created.version).toBe(1);
+        // 1, and one more for each thing a workflow of the create wrote on the record.
+        const first = Number(created.version);
+        expect(first).toBeGreaterThanOrEqual(1);
 
         const text = firstTextField(entity);
         if (!text) return;
@@ -101,7 +103,7 @@ describe("record lifecycle", () => {
         );
         if (!updated.ok) return;
 
-        expect(Number(updated.data.version)).toBeGreaterThan(1);
+        expect(Number(updated.data.version)).toBeGreaterThan(first);
       });
 
       it("deletes softly — gone from the listing, still on the row", async () => {

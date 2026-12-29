@@ -72,7 +72,7 @@ export function interpretCondition(label, columns = []) {
         ? literal
         : /^(true|false|null)$/i.test(literal)
           ? literal.toLowerCase()
-          : `'${literal.replace(/'/g, "\\'")}'`;
+          : literal.includes("'") ? `"${literal}"` : `'${literal}'`;
       return { expression: `${field} ${operator} ${value}` };
     }
   }

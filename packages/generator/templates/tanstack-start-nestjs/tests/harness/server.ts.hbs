@@ -13,6 +13,8 @@
 // whichever runtime the application it is testing runs under, and the wasm
 // stack has no Bun. Both runtimes provide this module.
 import { type ChildProcess, spawn } from "node:child_process";
+import { openSync } from "node:fs";
+import { join } from "node:path";
 import { config } from "./config.ts";
 import { sleep } from "./testing.ts";
 
@@ -95,8 +97,9 @@ export async function startServer(backendDir: string): Promise<ManagedServer | n
 
   console.log(`  ▸ Starting backend from ${backendDir}…`);
 
-  // stdout is discarded rather than piped: the backend logs every request, and
-  // an unread pipe fills its OS buffer and blocks the server mid-run. stderr is
+  // stdout goes to the project's `.backend.log`, where start.sh puts it too and suite 36
+  // reads it. Never a pipe: the backend logs every request, and an unread pipe fills its
+  // OS buffer and blocks the server mid-run. stderr is
   // piped but actively drained below for the same reason — we keep only a
   // rolling tail, which is all a startup failure needs.
   // `bun run start` under either runtime: the backend's own package.json says
@@ -112,10 +115,11 @@ export async function startServer(backendDir: string): Promise<ManagedServer | n
   // backend stops answering mid-request. Every suite after the first then times
   // out against a server that looks alive and is not. With its own group we can
   // signal the group and take the whole tree down.
+  const log = openSync(join(backendDir, "..", ".backend.log"), "a");
   const child = spawn(config.startCommand[0]!, config.startCommand.slice(1), {
     cwd: backendDir,
     detached: true,
-    stdio: ["ignore", config.verbose ? "inherit" : "ignore", "pipe"],
+    stdio: ["ignore", config.verbose ? "inherit" : log, "pipe"],
     env: {
       ...process.env,
       NODE_ENV: process.env.NODE_ENV ?? "test",

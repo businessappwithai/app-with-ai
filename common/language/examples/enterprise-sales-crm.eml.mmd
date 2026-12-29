@@ -72,8 +72,8 @@
 %%enum QualitySeverity: low, medium, high, critical
 %%enum QualityFindingStatus: open, assigned, remediating, resolved, accepted_risk
 %%enum RevenueMovementType: new, expansion, contraction, churn, reactivation
-%%enum LeadRoutingType: territory, round_robin, account_owner, manual, campaign
-%%enum RoutingOutcome: assigned, accepted, rejected, escalated
+%%enum LeadRoutingType: territory, round_robin, account_owner, manual, campaign, conversion
+%%enum RoutingOutcome: assigned, accepted, rejected, escalated, converted
 erDiagram
     Tenant {
         string id PK
@@ -3752,9 +3752,9 @@ erDiagram
     %%field LeadRoutingEvent.routed_at help: The routed at captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field LeadRoutingEvent.routed_at help: When the lead was handed over. Use the moment of assignment, not of entry, so that response minutes count from the right start. Automatic entries hold the conversion time.
     %%field LeadRoutingEvent.routing_type help: The routing type captured at the event date, retained to explain the calculation and reconcile historical reporting.
-    %%field LeadRoutingEvent.routing_type help: Territory, round robin, account owner, manual or campaign. Choose how the owner was picked, which shows whether the routing approach serves leads well. It assigns nobody.
+    %%field LeadRoutingEvent.routing_type help: Territory, round robin, account owner, manual, campaign or conversion. Choose how the owner was picked, which shows whether the routing approach serves leads well. It assigns nobody.
     %%field LeadRoutingEvent.outcome help: The outcome captured at the event date, retained to explain the calculation and reconcile historical reporting.
-    %%field LeadRoutingEvent.outcome help: Assigned, accepted, rejected or escalated. Update it as the person answers; a rejected lead needs a new routing entry for its next owner. Nothing follows from it.
+    %%field LeadRoutingEvent.outcome help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). Update it as the person answers; a rejected lead needs a new routing entry for its next owner. Nothing follows from it.
     %%field LeadRoutingEvent.response_minutes help: The response minutes captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field LeadRoutingEvent.response_minutes help: How long the owner took to respond. Enter whole minutes from routing to the first real reaction, or leave empty while none has come, rather than zero. Averages rely on it.
     %%field LeadRoutingEvent.explanation help: The explanation captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -5297,6 +5297,7 @@ stateDiagram-v2
 %%translate zh: Contacted = 已联系
 %%translate zh: Qualified = 合格
 %%translate zh: Unqualified = 未达资格
+%%translate zh: Conversion = 转化
 %%translate zh: Converted = 已转化
 %%translate zh: Call = 通话
 %%translate zh: Pending = 待定
@@ -6030,6 +6031,7 @@ stateDiagram-v2
 %%translate hi: Contacted = संपर्क किया गया
 %%translate hi: Qualified = अर्हता-प्राप्त
 %%translate hi: Unqualified = अयोग्य पाया गया
+%%translate hi: Conversion = रूपांतरण
 %%translate hi: Converted = रूपांतरित
 %%translate hi: Call = कॉल
 %%translate hi: Pending = विचाराधीन
@@ -6763,6 +6765,7 @@ stateDiagram-v2
 %%translate es: Contacted = Contactado
 %%translate es: Qualified = Cualificado
 %%translate es: Unqualified = No cualificado
+%%translate es: Conversion = Conversión
 %%translate es: Converted = Convertido
 %%translate es: Call = Llamada
 %%translate es: Pending = Por resolver
@@ -7496,6 +7499,7 @@ stateDiagram-v2
 %%translate fr: Contacted = Contacté
 %%translate fr: Qualified = Qualifié
 %%translate fr: Unqualified = Non qualifié
+%%translate fr: Conversion = Conversion
 %%translate fr: Converted = Converti
 %%translate fr: Call = Appel
 %%translate fr: Pending = En attente
@@ -8229,6 +8233,7 @@ stateDiagram-v2
 %%translate ar: Contacted = تم التواصل
 %%translate ar: Qualified = مستوفٍ للشروط
 %%translate ar: Unqualified = غير مستوفٍ للشروط
+%%translate ar: Conversion = التحويل
 %%translate ar: Converted = تم التحويل
 %%translate ar: Call = مكالمة
 %%translate ar: Pending = قيد الانتظار
@@ -25092,11 +25097,11 @@ stateDiagram-v2
 %%translate es help: Automatic entries hold the conversion time. => Las automáticas llevan la hora de conversión.
 %%translate fr help: Automatic entries hold the conversion time. => Les entrées automatiques portent l’heure de conversion.
 %%translate ar help: Automatic entries hold the conversion time. => القيود التلقائية تحمل وقت التحويل.
-%%translate zh help: Territory, round robin, account owner, manual or campaign. => 区域、轮询、客户负责人、手动或活动。
-%%translate hi help: Territory, round robin, account owner, manual or campaign. => क्षेत्र, बारी-बारी, खाता स्वामी, हाथ से या अभियान।
-%%translate es help: Territory, round robin, account owner, manual or campaign. => Territorio, por turnos, titular de la cuenta, manual o campaña.
-%%translate fr help: Territory, round robin, account owner, manual or campaign. => Territoire, tour de rôle, responsable du compte, manuel ou campagne.
-%%translate ar help: Territory, round robin, account owner, manual or campaign. => حسب المنطقة أو التناوب أو مالك الحساب أو يدويًا أو الحملة.
+%%translate zh help: Territory, round robin, account owner, manual, campaign or conversion. => 区域、轮询、客户负责人、手动、活动或转化。
+%%translate hi help: Territory, round robin, account owner, manual, campaign or conversion. => क्षेत्र, बारी-बारी, खाता स्वामी, हाथ से, अभियान या रूपांतरण।
+%%translate es help: Territory, round robin, account owner, manual, campaign or conversion. => Territorio, por turnos, titular de la cuenta, manual, campaña o conversión.
+%%translate fr help: Territory, round robin, account owner, manual, campaign or conversion. => Territoire, tour de rôle, responsable du compte, manuel, campagne ou conversion.
+%%translate ar help: Territory, round robin, account owner, manual, campaign or conversion. => حسب المنطقة أو التناوب أو مالك الحساب أو يدويًا أو الحملة أو التحويل.
 %%translate zh help: Choose how the owner was picked, which shows whether the routing approach serves leads well. => 选择负责人确定方式，便于评估分派方法是否有效。
 %%translate hi help: Choose how the owner was picked, which shows whether the routing approach serves leads well. => स्वामी कैसे चुना गया, चुनें; इससे रूटिंग तरीके का असर दिखता है।
 %%translate es help: Choose how the owner was picked, which shows whether the routing approach serves leads well. => Cómo se eligió al propietario: muestra si el método funciona.
@@ -25107,11 +25112,11 @@ stateDiagram-v2
 %%translate es help: It assigns nobody. => No asigna a nadie.
 %%translate fr help: It assigns nobody. => Il n’affecte personne.
 %%translate ar help: It assigns nobody. => لا يسند أحدًا.
-%%translate zh help: Assigned, accepted, rejected or escalated. => 已分派、已接受、已拒绝或已升级。
-%%translate hi help: Assigned, accepted, rejected or escalated. => सौंपी गई, स्वीकारी, अस्वीकार या आगे बढ़ाई।
-%%translate es help: Assigned, accepted, rejected or escalated. => Asignado, aceptado, rechazado o escalado.
-%%translate fr help: Assigned, accepted, rejected or escalated. => Affecté, accepté, rejeté ou escaladé.
-%%translate ar help: Assigned, accepted, rejected or escalated. => مُسند أو مقبول أو مرفوض أو مُصعَّد.
+%%translate zh help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). => 已分派、已接受、已拒绝、已升级或已转化（在线索成为客户时写入）。
+%%translate hi help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). => सौंपी गई, स्वीकारी, अस्वीकार, आगे बढ़ाई या रूपांतरित (जब लीड खाता बनती है तब लिखा जाता है)।
+%%translate es help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). => Asignado, aceptado, rechazado, escalado o convertido (se escribe cuando el prospecto pasa a ser una cuenta).
+%%translate fr help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). => Affecté, accepté, rejeté, escaladé ou converti (inscrit quand la piste devient un compte).
+%%translate ar help: Assigned, accepted, rejected, escalated or converted (written when the lead becomes an account). => مُسند أو مقبول أو مرفوض أو مُصعَّد أو محوَّل (يُكتب عندما يصبح العميل المحتمل حسابًا).
 %%translate zh help: Update it as the person answers; a rejected lead needs a new routing entry for its next owner. => 随对方回应更新；被拒线索需为下一位负责人新建分派记录。
 %%translate hi help: Update it as the person answers; a rejected lead needs a new routing entry for its next owner. => जवाब आने पर अद्यतन करें; अस्वीकार पर अगले स्वामी की नई प्रविष्टि बनाएँ।
 %%translate es help: Update it as the person answers; a rejected lead needs a new routing entry for its next owner. => Actualícelo al responder; si rechaza, cree otra para el siguiente.

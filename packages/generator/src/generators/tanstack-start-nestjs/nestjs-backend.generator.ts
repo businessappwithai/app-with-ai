@@ -1456,6 +1456,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
  * @generated
  */
 
+import { getLogger } from '../../common/logging/logger.service';
 import { ENTITY_HOOKS, hookKey } from './handlers';
 
 export interface HookRegistry {
@@ -1472,6 +1473,23 @@ export interface HookRegistry {
   afterRead?: Record<string, (...args: unknown[]) => unknown>;
   beforeList?: Record<string, (...args: unknown[]) => unknown>;
   afterList?: Record<string, (...args: unknown[]) => unknown>;
+}
+
+/**
+ * Run one handler and say so: \`hooks.executed\` on the hooks channel names the entity,
+ * the write and the handler. A handler that throws refuses the write, so its error goes
+ * to whoever asked for the write as it is.
+ */
+async function run(entity: string, hook: string, handler: string, hookFn: any, argument: unknown): Promise<any> {
+  const startedAt = Date.now();
+  const result = await hookFn(argument);
+  getLogger('hooks').event('hooks.executed', {
+    entity,
+    hook,
+    handler,
+    durationMs: Date.now() - startedAt,
+  });
+  return result;
 }
 
 /**
@@ -1497,7 +1515,7 @@ export async function executeBeforeCreateHooks(
   let result = data;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeCreate', hookName, hookFn, result);
   }
   return result;
 }
@@ -1514,7 +1532,7 @@ export async function executeAfterCreateHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterCreate', hookName, hookFn, data);
   }
 }
 
@@ -1531,7 +1549,7 @@ export async function executeBeforeUpdateHooks(
   let result = data;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeUpdate', hookName, hookFn, result);
   }
   return result;
 }
@@ -1548,14 +1566,14 @@ export async function executeAfterUpdateHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterUpdate', hookName, hookFn, data);
   }
 }
 
 /** The handlers bound to entering a state (\`%%workflow … kind: hook status: <state>\`). */
 function enterHooks(entity: string, type: 'beforeUpdate' | 'afterUpdate', state: string) {
   const key = \`\${type}@\${state.trim().toLowerCase().replace(/[\\s-]+/g, '_')}\`;
-  return Object.values(ENTITY_HOOKS[hookKey(entity)]?.[key] ?? {});
+  return Object.entries(ENTITY_HOOKS[hookKey(entity)]?.[key] ?? {});
 }
 
 /**
@@ -1567,8 +1585,8 @@ export async function executeBeforeEnterHooks(
   data: any
 ): Promise<any> {
   let result = data;
-  for (const hookFn of enterHooks(entity, 'beforeUpdate', state)) {
-    result = await hookFn(result);
+  for (const [hookName, hookFn] of enterHooks(entity, 'beforeUpdate', state)) {
+    result = await run(entity, \`beforeUpdate@\${state}\`, hookName, hookFn, result);
   }
   return result;
 }
@@ -1581,8 +1599,8 @@ export async function executeAfterEnterHooks(
   state: string,
   data: any
 ): Promise<void> {
-  for (const hookFn of enterHooks(entity, 'afterUpdate', state)) {
-    await hookFn(data);
+  for (const [hookName, hookFn] of enterHooks(entity, 'afterUpdate', state)) {
+    await run(entity, \`afterUpdate@\${state}\`, hookName, hookFn, data);
   }
 }
 
@@ -1598,7 +1616,7 @@ export async function executeBeforeDeleteHooks(
 
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    const result = await hookFn(id);
+    const result = await run(entity, 'beforeDelete', hookName, hookFn, id);
     if (result === false) return false;
   }
   return true;
@@ -1616,7 +1634,7 @@ export async function executeAfterDeleteHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterDelete', hookName, hookFn, data);
   }
 }
 
@@ -1633,7 +1651,7 @@ export async function executeBeforeReadHooks(
   let result = params;
   for (const hookName of Object.keys(beforeHooks)) {
     const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+    result = await run(entity, 'beforeRead', hookName, hookFn, result);
   }
   return result;
 }
@@ -1650,7 +1668,7 @@ export async function executeAfterReadHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
-    await hookFn(data);
+    await run(entity, 'afterRead', hookName, hookFn, data);
   }
 }
 
@@ -1662,12 +1680,14 @@ export async function executeBeforeListHooks(
   params: any
 ): Promise<any> {
   const hooks = getHooks(entity);
-  const beforeHooks = hooks.beforeList || {};
 
+  // \`beforeQuery\` is the query itself — the one place a list can be narrowed — so it has
+  // the last word on what \`beforeList\` left.
   let result = params;
-  for (const hookName of Object.keys(beforeHooks)) {
-    const hookFn = beforeHooks[hookName];
-    result = await hookFn(result);
+  for (const hook of ['beforeList', 'beforeQuery'] as const) {
+    for (const [hookName, hookFn] of Object.entries(hooks[hook] ?? {})) {
+      result = await run(entity, hook, hookName, hookFn, result);
+    }
   }
   return result;
 }
@@ -1680,11 +1700,11 @@ export async function executeAfterListHooks(
   data: any[]
 ): Promise<void> {
   const hooks = getHooks(entity);
-  const afterHooks = hooks.afterList || {};
 
-  for (const hookName of Object.keys(afterHooks)) {
-    const hookFn = afterHooks[hookName];
-    await hookFn(data);
+  for (const hook of ['afterQuery', 'afterList'] as const) {
+    for (const [hookName, hookFn] of Object.entries(hooks[hook] ?? {})) {
+      await run(entity, hook, hookName, hookFn, data);
+    }
   }
 }
 
@@ -1703,7 +1723,7 @@ export async function executeCustomValidateHooks(
 
   for (const hookName of Object.keys(validators)) {
     const hookFn = validators[hookName];
-    await hookFn(data);
+    await run(entity, 'customValidate', hookName, hookFn, data);
   }
 }
 `;

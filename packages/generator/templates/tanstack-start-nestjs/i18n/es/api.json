@@ -235,6 +235,7 @@
   "sys.uploadedIconMustBase64Data": "un icono subido debe ser un URI de datos en base64, p. ej. data:image/svg+xml;base64,...",
   "sys.windowHoldsNoBusinessRecords": "Esta ventana no contiene registros de negocio, así que no se puede mostrar en la aplicación móvil.",
   "sys.windowIdNotFound": "No se encontró la ventana con ID {id}",
+  "workflow.retryAfterMove": "El paso que inició \"{workflow}\" se deshizo, así que aquí no hay nada que volver a ejecutar. Abra el registro y pulse de nuevo su botón.",
   "workflow.workflowRunNotFound": "No se encontró la ejecución del flujo de trabajo {runId}",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "{entityName} ya tiene un flujo de estados: edite ese.",
   "workflowDefinitions.automationMustMermaidFlowchart": "Una automatización debe ser un diagrama de flujo mermaid",

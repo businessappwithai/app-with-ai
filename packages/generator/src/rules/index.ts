@@ -110,8 +110,14 @@ export function parseRuleActions(flowchart: string): CompiledRuleAction[] {
 }
 
 /** Quote a value for a zen decision-table output cell. */
-function zenLiteral(value: string): string {
-  return `'${value.replace(/'/g, "\\'")}'`;
+export function zenLiteral(value: string): string {
+  if (!value.includes("'")) return `'${value}'`;
+  return value.includes('"') ? `'${value.replace(/'/g, "’")}'` : `"${value}"`;
+}
+
+/** `transformData` as a cell: JSON, whose own escape carries an apostrophe past zen unchanged. */
+function transformDataLiteral(data: Record<string, unknown>): string {
+  return zenLiteral(JSON.stringify(data).replace(/'/g, "\\u0027"));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -128,7 +134,6 @@ function zenLiteral(value: string): string {
  * decides nothing.
  */
 const DECISION_TABLE_DIRECTIVE = "%%decision-table ";
-
 
 export function parseDecisionTableDirective(flowchart: string): EditorDecisionTable | null {
   const line = (flowchart ?? "")
@@ -368,7 +373,7 @@ function withTransformData<T extends TableContent>(content: T): T {
       // and a catch-all answer for none of them: the refusal and the default never fired.
       if (!isTransform || !target) return { ...row, [dataColumn.id]: row[dataColumn.id] ?? "" };
       const value = literalText(row[valueColumn.id]) ?? String(row[valueColumn.id] ?? "");
-      return { ...row, [dataColumn.id]: zenLiteral(JSON.stringify({ [target]: value })) };
+      return { ...row, [dataColumn.id]: transformDataLiteral({ [target]: value }) };
     }),
   };
 }
@@ -504,7 +509,7 @@ const RUNTIME_ACTION: Record<string, string> = {
 function transformDataCell(action: CompiledRuleAction): string {
   const field = (action.props.field ?? "").trim();
   if (action.type !== "transform" || !field) return zenLiteral("");
-  return zenLiteral(JSON.stringify({ [field]: action.props.value ?? "" }));
+  return transformDataLiteral({ [field]: action.props.value ?? "" });
 }
 
 /**
@@ -588,7 +593,6 @@ export function buildActionDecisionTable(
     ],
   };
 }
-
 
 export function compileRules(
   sections: EmlRuleSection[],

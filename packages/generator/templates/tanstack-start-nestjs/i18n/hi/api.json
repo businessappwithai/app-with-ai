@@ -231,6 +231,7 @@
   "sys.uploadedIconMustBase64Data": "अपलोड किया गया आइकन base64 data URI होना चाहिए, जैसे data:image/svg+xml;base64,...",
   "sys.windowHoldsNoBusinessRecords": "इस विंडो में कोई व्यावसायिक रिकॉर्ड नहीं है, इसलिए इसे फ़ोन ऐप में नहीं दिखाया जा सकता।",
   "sys.windowIdNotFound": "ID {id} वाली विंडो नहीं मिली",
+  "workflow.retryAfterMove": "जिस चरण ने \"{workflow}\" शुरू किया था, वह वापस ले लिया गया, इसलिए यहाँ फिर चलाने को कुछ नहीं है। रिकॉर्ड खोलें और उसका बटन दोबारा दबाएँ।",
   "workflow.workflowRunNotFound": "कार्यप्रवाह रन {runId} नहीं मिला",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "{entityName} का स्थिति प्रवाह पहले से है — उसी को संपादित करें।",
   "workflowDefinitions.automationMustMermaidFlowchart": "स्वचालन mermaid फ़्लोचार्ट होना चाहिए",

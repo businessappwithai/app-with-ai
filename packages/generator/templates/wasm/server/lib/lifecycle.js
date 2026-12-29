@@ -38,13 +38,14 @@ export function isLocked(lifecycle, value) {
   return !!lifecycle?.hasMachine && phaseOf(lifecycle, value) === "final";
 }
 
-/** Every move out of a value: the drawn edges, and Reopen from a locked end state. */
+/** Every move out of a value: the drawn edges, and Reopen from a locked end state that draws none. */
 export function movesFrom(lifecycle, value) {
   const from = value == null ? "" : String(value);
   const moves = lifecycle.edges
     .filter((edge) => edge.from === from)
     .map((edge) => ({ ...edge, kind: "move" }));
-  if (isLocked(lifecycle, from) && !moves.some((move) => move.to === lifecycle.draft)) {
+  const drawn = moves.some((move) => move.to === lifecycle.draft || move.event === REOPEN_EVENT);
+  if (isLocked(lifecycle, from) && !drawn) {
     moves.push({ from, to: lifecycle.draft, event: REOPEN_EVENT, label: "Reopen", kind: "reopen" });
   }
   return moves;

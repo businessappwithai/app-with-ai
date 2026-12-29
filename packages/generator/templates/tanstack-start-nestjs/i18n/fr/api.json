@@ -235,6 +235,7 @@
   "sys.uploadedIconMustBase64Data": "Une icône téléversée doit être une URI de données en base64, p. ex. data:image/svg+xml;base64,…",
   "sys.windowHoldsNoBusinessRecords": "Cette fenêtre ne contient aucun enregistrement métier : elle ne peut pas être affichée dans l’application mobile.",
   "sys.windowIdNotFound": "Fenêtre introuvable avec l’identifiant {id}",
+  "workflow.retryAfterMove": "L’étape qui a lancé \"{workflow}\" a été annulée : il n’y a rien à relancer ici. Ouvrez l’enregistrement et appuyez de nouveau sur son bouton.",
   "workflow.workflowRunNotFound": "Exécution de workflow {runId} introuvable",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "{entityName} a déjà un flux de statuts : modifiez celui-ci.",
   "workflowDefinitions.automationMustMermaidFlowchart": "Une automatisation doit être un organigramme Mermaid",

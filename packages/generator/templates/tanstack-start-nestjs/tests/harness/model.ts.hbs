@@ -44,6 +44,8 @@ export interface StateMachine {
   initial: string;
   /** States with no outgoing edge. */
   terminal: string[];
+  /** States the diagram sends to `[*]`: a record in one is Final and locked. */
+  ends: string[];
   /** Every edge the diagram draws, minus the `[*]` start and end markers. */
   edges: StateEdge[];
 }
@@ -127,6 +129,7 @@ export const stateMachines: StateMachine[] = [
     statusField: "{{statusField}}",
     initial: "{{initial}}",
     terminal: [{{#each terminal}}"{{this}}"{{#unless @last}}, {{/unless}}{{/each}}],
+    ends: {{{jsonInline ends}}},
     edges: [
 {{#each edges}}
       { from: "{{from}}", to: "{{to}}", trigger: "{{trigger}}" },
@@ -135,6 +138,64 @@ export const stateMachines: StateMachine[] = [
   },
 {{/each}}
 ];
+
+/** One `%%guard <field> <operator> <value>` of a workflow. */
+export interface WorkflowGuard {
+  field: string;
+  operator: string;
+  value: string;
+}
+
+export interface ModelWorkflowStep {
+  id: string;
+  type: string;
+  label: string;
+  /** The step's properties, `entity` as a table name. */
+  props: Record<string, string>;
+}
+
+/** A `%%workflow … kind: saga` of the model. */
+export interface ModelWorkflow {
+  name: string;
+  tableName: string;
+  trigger: "automatic" | "rule";
+  /** CREATE, UPDATE, DELETE, ALL, or ENTER:<state> for one bound to a status. */
+  operation: string;
+  /** Every one has to hold, or the workflow does not start. */
+  guards: WorkflowGuard[];
+  /** For `trigger: rule`: the rules that start it, and when. */
+  startedBy: Array<{ rule: string; tableName: string; operation: string; when: string }>;
+  steps: ModelWorkflowStep[];
+}
+
+export const modelWorkflows: ModelWorkflow[] = {{{json modelWorkflows}}};
+
+/** A `validation-error` or a `transform` of the model's rules, and the condition that sets it off. */
+export interface ModelAction {
+  rule: string;
+  tableName: string;
+  /** The write that judges it: CREATE, UPDATE, DELETE or ALL. */
+  operation: string;
+  /** "prevent" refuses the write; "transform" writes `value` into `field` after it. */
+  type: string;
+  when: string;
+  message: string;
+  field: string;
+  value: string;
+}
+
+export const modelActions: ModelAction[] = {{{json modelActions}}};
+
+/** A `%%hook` of the model: its handler, and the write (or the status) that runs it. */
+export interface ModelHook {
+  tableName: string;
+  type: string;
+  handler: string;
+  /** The status whose entering runs it, or "" for one that runs on every write of its type. */
+  status: string;
+}
+
+export const modelHooks: ModelHook[] = {{{json modelHooks}}};
 
 /** The state machine declared for a table, if the model declared one. */
 export function stateMachineFor(tableName: string): StateMachine | undefined {

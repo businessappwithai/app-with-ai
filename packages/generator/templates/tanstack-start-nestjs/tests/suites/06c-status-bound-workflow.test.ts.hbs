@@ -29,19 +29,19 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
 import {
-  getEntity,
+  errorOf,
   firstTextField,
+  getEntity,
   harness,
+  moveOf,
+  newRow,
+  press,
+  readRow,
+  readyFor,
+  type Row,
+  type StateEdge,
   stateMachines,
-  successorsOf,
 } from "../harness/index.ts";
-
-interface Row {
-  id?: string;
-  version?: number;
-  doc_status_message?: string | null;
-  [column: string]: unknown;
-}
 
 interface Refusal {
   statusCode?: number;
@@ -62,6 +62,7 @@ interface DefinitionRow {
 }
 
 interface RunRow {
+  id?: string;
   workflow_name?: string;
   operation?: string;
   status?: string;
@@ -103,22 +104,28 @@ describe("a workflow bound to a status", () => {
     expect(Array.isArray(stateMachines)).toBe(true);
   });
 
-  for (const machine of stateMachines.slice(0, 2)) {
+  for (const machine of stateMachines) {
     const entity = getEntity(machine.entity);
     if (!entity) continue;
 
     describe(`${machine.entity}`, () => {
       it("keeps the typing, the status and the reason when a bound workflow fails", async () => {
-        const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
-        const id = String(record.id);
-        const route = `/bus/${entity.route}/${id}`;
+        const start = await newRow(entity);
+        const id = String(start.id);
+        const at = String(start[machine.statusField]);
 
-        const read = await harness.client.get<Row>(route);
-        const at = String(read.data?.[machine.statusField] ?? "");
-        if (!at || at === "error") return;
-        const next = successorsOf(machine, at)[0];
-        if (!next) return;
+        // The first arrow out of here that the model's own rules let this record take.
+        let ready: Row | null = null;
+        let edge: StateEdge | undefined;
+        for (edge of machine.edges.filter((candidate) => candidate.from === at)) {
+          ready = await readyFor(entity, machine, start, edge.to);
+          if (ready) break;
+        }
+        if (!ready || !edge) {
+          console.log(`  not pressed: ${machine.entity} from ${at} — the model's rules accept no values found`);
+          return;
+        }
+        const next = edge.to;
 
         const name = `e2e-bound-${RUN}-${machine.entity}`;
         const created = await harness.client.post<DefinitionRow>(
@@ -126,45 +133,40 @@ describe("a workflow bound to a status", () => {
           { ...breaker(entity.name, next, name), entityName: machine.tableName },
           { allowFailure: true }
         );
-        // A model whose entity names cannot be bound this way is not the subject.
-        if (!created.ok || !created.data?.id) return;
-        const definitionId = String(created.data.id);
+        expect(created.ok, `binding a workflow to ${next}: ${errorOf(created).message}`).toBe(true);
+        const definitionId = String(created.data?.id);
 
         try {
           const text = firstTextField(entity);
-          const typed = `e2e-press-${RUN}`;
-          const version = Number(read.data?.version);
-          const refused = await harness.client.post<Refusal>(
-            `${route}/transition`,
-            { to: next, ...(text ? { data: { [text.name]: typed } } : {}) },
-            { allowFailure: true, headers: { "If-Match": `"${version}"` } }
-          );
-          // A rule of the model may refuse the move before the workflow runs (422
-          // RULE_REFUSED) — the model working, and not what is under test.
-          if (refused.status === 422 && refused.data?.details?.code !== "WORKFLOW_FAILED") return;
-          // Nor is a save the model's own rules would not accept.
-          if (refused.data?.details?.phase === "save") return;
+          const typed = `e2e-${RUN}`.slice(0, text?.maxLength ?? 200);
+          const refused = await press(harness.client, entity, ready, {
+            ...moveOf(edge),
+            ...(text ? { data: { [text.name]: typed } } : {}),
+          });
+          const told = errorOf(refused);
+          expect(refused.status, `${told.code} ${told.message}`).toBe(422);
+          const details = (refused.data as Refusal).details;
+          expect(details?.code, told.message).toBe("WORKFLOW_FAILED");
+          expect(details?.workflow).toBe(name);
 
-          expect(refused.status).toBe(422);
-          expect(refused.data?.details?.code).toBe("WORKFLOW_FAILED");
-          expect(refused.data?.details?.workflow).toBe(name);
-          expect(refused.data?.details?.phase).toBe("workflow");
-          expect(refused.data?.details?.saved).toBe(true);
-
-          const after = await harness.client.get<Row>(route);
+          const after = await readRow(entity, id);
           // The move was undone ...
-          expect(String(after.data?.[machine.statusField])).toBe(at);
-          expect(after.data?.doc_status_message).toBeTruthy();
+          expect(String(after[machine.statusField])).toBe(at);
+          expect(after.doc_status_message).toBeTruthy();
           // ... the save was not.
           if (text) {
-            expect(after.data?.[text.name]).toBe(typed);
-            expect(Number(after.data?.version)).toBe(version + 1);
-            expect(refused.data?.details?.version).toBe(version + 1);
+            // Two transactions, so the answer says which of them refused. A press that carries
+            // nothing to save is one, and there is nothing to say.
+            expect(details?.phase).toBe("workflow");
+            expect(details?.saved).toBe(true);
+            expect(after[text.name]).toBe(typed);
+            expect(Number(after.version)).toBe(Number(ready.version) + 1);
+            expect(details?.version).toBe(Number(ready.version) + 1);
           }
 
           // The failed run is in Run History, written back after the rollback.
           const runs = await harness.client.get<{ items?: RunRow[] } | RunRow[]>(
-            "/workflows/runs?limit=100",
+            `/workflows/entity/${machine.tableName}/${id}`,
             { allowFailure: true }
           );
           const listed = Array.isArray(runs.data) ? runs.data : (runs.data?.items ?? []);
@@ -174,8 +176,18 @@ describe("a workflow bound to a status", () => {
                 run.workflow_name === name &&
                 run.status === "error" &&
                 run.operation === `ENTER:${next.toUpperCase()}`
-            )
+            ),
+            `the failed run of ${name} is in Run History`
           ).toBe(true);
+
+          // Retried from there it would do a move's work without the move: the press was undone.
+          const failed = listed.find((run) => run.workflow_name === name && run.status === "error");
+          const retried = await harness.client.post<Refusal>(
+            `/workflows/runs/${String(failed?.id)}/retry`,
+            {},
+            { allowFailure: true }
+          );
+          expect(retried.status, "a retry of a move that was undone").toBe(409);
         } finally {
           await harness.client.delete(`/workflow-definitions/${definitionId}`, {
             allowFailure: true,
@@ -183,16 +195,10 @@ describe("a workflow bound to a status", () => {
         }
 
         // The cause is gone: the same press moves the record, and the reason with it.
-        const again = await harness.client.get<Row>(route);
-        const moved = await harness.client.post<Row>(
-          `${route}/transition`,
-          { to: next },
-          { allowFailure: true, headers: { "If-Match": `"${Number(again.data?.version)}"` } }
-        );
-        if (moved.status === 422) return;
-        expect(moved.status).toBe(200);
-        expect(String(moved.data?.[machine.statusField])).toBe(next);
-        expect(moved.data?.doc_status_message ?? null).toBeNull();
+        const moved = await press(harness.client, entity, await readRow(entity, id), moveOf(edge));
+        expect(moved.status, errorOf(moved).message).toBe(200);
+        expect((moved.data.lifecycle as { to?: string } | undefined)?.to).toBe(next);
+        expect(moved.data.doc_status_message ?? null).toBeNull();
       });
 
       it("refuses a binding to a state the machine does not draw", async () => {

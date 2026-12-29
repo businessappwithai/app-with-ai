@@ -2525,6 +2525,24 @@ the replace is built from the record as it stands with one field changed —
 because a payload invented by the factory has to satisfy the model's own rules
 and state machine to be accepted, and a refusal there is the model working.
 
+**Every flow and every workflow, whole.** `35-status-flows-complete` presses every arrow of every
+status flow — by the administrator and by each role `%%rbac` names, with the undrawn moves and the
+other roles refused, the log, `<state>_at` and the lock at the end checked — and
+`36-model-workflows` runs every saga, every `prevent` and `transform` row and every hook the model
+declares, on a record built for it, then holds the tables to what the steps say. What a suite could
+not set off is **printed with its reason** ("not pressed", "not set off", "not judged"): read those
+lines, they are the coverage. `harness/flows.ts` finds the values (`readyFor`), presses and reads.
+Run on the published models they found, all in the templates: a rule whose message has an apostrophe
+refused nothing (zen has no escape inside a string, so `zenLiteral` picks the other quote mark);
+a flow drawing its own `reopen` got a second one and neither could be pressed; `beforeQuery` and
+`afterQuery` never ran; a record a workflow opened stayed a Draft; a second computed column read the
+first as it was before the save; a `transform` of a status went past the flow; Retry ran every
+workflow of the write again. And models that checked clean while their workflow could never succeed:
+`EML514` (any required column), `EML273` (a rule that is only drawn), `EML517` (a create rule waiting
+for a later state), `EML518` (a value the column's list does not have), `EML519`
+(a reference filled with another entity's id), `EML520` (a rule reading a column the entity lacks). Held in this repository by
+`templates/__tests__/model-flows-and-workflows.test.ts`.
+
 Three constraints are worth knowing before adding cases:
 
 | Constraint | Why the obvious test is wrong |

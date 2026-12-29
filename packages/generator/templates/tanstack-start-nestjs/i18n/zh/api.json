@@ -227,6 +227,7 @@
   "sys.uploadedIconMustBase64Data": "上传的图标必须是 base64 数据 URI，例如 data:image/svg+xml;base64,...",
   "sys.windowHoldsNoBusinessRecords": "此窗口没有业务记录，因此无法在手机应用中显示。",
   "sys.windowIdNotFound": "未找到 ID 为 {id} 的窗口",
+  "workflow.retryAfterMove": "启动“{workflow}”的步骤已撤销，此处没有可重新运行的内容。请打开记录并再次点击其按钮。",
   "workflow.workflowRunNotFound": "未找到工作流运行 {runId}",
   "workflowDefinitions.alreadyHasStatusFlowEdit": "{entityName} 已有状态流——请编辑现有的那个。",
   "workflowDefinitions.automationMustMermaidFlowchart": "自动化流程必须是 mermaid 流程图",

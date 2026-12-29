@@ -859,14 +859,14 @@
       "channel": "hooks",
       "level": "debug",
       "message": "Lifecycle hook executed",
-      "fields": ["entity", "event", "handler", "durationMs"]
+      "fields": ["entity", "hook", "handler", "durationMs"]
     },
     {
       "id": "hooks.failed",
       "channel": "hooks",
       "level": "error",
       "message": "Lifecycle hook failed",
-      "fields": ["entity", "event", "handler", "err"]
+      "fields": ["entity", "hook", "handler", "err"]
     },
     {
       "id": "entity.created",

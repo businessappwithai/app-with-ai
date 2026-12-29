@@ -40,7 +40,7 @@ export class HookExecutor {
         }
         this.log.event('hooks.executed', {
           entity: entityName,
-          event: lifecycle,
+          hook: lifecycle,
           handler,
           durationMs: Date.now() - startedAt,
         });
@@ -51,7 +51,7 @@ export class HookExecutor {
         // hook, on which entity, at which lifecycle event.
         this.log.event('hooks.failed', {
           entity: entityName,
-          event: lifecycle,
+          hook: lifecycle,
           handler,
           err,
         });
