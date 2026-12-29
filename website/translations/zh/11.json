@@ -6,7 +6,7 @@
  "357ddcf872": "<g1>使用教育示例</g1> <g2>25 个实体——招生、学籍、教学班与课次、考勤、考核、收费、纪律和学生支持。16 个状态机、7 个 Saga 和八个角色。</g2> <g3>examples/education-management-system.eml.mmd</g3>",
  "2aaa307393": "<g1>使用机场示例</g1> <g2>23 个实体——航班及其机位和登机口、过站、行李与货物、资产与工单、安全与安保，以及从费率到发票。12 个状态机、13 条规则和 8 个角色。</g2> <g3>examples/airport-management-system.eml.mmd</g3>",
  "a5b9bad692": "<g1>使用航运示例</g1> <g2>53 个实体——报价、货运与货物、订舱、运输航段与集装箱、单证、报关、交付、发票与结算、预提和理赔。20 个状态机、37 条规则和 7 个角色。</g2> <g3>examples/shipping-management-system.eml.mmd</g3>",
- "aca9169dad": "<g1>使用制造业示例</g1> <g2>79 个实体——客户与伙伴、销售协议与预测、返利、保修与服务、工作单与返厂维修、库存、采购、发运和联网资产。16 个状态机、2 条规则和 4 个角色。</g2> <g3>examples/manufacturing-cloud-management.eml.mmd</g3>",
+ "33d7cffe07": "<g1>使用制造业示例</g1> <g2>79 个实体——客户与伙伴、销售协议与预测、返利、保修与服务、工作单与返厂维修、库存、采购、发运和联网资产。16 个状态机、6 条规则和 4 个角色。</g2> <g3>examples/manufacturing-cloud-management.eml.mmd</g3>",
  "df0e0fa975": "<g1>使用统一教育示例</g1> <g2>169 个实体——多校区机构：从咨询到校友的学习者生命周期、教务管理、学生成功、财务、宿舍、图书馆和治理。34 个状态机、17 条规则和 11 个角色。</g2> <g3>html/models/education-management-system.mmd</g3>",
  "3dcc018b95": "<g1>使用企业销售 CRM 示例</g1> <g2>110 个实体——受 Salesforce 启发的 CRM，覆盖销售、服务、营销和收入运营，带客户 360 视图。31 个状态机、5 条规则和 9 个角色。</g2> <g3>html/models/sales.mmd</g3>",
  "7ef02e06c6": "<g1>使用企业服务管理示例</g1> <g2>76 个实体——Salesforce 风格的服务组织：全渠道路由、工单与知识库、IT 事件、问题与变更、现场服务、库存与退货、劳动力和 AI 治理。47 个状态机、14 条规则和 13 个角色。</g2> <g3>html/models/service-management.mmd</g3>",

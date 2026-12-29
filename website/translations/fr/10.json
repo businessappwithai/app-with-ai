@@ -47,5 +47,5 @@
  "8087bbe6a3": "<g1>Ce chapitre a besoin du réseau et d’un navigateur permettant l’isolation inter-origines.</g1> Un WebContainer télécharge son moteur Node.js chez StackBlitz puis installe environ deux mille paquets depuis npm : la première exécution prend des minutes et non des secondes, et rien ne fonctionne hors ligne. Le chapitre 09 n’a aucune de ces exigences : pour voir vite une application en marche, commencez là.",
  "20c7c5522f": "Prêt",
  "0c95a04914": "Les mêmes modèles que propose le chapitre 09, vérifiés de la même façon.",
- "a2dc034d4c": "<g1>Utiliser l’exemple CRM</g1> <g2>Dix-sept entités, 9 règles, 37 processus, 132 restrictions d’accès.</g2> <g3>language/examples/crm.eml.mmd</g3>"
+ "c1ef9efd5a": "<g1>Utiliser l’exemple CRM</g1> <g2>Dix-sept entités, 10 règles, 37 processus, 132 restrictions d’accès.</g2> <g3>language/examples/crm.eml.mmd</g3>"
 }

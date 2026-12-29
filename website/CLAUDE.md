@@ -807,7 +807,7 @@ against the schema the generator emits by the orchestrator's `check:pack` in CI,
 no dots on purpose — the audit's *name is lower-case and hyphenated* check reads it.
 
 **The education model — `#education`.** `guide/models/education-management-system.eml.mmd` is a fee-charging
-school in 25 entities, 37 enums, 15 rules, 16 state machines, 7 sagas and 169 access restrictions across
+school in 25 entities, 37 enums, 16 rules, 16 state machines, 7 sagas and 169 access restrictions across
 eight roles, with **147 `%%report` directives** and 80 `%%dashboard` lines; 0 errors, 0 warnings, no notes, 23/23 under the audit.
 Its header comment used to say nineteen entities, five lifecycles and two sagas (the original model's
 figures); it states the current ones. The per-entity notes and narrative documents beside it upstream

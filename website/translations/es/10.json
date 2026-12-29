@@ -47,5 +47,5 @@
  "8087bbe6a3": "<g1>Este capítulo necesita red y un navegador que permita el aislamiento entre orígenes.</g1> Un WebContainer descarga su entorno Node.js de StackBlitz y luego instala unos dos mil paquetes de npm, así que la primera ejecución tarda minutos y no segundos y nada funciona sin conexión. El capítulo 09 no tiene ninguno de los dos requisitos: si quieres ver una aplicación en marcha rápido, empieza por allí.",
  "20c7c5522f": "Listo",
  "0c95a04914": "Los mismos modelos que ofrece el capítulo 09, comprobados igual.",
- "a2dc034d4c": "<g1>Usar el ejemplo de CRM</g1> <g2>Diecisiete entidades, 9 reglas, 37 procesos, 132 restricciones de acceso.</g2> <g3>language/examples/crm.eml.mmd</g3>"
+ "c1ef9efd5a": "<g1>Usar el ejemplo de CRM</g1> <g2>Diecisiete entidades, 10 reglas, 37 procesos, 132 restricciones de acceso.</g2> <g3>language/examples/crm.eml.mmd</g3>"
 }

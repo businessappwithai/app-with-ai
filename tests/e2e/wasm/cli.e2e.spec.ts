@@ -107,9 +107,9 @@ test.describe("@cli the standalone browser application", () => {
     // worth asserting: a parser that silently drops a section still writes a
     // complete-looking application.
     expect(out).toMatch(/Entities\s+17/);
-    // 9: the eight the model always had, and opportunityHandoff. A record moves by
+    // 10: caseResolution, which refuses a case resolved without notes, is the tenth. A record moves by
     // its action buttons, so no rule moves it.
-    expect(out).toMatch(/Rules\s+9/);
+    expect(out).toMatch(/Rules\s+10/);
     // 68 CRUD restrictions — the 24 entities with a `.read` directive (which is
     // how the CRM says which functional role each of its seventeen entities
     // belongs to), each now also closed for create/update/delete wherever the
