@@ -29601,7 +29601,7 @@ class BunE2ETestGenerator extends BaseGenerator {
     return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'transform'").map((row) => ({ tableName: rule.tableName, column: literal(row.o5) })).filter(({ column }) => column));
   }
   buildContext(entities, relationships) {
-    entities = this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)));
+    entities = this.withCopiedIntoUnique(this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities))));
     return {
       project: {
         name: this.options.projectName,
@@ -29772,6 +29772,34 @@ class BunE2ETestGenerator extends BaseGenerator {
     }
     return machines;
   }
+  withCopiedIntoUnique(entities) {
+    const tableOf = this.tableResolver(entities);
+    const uniqueColumns = new Set;
+    for (const entity of entities) {
+      for (const attribute of entity.attributes ?? []) {
+        if (attribute.unique)
+          uniqueColumns.add(`${entity.tableName}.${attribute.columnName}`);
+      }
+    }
+    const copied = new Set;
+    for (const saga of this.options.compiledSagas ?? []) {
+      for (const step of saga.steps) {
+        if (step.type !== "CreateEntity" || !step.props.entity)
+          continue;
+        for (const [column, source] of Object.entries(createdFields(step.props.fields))) {
+          if (!uniqueColumns.has(`${tableOf(step.props.entity)}.${column}`))
+            continue;
+          copied.add(`${tableOf(saga.entity)}.${String(source)}`);
+        }
+      }
+    }
+    if (copied.size === 0)
+      return entities;
+    return entities.map((entity) => ({
+      ...entity,
+      attributes: (entity.attributes ?? []).map((attribute) => copied.has(`${entity.tableName}.${attribute.columnName}`) ? { ...attribute, distinct: true } : attribute)
+    }));
+  }
   tableResolver(entities) {
     const tables = new Map;
     for (const entity of entities) {
@@ -29910,6 +29938,14 @@ class BunE2ETestGenerator extends BaseGenerator {
       const rules = await this.renderTemplate("suites/rules-entity.test.ts.hbs", entityContext);
       await promises.writeFile(node_path_default.join(testsDir, "suites", `05-rules.${slug}.test.ts`), rules);
     }
+  }
+}
+function createdFields(fields) {
+  try {
+    const parsed = JSON.parse(fields ?? "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
   }
 }
 function withDeclaredBounds(busEntity, entity) {

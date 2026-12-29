@@ -494,7 +494,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
     entities: BusEntity[],
     relationships: Relationship[]
   ): Record<string, unknown> {
-    entities = this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)));
+    entities = this.withCopiedIntoUnique(
+      this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)))
+    );
     return {
       project: {
         name: this.options.projectName,
@@ -750,6 +752,43 @@ export class BunE2ETestGenerator extends BaseGenerator {
     return machines;
   }
 
+  /**
+   * Mark every column a workflow copies into a unique column of the record it opens.
+   *
+   * Converting a lead opens a contact with the lead's email, and a contact's email is
+   * unique. The lead's is not, so the factory drew the same one in every run on one
+   * database and the second run's conversions were refused. The copy is a fact about
+   * the workflow, not a constraint on the column, so it is not reported as `unique`.
+   */
+  private withCopiedIntoUnique(entities: BusEntity[]): BusEntity[] {
+    const tableOf = this.tableResolver(entities);
+    const uniqueColumns = new Set<string>();
+    for (const entity of entities) {
+      for (const attribute of entity.attributes ?? []) {
+        if (attribute.unique) uniqueColumns.add(`${entity.tableName}.${attribute.columnName}`);
+      }
+    }
+    const copied = new Set<string>();
+    for (const saga of this.options.compiledSagas ?? []) {
+      for (const step of saga.steps) {
+        if (step.type !== "CreateEntity" || !step.props.entity) continue;
+        for (const [column, source] of Object.entries(createdFields(step.props.fields))) {
+          if (!uniqueColumns.has(`${tableOf(step.props.entity)}.${column}`)) continue;
+          copied.add(`${tableOf(saga.entity)}.${String(source)}`);
+        }
+      }
+    }
+    if (copied.size === 0) return entities;
+    return entities.map((entity) => ({
+      ...entity,
+      attributes: (entity.attributes ?? []).map((attribute) =>
+        copied.has(`${entity.tableName}.${attribute.columnName}`)
+          ? { ...attribute, distinct: true }
+          : attribute
+      ),
+    })) as BusEntity[];
+  }
+
   /** However a directive spells an entity, the table it is stored in. */
   private tableResolver(entities: BusEntity[]): (entity: string) => string | undefined {
     const tables = new Map<string, string>();
@@ -940,6 +979,16 @@ export class BunE2ETestGenerator extends BaseGenerator {
 }
 
 export default BunE2ETestGenerator;
+
+/** A Create step's `fields:` as column → source; one that cannot be read copies nothing. */
+function createdFields(fields: string | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(fields ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * Carry a column's declared `%%field … min:` / `max:` / `updatable: false` onto its

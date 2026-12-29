@@ -381,3 +381,27 @@ flowchart TD
     }
   }, 240_000);
 });
+
+describe("a value a workflow copies into a unique column", () => {
+  it("is marked, so that no two records of the suites share it", async () => {
+    const app = mkdtempSync(join(tmpdir(), "copied-unique-"));
+    try {
+      await generateApplication({
+        sources: model(
+          `%%step B CreateEntity entity: Note as: noteId fields: {"paper_id":"id","subject":"title"}`
+        ).replace("string subject\n", "string subject UK\n"),
+        projectName: "marks",
+        outputDir: app,
+        skipCliScaffold: true,
+        skipFrontend: true,
+        writeManifestFile: false,
+      });
+      const entities = readFileSync(join(app, "tests/harness/entities.ts"), "utf8");
+      const marked = [...entities.matchAll(/name: "(\w+)",[^{}]*?distinct: true/g)];
+      expect(marked.map((match) => match[1])).toEqual(["title"]);
+    } finally {
+      rmSync(app, { recursive: true, force: true });
+    }
+    expect(read("tests/harness/entities.ts")).not.toContain("distinct: true");
+  }, 240_000);
+});

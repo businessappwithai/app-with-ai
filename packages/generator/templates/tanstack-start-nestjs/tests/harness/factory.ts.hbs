@@ -609,7 +609,7 @@ function drawRecord(entity: EntityMeta, options: BuildOptions): Record<string, u
       record[field.name] = randomUUID();
       continue;
     }
-    record[field.name] = paired.has(field.name)
+    record[field.name] = paired.has(field.name) || field.distinct
       ? distinctValue(field, options.uniqueSalt)
       : fakeValue(field, options.uniqueSalt);
   }
