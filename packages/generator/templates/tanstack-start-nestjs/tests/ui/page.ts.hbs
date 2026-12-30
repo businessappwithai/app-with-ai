@@ -168,7 +168,11 @@ export class Page {
    * list, picked in a date box, ticked. The page hears the same events either way.
    */
   async fill(selector: string, value: string | boolean): Promise<void> {
-    await this.see(selector);
+    // A disabled box takes no focus: what is typed at it goes nowhere, and nothing says so.
+    await this.until(
+      `${selector} to be there and open to typing`,
+      `(() => { const at = document.querySelector(${js(selector)}); return at && !at.disabled && at.getClientRects().length; })()`
+    );
     const kind = await this.evaluate<string>(
       `(() => { const at = document.querySelector(${js(selector)}); at.scrollIntoView({ block: 'center' }); return at.getAttribute('role') === 'checkbox' ? 'tick' : at.tagName === 'SELECT' || /^(date|datetime-local|time)$/.test(at.type) ? 'pick' : 'type'; })()`
     );
@@ -213,11 +217,7 @@ export class Page {
 export async function signInToApp(page: Page, email = config.admin.email, password = config.admin.password): Promise<void> {
   await page.forget();
   await page.goto(`${appUrl}/auth/login`);
-  // The form answers once React has taken it over; a value typed before that is lost.
-  await page.until(
-    "the sign-in form to be ready",
-    `(() => { const at = document.querySelector('input[type="email"]'); return at && Object.keys(at).some((key) => key.startsWith('__reactProps')); })()`
-  );
+  // The form opens once React has taken it over, and `fill` waits for that.
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
   await page.click('button[type="submit"]');
