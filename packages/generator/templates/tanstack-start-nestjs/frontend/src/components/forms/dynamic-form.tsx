@@ -121,8 +121,9 @@ function getFieldIcon(sysReferenceId: number) {
   }
 }
 
-// How many referenced records a lookup reads. Without a limit the API answers its
-// default page of 20, and a dropdown could neither offer nor show a 21st record.
+// How many referenced records a list reads. Without a limit the API answers its
+// default page of 20. A table with more than this gets a search box over the list, so
+// every record can be chosen, and the one already chosen is read by its id.
 const REFERENCE_LOOKUP_LIMIT = 500;
 
 function TableReferenceViewValue({ field, id }: { field: FieldMetadata; id: string }) {
@@ -141,9 +142,13 @@ function TableReferenceViewValue({ field, id }: { field: FieldMetadata; id: stri
   const endpoint =
     field.ref_endpoint || (field.ref_table_name ? `/bus/${field.ref_table_name.replace(/^bus_/, "")}` : null);
 
+  // A /bus list is asked for this one record; another endpoint may not take the filter.
+  const params = field.ref_endpoint
+    ? { limit: REFERENCE_LOOKUP_LIMIT }
+    : { "filter.id": `in:${id}`, limit: 1 };
   const { data } = useQuery({
     queryKey: ["table-ref-view", endpoint, id],
-    queryFn: () => apiClient.get<{ data: any[] }>(endpoint!, { limit: REFERENCE_LOOKUP_LIMIT }),
+    queryFn: () => apiClient.get<{ data: any[] }>(endpoint!, params),
     enabled: !!endpoint && !!id,
   });
 
@@ -221,18 +226,42 @@ function TableReferenceField({
       ? { [field.ref_filter_param]: `equals:${filterValue}` }
       : undefined;
 
+  const listsRecords =
+    !!referencedTableName && !customEndpoint && (!field.ref_filter_param || filterValue != null);
   const { data: records, isLoading: isLoadingRecords } = useEntities<any>(
     referencedTableName || "",
     { limit: REFERENCE_LOOKUP_LIMIT, ...entityFilterParams },
-    {
-      enabled: !!referencedTableName && !customEndpoint && (!field.ref_filter_param || filterValue != null),
-    }
+    { enabled: listsRecords }
+  );
+  const total = records?.meta?.total ?? 0;
+
+  // What was typed in the search box, asked for once the typing pauses.
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const pause = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(pause);
+  }, [typed]);
+  const { data: found } = useEntities<any>(
+    referencedTableName || "",
+    { limit: REFERENCE_LOOKUP_LIMIT, ...entityFilterParams, search },
+    { enabled: listsRecords && !!search }
   );
 
   const isLoading = isLoadingCustom || isLoadingRecords;
-  const tableRecords: any[] = customEndpoint
+  const listed: any[] = customEndpoint
     ? ((customData as any)?.data ?? [])
-    : (records?.data ?? []);
+    : ((search ? found?.data : records?.data) ?? []);
+
+  // The record already chosen is always in the list, or the control would show nothing chosen.
+  const chosenId = String(fieldApi.state.value ?? "");
+  const isListed = listed.some((record) => String(record[idField]) === chosenId);
+  const { data: chosen } = useEntities<any>(
+    referencedTableName || "",
+    { "filter.id": `in:${chosenId}`, limit: 1 },
+    { enabled: listsRecords && !isLoading && idField === "id" && !!chosenId && !isListed }
+  );
+  const tableRecords: any[] = isListed ? listed : [...(chosen?.data ?? []), ...listed];
 
   if (!referencedTableName && !customEndpoint) {
     return (
@@ -251,9 +280,9 @@ function TableReferenceField({
   const currentValue = fieldApi.state.value;
   const awaitingParent = !!field.ref_filter_param && filterValue == null;
 
-  return isLoading ? (
-    <Skeleton className="h-10 w-full" />
-  ) : (
+  if (isLoading) return <Skeleton className="h-10 w-full" />;
+
+  const list = (
     <select
       id={field.column_name}
       name={field.column_name}
@@ -286,6 +315,26 @@ function TableReferenceField({
         );
       })}
     </select>
+  );
+  if (total <= REFERENCE_LOOKUP_LIMIT || isDisabled) return list;
+
+  const prompt = t("form.searchReference", { total });
+  return (
+    <div className="space-y-2">
+      <Input
+        type="search"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        // Enter in a form's text box saves the form.
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        placeholder={prompt}
+        aria-label={prompt}
+        data-testid={`reference-search-${field.column_name}`}
+      />
+      {list}
+    </div>
   );
 }
 

@@ -131,6 +131,34 @@ async function belongingTogether(entity: EntityMeta, values: Row, narrowed: Narr
   return together;
 }
 
+/**
+ * Find a record in the search box that a list with more records than it shows has. False when the
+ * record holds no text to search for: a record named after its parents only.
+ */
+async function searchedFor(page: Page, entity: EntityMeta, field: FieldMeta, id: string): Promise<boolean> {
+  const box = byTestId(`reference-search-${field.name}`);
+  expect(await page.visible(box), `${field.name} has a search box, its list being too long to hold ${id}`).toBe(true);
+  const parent = harness.resolveParentEntity(entity, field.name);
+  if (!parent) return false;
+  const record = await readRow(parent, id);
+  const words = parent.fields
+    .filter((one) => one.type === "string" && !one.enumValues?.length && !isReference(parent, one))
+    .map((one) => record[one.name])
+    .filter((word): word is string => typeof word === "string" && word.trim() !== "");
+  // The most telling first: a code or a name says more than a country.
+  words.sort((a, b) => b.length - a.length);
+  for (const word of words) {
+    await page.fill(box, word);
+    const offered = `[...document.querySelector(${JSON.stringify(control(field))}).options].some((one) => one.value === ${JSON.stringify(id)})`;
+    for (let look = 0; look < 40; look++) {
+      if (await page.evaluate<boolean>(offered)) return true;
+      await sleep(50);
+    }
+  }
+  expect(words, `${field.name}: nothing a search for ${parent.name} ${id} was given finds it`).toEqual([]);
+  return false;
+}
+
 /** Fill in the form, and say what ended up in it. */
 async function fillIn(page: Page, entity: EntityMeta, fields: FieldMeta[], values: Row): Promise<Row> {
   const entered: Row = {};
@@ -150,7 +178,7 @@ async function fillIn(page: Page, entity: EntityMeta, fields: FieldMeta[], value
       );
       if (!options.includes(String(typed))) {
         expect(isReference(entity, field), `${field.name} offers ${typed}, which the model lists`).toBe(true);
-        chosen = options[0] ?? "";
+        if (!(await searchedFor(page, entity, field, String(typed)))) chosen = options[0] ?? "";
       }
     }
     await page.fill(at, chosen);

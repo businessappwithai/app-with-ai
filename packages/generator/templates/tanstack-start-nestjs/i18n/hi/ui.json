@@ -1385,6 +1385,7 @@
   "form.required": "{requiredCount} आवश्यक",
   "form.rollup": "रोलअप",
   "form.saveRecordSee": "इसका {name} देखने के लिए यह रिकॉर्ड सहेजें।",
+  "form.searchReference": "सभी {total} रिकॉर्ड में खोजें…",
   "form.select": "{name} चुनें...",
   "form.select2": "{fieldLabel} चुनें...",
   "form.selectFirst": "पहले {refFilterSource} चुनें...",

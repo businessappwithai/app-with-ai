@@ -1404,6 +1404,7 @@
   "form.required": "{requiredCount} obligatoires",
   "form.rollup": "Cumul",
   "form.saveRecordSee": "Enregistrez cet enregistrement pour voir son élément {name}.",
+  "form.searchReference": "Rechercher parmi les {total} enregistrements…",
   "form.select": "Sélectionnez {name}…",
   "form.select2": "Sélectionnez {fieldLabel}…",
   "form.selectFirst": "Sélectionnez d’abord {refFilterSource}…",

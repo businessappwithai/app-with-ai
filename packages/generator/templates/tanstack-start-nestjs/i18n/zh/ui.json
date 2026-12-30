@@ -1366,6 +1366,7 @@
   "form.required": "{requiredCount} 项必填",
   "form.rollup": "汇总",
   "form.saveRecordSee": "保存此记录后可查看其{name}。",
+  "form.searchReference": "搜索全部 {total} 条记录…",
   "form.select": "选择{name}...",
   "form.select2": "选择{fieldLabel}...",
   "form.selectFirst": "请先选择{refFilterSource}...",

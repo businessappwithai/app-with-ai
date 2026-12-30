@@ -668,6 +668,7 @@
   "form.required": "{requiredCount} required",
   "form.rollup": "Rollup",
   "form.saveRecordSee": "Save this record to see its {name}.",
+  "form.searchReference": "Search all {total} records…",
   "form.select": "Select {name}...",
   "form.select2": "Select {fieldLabel}...",
   "form.selectFirst": "Select {refFilterSource} first...",

@@ -1404,6 +1404,7 @@
   "form.required": "{requiredCount} obligatorios",
   "form.rollup": "Acumulado",
   "form.saveRecordSee": "Guarde este registro para ver: {name}.",
+  "form.searchReference": "Buscar entre los {total} registros…",
   "form.select": "Seleccione {name}...",
   "form.select2": "Seleccione {fieldLabel}...",
   "form.selectFirst": "Seleccione primero {refFilterSource}...",

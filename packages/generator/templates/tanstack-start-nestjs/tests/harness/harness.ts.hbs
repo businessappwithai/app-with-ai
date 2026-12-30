@@ -111,7 +111,7 @@ class TestHarness {
         continue;
       }
 
-      const existing = await this.parentIdFor(fk, parent, depth + 1, distinct.has(fk.name));
+      const existing = await this.parentIdFor(entity, fk, parent, depth + 1, distinct.has(fk.name));
       if (existing) foreignKeys[fk.name] = existing;
     }
     await this.separateComparedParents(entity, foreignKeys, depth + 1);
@@ -161,7 +161,7 @@ class TestHarness {
       if (!named.has(fk.name) || !named.has(first)) continue;
       const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) continue;
-      const other = await this.parentIdFor(fk, parent, depth, true);
+      const other = await this.parentIdFor(entity, fk, parent, depth, true);
       if (other) foreignKeys[fk.name] = other;
     }
   }
@@ -187,7 +187,7 @@ class TestHarness {
         if (fk.required) foreignKeys[fk.name] = randomUUID();
         continue;
       }
-      const id = await this.parentIdFor(fk, parent, 0, distinct.has(fk.name));
+      const id = await this.parentIdFor(entity, fk, parent, 0, distinct.has(fk.name));
       if (id) foreignKeys[fk.name] = id;
     }
     await this.separateComparedParents(entity, foreignKeys, 0);
@@ -205,12 +205,16 @@ class TestHarness {
    * second record on the same parent writes the same pair and is refused too.
    */
   async parentIdFor(
+    owner: EntityMeta,
     fk: FieldMeta,
     parent: EntityMeta,
     depth: number,
     distinct = false
   ): Promise<string | null> {
     if (fk.unique || distinct) {
+      // An optional column that points at its own table (`bed_id PK FK` on BED) would need a chain
+      // of records without end: it is left empty.
+      if (parent.name === owner.name && !fk.required) return null;
       const created = await this.createWithParents(parent, {}, depth);
       const id = created?.id as string | undefined;
       return id ?? null;

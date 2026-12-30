@@ -327,7 +327,7 @@ describe("multi-step workflows triggered by rules", () => {
       // workflow create point at a parent, and two on one parent are refused by the unique index
       // (Facility.facility_id on the hospital model) — which failed the workflow, not the suite.
       const id = fk.unique
-        ? await harness.parentIdFor(fk, parent, 0)
+        ? await harness.parentIdFor(targetEntity, fk, parent, 0)
         : await harness.anyRecordId(parent);
       if (id) foreignKeys[fk.name] = id;
     }
