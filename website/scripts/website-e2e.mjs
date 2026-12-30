@@ -821,7 +821,7 @@ console.log("\n10. The deployable archive's seed handles a reference with no par
       console.log = realLog;
     }
     const seed = files["backend/seeds/03_business_data.ts"] ?? "";
-    seed.includes("fk('document_type_id', 0, true)")
+    /fk\('\w+', 'document_type_id', 0, true\)/.test(seed)
       ? ok("the seed tells fk() that document_type_id is required")
       : fail("the seed tells fk() that document_type_id is required", "the call does not carry the required flag");
     seed.includes("orphanIds")
