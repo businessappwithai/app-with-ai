@@ -23,6 +23,7 @@ import {
 import { ReceivedNote, type ReceivedSend, useReceivedDone } from "./record-send";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { newId } from "@/lib/new-id";
 import { t } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
@@ -177,7 +178,7 @@ function FilterBuilder({
     onChange([
       ...rows,
       {
-        id: crypto.randomUUID(),
+        id: newId(),
         column: f.column_name,
         operator: FILTER_OPERATORS[cat][0].value,
         value: "",

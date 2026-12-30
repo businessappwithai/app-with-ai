@@ -33,6 +33,7 @@ import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
 import { t, formatLocale } from "@/lib/translate";
+import { newId } from "@/lib/new-id";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -1115,7 +1116,7 @@ export function DynamicForm({
 
       // Auto-generate UUID for the entity PK in create mode
       if (mode === "create" && fields && !value[pkColumnName]) {
-        value[pkColumnName] = crypto.randomUUID();
+        value[pkColumnName] = newId();
       }
 
       // Zod validation
@@ -1324,7 +1325,7 @@ export function DynamicForm({
 
     // Auto-generate UUID for the entity PK in create mode
     if (mode === "create" && fields && !value[pkColumnName]) {
-      value[pkColumnName] = crypto.randomUUID();
+      value[pkColumnName] = newId();
     }
 
     // Zod validation

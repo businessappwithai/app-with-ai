@@ -58,7 +58,10 @@ describe("labels come from the i18n files", () => {
     const at = "templates/tanstack-start-nestjs/";
     expect(read(`${at}Dockerfile.hbs`)).toContain("/app/i18n ./i18n");
     expect(read(`${at}backend/Dockerfile.hbs`)).toContain("/app/i18n ./i18n");
-    expect(read(`${at}docker-compose.yml.hbs`).match(/- \.\/i18n:\/app\/i18n/g)).toHaveLength(2);
+    const compose = read(`${at}docker-compose.yml.hbs`);
+    expect(compose.match(/- \.\/i18n:\/app\/i18n$/gm)).toHaveLength(2);
+    // The test suites compare them with what is served, and never write them.
+    expect(compose.match(/- \.\/i18n:\/app\/i18n:ro$/gm)).toHaveLength(1);
     expect(read(`${at}compile.ts`)).toContain('"i18n"');
   });
 });

@@ -33,6 +33,7 @@ import { getFieldTypeColor, getFieldTypeLabel } from "@/lib/field-schema";
 import { ADRecordNav } from "./ad-record-nav";
 import { ADToolbar } from "./ad-toolbar";
 import { WindowHelpButton } from "./window-help-button";
+import { newId } from "@/lib/new-id";
 import { t, formatLocale } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
@@ -193,7 +194,7 @@ function FilterBuilder({
     onChange([
       ...rows,
       {
-        id: crypto.randomUUID(),
+        id: newId(),
         column: first.column_name,
         operator: FILTER_OPERATORS[cat][0].value,
         value: "",

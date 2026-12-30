@@ -483,6 +483,8 @@ services:
       E2E_BACKEND_LOG: ${E2E_BACKEND_LOG:-}
       E2E_APP_URL: http://frontend:{{project.frontendPort}}
     volumes:
+      # The label files, which suite 33 compares with what the application serves.
+      - ./i18n:/app/i18n:ro
       - ./reporting/reporting-pack.json:/app/reporting/reporting-pack.json:ro
       - ./test-results:/app/test-results
     depends_on:

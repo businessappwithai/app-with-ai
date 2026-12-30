@@ -49,7 +49,7 @@ interface Meta {
   }>;
 }
 
-/** Absent in the compose `e2e` image, which has the suites and not the project. */
+/** The project's own file; the compose `e2e` service mounts the folder. */
 const FILE = fileURLToPath(new URL("../../i18n/en/dictionary.json", import.meta.url));
 const onDisk = (): Record<string, Entry> | null =>
   existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf-8")) as Record<string, Entry>) : null;
