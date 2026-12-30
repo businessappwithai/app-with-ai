@@ -39,6 +39,46 @@ describe("start.sh and stop.sh", () => {
     expect(start).not.toMatch(/command -v (node|pnpm|npm)/);
   });
 
+  it("lets people sign in through the chat assistant and the phone app of a fresh checkout", () => {
+    const start = read("start.sh.hbs");
+    const part = start.slice(
+      start.indexOf("trust() {"),
+      start.indexOf("# Made again when anything")
+    );
+    const dir = mkdtempSync(join(tmpdir(), "start-"));
+    try {
+      for (const launcher of ["assistant/scripts/run-chat.ts", "mobile/run-mobile.ts"]) {
+        mkdirSync(join(dir, launcher, ".."), { recursive: true });
+        writeFileSync(join(dir, launcher), "");
+      }
+      const trusted = (env: Record<string, string> = {}) =>
+        spawnSync(
+          "bash",
+          [
+            "-c",
+            `set -euo pipefail
+          FRONTEND_PORT=4000 CHAT_PORT=4080 MOBILE_PORT=4090
+          wanted() { [ "$(printenv "$1" || true)" != off ]; }
+          setting() { printenv "$1"; }
+          ${part}
+          echo "\${CORS_ORIGIN:-none}"`,
+          ],
+          { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, ...env } }
+        ).stdout.trim();
+      const all = "http://localhost:4000,http://localhost:4080,http://localhost:4090";
+      // backend/.env is not in git, so a checkout has none.
+      expect(trusted()).toBe(all);
+      expect(trusted({ CHAT: "off", MOBILE: "off" })).toBe("none");
+      expect(trusted({ PUBLIC_ORIGIN: "https://a.example" })).toContain("4080,https://a.example,");
+      // One that is named already is not named twice.
+      mkdirSync(join(dir, "backend"));
+      writeFileSync(join(dir, "backend/.env"), `CORS_ORIGIN=${all}\n`);
+      expect(trusted()).toBe(all);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   it("asks before it deletes the data", () => {
     const stop = read("stop.sh.hbs");
     const at = ["read -r answer", '[ "$answer" = yes ]', "volumes=--volumes", "down $volumes"].map(

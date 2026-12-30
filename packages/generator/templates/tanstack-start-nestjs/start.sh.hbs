@@ -290,16 +290,27 @@ if [ -n "$testing" ]; then
   fi
 fi
 
-# The phone signs people in through the API, which accepts a sign-in only from an address
-# it trusts: this machine's phone port, and the public one when there is one.
-MOBILE_PUBLIC_ORIGIN="$(setting MOBILE_PUBLIC_ORIGIN || true)"
+# The chat assistant and the phone sign people in through the API, which accepts a sign-in only
+# from an address it trusts: this machine's port of each, and the public address when there is one.
+# Said here and not only in backend/.env, which is not in git and does not follow a changed port.
+trust() {
+  [ -n "$1" ] || return 0
+  if [ -z "${CORS_ORIGIN:-}" ]; then
+    CORS_ORIGIN="$(sed -n -E 's/^CORS_ORIGIN=//p' backend/.env 2>/dev/null | tail -n 1 || true)"
+    CORS_ORIGIN="${CORS_ORIGIN:-http://localhost:$FRONTEND_PORT}"
+  fi
+  case ",$CORS_ORIGIN," in *",$1,"*) ;; *) CORS_ORIGIN="$CORS_ORIGIN,$1" ;; esac
+  export CORS_ORIGIN
+}
+if [ -f assistant/scripts/run-chat.ts ] && wanted CHAT; then
+  trust "http://localhost:$CHAT_PORT"
+  trust "$(setting PUBLIC_ORIGIN || true)"
+fi
 with_mobile=
 if [ -f mobile/run-mobile.ts ] && wanted MOBILE; then
   with_mobile=1
-  file_cors="$(sed -n -E 's/^CORS_ORIGIN=//p' backend/.env 2>/dev/null | tail -n 1 || true)"
-  CORS_ORIGIN="${CORS_ORIGIN:-${file_cors:-http://localhost:$FRONTEND_PORT}},http://localhost:$MOBILE_PORT"
-  [ -n "$MOBILE_PUBLIC_ORIGIN" ] && CORS_ORIGIN="$CORS_ORIGIN,$MOBILE_PUBLIC_ORIGIN"
-  export CORS_ORIGIN
+  trust "http://localhost:$MOBILE_PORT"
+  trust "$(setting MOBILE_PUBLIC_ORIGIN || true)"
 fi
 
 # Made again when anything they were compiled from is newer. Before anything starts, so a

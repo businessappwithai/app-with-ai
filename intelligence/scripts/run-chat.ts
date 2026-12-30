@@ -65,8 +65,9 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  const port = file.GATEWAY_PORT ?? "4080";
-  const origin = file.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
+  // What the calling shell sets wins over the file, as in start.sh, which waits on this port.
+  const port = process.env.GATEWAY_PORT || file.GATEWAY_PORT || "4080";
+  const origin = process.env.PUBLIC_ORIGIN || file.PUBLIC_ORIGIN || `http://localhost:${port}`;
   const skills = join(project, "assistant-skills");
   const children = [
     run(compiled ? [app, "chat"] : ["bun", "server.ts"], {

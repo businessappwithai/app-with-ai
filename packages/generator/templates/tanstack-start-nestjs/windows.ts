@@ -156,14 +156,15 @@ async function start(): Promise<void> {
   const database = process.env.DATABASE_URL || backend.DATABASE_URL;
   if (!database) await fail("DATABASE_URL is not set in backend\\.env.");
   log(`database: ${database!.replace(/(:\/\/[^:/@]*):[^@]*@/, "$1:***@")}`);
-  // The phone signs people in through the API, which accepts only the addresses it trusts.
-  if (wanted("mobile/run-mobile.ts", "MOBILE")) {
-    process.env.CORS_ORIGIN = [
-      process.env.CORS_ORIGIN || backend.CORS_ORIGIN || "http://localhost:4000",
-      `http://localhost:${mobilePort}`,
-      settings.MOBILE_PUBLIC_ORIGIN,
-    ].filter(Boolean).join(",");
-  }
+  // The assistant and the phone sign people in through the API, which accepts only the addresses it trusts.
+  const chat = wanted("assistant/scripts/run-chat.ts", "CHAT");
+  const phone = wanted("mobile/run-mobile.ts", "MOBILE");
+  const trusted = [
+    ...(process.env.CORS_ORIGIN || backend.CORS_ORIGIN || "http://localhost:4000").split(","),
+    ...(chat ? [`http://localhost:${chatPort}`, settings.PUBLIC_ORIGIN] : []),
+    ...(phone ? [`http://localhost:${mobilePort}`, settings.MOBILE_PUBLIC_ORIGIN] : []),
+  ];
+  process.env.CORS_ORIGIN = [...new Set(trusted.filter(Boolean))].join(",");
 
   log("migrating the database and loading the seed data");
   const migrated = spawnSync(APP, ["migrate"], { cwd: at("backend"), stdio: "inherit", windowsHide: true });
