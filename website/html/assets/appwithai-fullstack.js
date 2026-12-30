@@ -9553,9 +9553,10 @@ class CheckEngine {
         });
       }
       if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
+        const page = entity.name.toLowerCase();
+        this.info("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${page}), so its own list is at /bus-${page}.`, {
           line: entityLine,
-          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
+          hint: `Nothing has to change. A longer name (for example Institution${entity.name}) keeps the two apart in the menu as well.`
         });
       }
       this.checkAttributes(entity, entityLine);
@@ -13139,7 +13140,16 @@ var init_checker = __esm(() => {
   AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
   AUTO_TYPE_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
   AUTO_PROP_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
-  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
+  RESERVED_PAGE_NAMES = new Set([
+    "admin",
+    "api",
+    "auth",
+    "chat",
+    "dashboard",
+    "index",
+    "login",
+    "report"
+  ]);
   SAGA_GUARD_OPERATORS = [
     "eq",
     "neq",
@@ -28683,6 +28693,20 @@ function resolveTemplateDir2(subpath) {
   console.error(`Using fallback: ${fallbackPath}`);
   return fallbackPath;
 }
+var OWN_PAGES = new Set([
+  "admin",
+  "api",
+  "auth",
+  "chat",
+  "dashboard",
+  "index",
+  "login",
+  "report"
+]);
+function entitySlug(name) {
+  const slug = kebabCase(name);
+  return OWN_PAGES.has(slug) ? `bus-${slug}` : slug;
+}
 
 class TanStackStartFrontendGenerator extends BaseGenerator {
   options;
@@ -28918,7 +28942,7 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/csv.ts"), csvContent);
     const sheetContent = await this.component("src/lib/translation-sheet.ts");
     await writeFile(join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
-    for (const file of ["logger.ts", "api-error.ts"]) {
+    for (const file of ["logger.ts", "api-error.ts", "new-id.ts"]) {
       const content = await this.component(`src/lib/${file}`);
       await writeFile(join(outputDir, "src/lib", file), content);
     }
@@ -29301,34 +29325,34 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
   }
   async generateSingleEntityRoutes(busEntity, context, outputDir) {
     const displayName = busEntity.displayName || formatDisplayName(busEntity.name);
-    const entityContext = { ...context, entity: { ...busEntity, displayName } };
+    const slug = entitySlug(busEntity.name);
+    const entityContext = { ...context, entity: { ...busEntity, displayName, slug } };
     await mkdir(join(outputDir, "src/routes"), { recursive: true });
     if (busEntity.parentEntity) {
       const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
       if (parentBus) {
-        const parentKebab = kebabCase(parentBus.name);
-        const childKebab = kebabCase(busEntity.name);
+        const parentSlug = entitySlug(parentBus.name);
         const parentContext = {
           ...entityContext,
           parentEntity: {
             ...parentBus,
-            kebab: parentKebab,
+            slug: parentSlug,
             displayName: parentBus.displayName || formatDisplayName(parentBus.name)
           }
         };
-        const listFilename = `${parentKebab}.$parentId.${childKebab}.tsx`;
+        const listFilename = `${parentSlug}.$parentId.${slug}.tsx`;
         const listContent = await this.renderTemplate("src/routes/$entity/child-index.tsx.hbs", parentContext);
         await writeFile(join(outputDir, "src/routes", listFilename), listContent);
-        const detailFilename = `${parentKebab}.$parentId.${childKebab}.$id.tsx`;
+        const detailFilename = `${parentSlug}.$parentId.${slug}.$id.tsx`;
         const detailContent = await this.renderTemplate("src/routes/$entity/child-$id.tsx.hbs", parentContext);
         await writeFile(join(outputDir, "src/routes", detailFilename), detailContent);
         return;
       }
     }
-    const listPageFilename = `${kebabCase(busEntity.name)}.tsx`;
+    const listPageFilename = `${slug}.tsx`;
     const listPageContent = await this.renderTemplate("src/routes/$entity/index.tsx.hbs", entityContext);
     await writeFile(join(outputDir, "src/routes", listPageFilename), listPageContent);
-    const detailPageFilename = `${kebabCase(busEntity.name)}.$id.tsx`;
+    const detailPageFilename = `${slug}.$id.tsx`;
     const detailPageContent = await this.renderTemplate("src/routes/$entity/$id.tsx.hbs", entityContext);
     await writeFile(join(outputDir, "src/routes", detailPageFilename), detailPageContent);
   }
@@ -29337,8 +29361,8 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const busEntities = context.entities;
     const busEntity = busEntities.find((e) => e.originalName === entity.name || e.name === entity.name) ?? busEntities[0];
     await this.generateSingleEntityRoutes(busEntity, context, outputDir);
-    const listFile = `${kebabCase(entity.name)}.tsx`;
-    const detailFile = `${kebabCase(entity.name)}.$id.tsx`;
+    const listFile = `${entitySlug(entity.name)}.tsx`;
+    const detailFile = `${entitySlug(entity.name)}.$id.tsx`;
     console.log(`  ✓ frontend/src/routes/${listFile}`);
     console.log(`  ✓ frontend/src/routes/${detailFile}`);
   }
@@ -29346,6 +29370,13 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const routesDir = join(outputDir, "src/routes");
     for (const busEntity of context.entities) {
       await this.generateSingleEntityRoutes(busEntity, context, outputDir);
+      const kebab = kebabCase(busEntity.name);
+      if (entitySlug(busEntity.name) !== kebab) {
+        for (const file of await readdir(routesDir)) {
+          if (file.startsWith(`${kebab}.$`))
+            await rm(join(routesDir, file), { force: true });
+        }
+      }
       if (busEntity.parentEntity) {
         const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
         if (parentBus) {

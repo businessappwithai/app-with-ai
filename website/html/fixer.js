@@ -3531,9 +3531,10 @@ class CheckEngine {
         });
       }
       if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
+        const page = entity.name.toLowerCase();
+        this.info("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${page}), so its own list is at /bus-${page}.`, {
           line: entityLine,
-          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
+          hint: `Nothing has to change. A longer name (for example Institution${entity.name}) keeps the two apart in the menu as well.`
         });
       }
       this.checkAttributes(entity, entityLine);
@@ -7117,7 +7118,16 @@ var init_checker = __esm(() => {
   AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
   AUTO_TYPE_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
   AUTO_PROP_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
-  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
+  RESERVED_PAGE_NAMES = new Set([
+    "admin",
+    "api",
+    "auth",
+    "chat",
+    "dashboard",
+    "index",
+    "login",
+    "report"
+  ]);
   SAGA_GUARD_OPERATORS = [
     "eq",
     "neq",

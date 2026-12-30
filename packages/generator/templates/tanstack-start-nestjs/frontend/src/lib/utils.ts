@@ -51,5 +51,12 @@ export function referenceLabel(
  * `Product` labelled "Product Catalogue" was linked to `/product-catalogue`, which is no entity.
  */
 export function entityPath(tableName: string): string {
-  return `/${tableName.replace(/^bus_/, '').replace(/_/g, '-')}`;
+  const slug = tableName.replace(/^bus_/, '').replace(/_/g, '-');
+  return OWN_PAGES.has(slug) ? `/bus-${slug}` : `/${slug}`;
 }
+
+/**
+ * Addresses this application keeps for itself, so an entity called Dashboard is at
+ * `/bus-dashboard`. The generator names the route files by the same list.
+ */
+const OWN_PAGES = new Set(['admin', 'api', 'auth', 'chat', 'dashboard', 'index', 'login', 'report']);

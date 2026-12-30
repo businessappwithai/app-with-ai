@@ -394,8 +394,17 @@ function sagaPropsFromAutomation(
   return out;
 }
 
-/** Pages the generated frontend owns, by route name. An entity may not take one. */
-const RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
+/** Pages the generated application owns, by route name: `OWN_PAGES` in the front end's generator. */
+const RESERVED_PAGE_NAMES = new Set([
+  "admin",
+  "api",
+  "auth",
+  "chat",
+  "dashboard",
+  "index",
+  "login",
+  "report",
+]);
 
 /** A literal for use inside a constructed RegExp. */
 function escapeRe(literal: string): string {
@@ -787,18 +796,16 @@ class CheckEngine {
         });
       }
 
-      // EML516: an entity named like one of the application's own pages. The generator
-      // writes each entity's list page to a route named after it, so `Dashboard` replaces the
-      // application's home dashboard (the page that shows every category) with that entity's
-      // grid, and `Login`, `Admin`, `Api` and `Auth` replace sign-in, administration and the
-      // proxy routes. The application still builds and runs; it just has no way in.
+      // EML516: an entity named like one of the application's own pages. The generator gives it
+      // an address of its own, so nothing is lost; the author is told what the address is.
       if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn(
+        const page = entity.name.toLowerCase();
+        this.info(
           "EML516",
-          `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`,
+          `Entity "${entity.name}" is named like a page of the generated application (/${page}), so its own list is at /bus-${page}.`,
           {
             line: entityLine,
-            hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`,
+            hint: `Nothing has to change. A longer name (for example Institution${entity.name}) keeps the two apart in the menu as well.`,
           }
         );
       }

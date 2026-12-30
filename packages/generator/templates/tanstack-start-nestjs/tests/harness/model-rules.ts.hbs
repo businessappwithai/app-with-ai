@@ -171,6 +171,12 @@ async function askEngine(entity: EntityMeta, action: ModelAction, id: string): P
       const record = machine ? { ...base, [machine.statusField]: state } : base;
       const patch = solve(entity, record, [action.when], (candidate) => evaluateWhen(action.when, candidate) === holds);
       if (patch) return { ...record, ...patch };
+      // The engine can be asked about a record no save would take: a required column left empty.
+      for (const field of entity.fields) {
+        if (!new RegExp(`\\b${field.name}\\b`).test(action.when)) continue;
+        const empty = { ...record, [field.name]: null };
+        if (evaluateWhen(action.when, empty) === holds) return empty;
+      }
     }
     return null;
   };

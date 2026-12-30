@@ -6,6 +6,7 @@ import type { ColumnMetadata, SysTab } from "@/hooks/use-field-metadata";
 import { useElectric } from "@/providers/electric-provider";
 import { getSysCollections, useCollectionRows } from "@/lib/sys-collections";
 import { apiClient } from "@/lib/api-client";
+import { entityPath } from "@/lib/utils";
 import { type Labels, localizeField, useLabels } from "@/lib/labels";
 
 interface BusTableMeta {
@@ -401,7 +402,7 @@ export function useBusEntityLevel(entityName: string) {
           parentField: child.parentField,
           formFields: childForm,
           gridFields: childGrid.length > 0 ? childGrid : childForm,
-          baseRoutePath: `/${child.entity.replace(/_/g, "-")}`,
+          baseRoutePath: entityPath(child.entity),
         },
       };
     })
@@ -421,7 +422,7 @@ export function useBusEntityLevel(entityName: string) {
         gridFields,
         childTabs,
         // The address is the entity's own name in kebab case, never its label.
-        baseRoutePath: `/${entityName.replace(/_/g, "-")}`,
+        baseRoutePath: entityPath(entityName),
       };
 
   return { level, isLoading, isUnknownEntity, parentInfo };

@@ -49,7 +49,7 @@ describe("labels come from the i18n files", () => {
 
   it("no address is made from a label", () => {
     expect(front("hooks/use-bus-entity-level.ts")).toContain(
-      'baseRoutePath: `/${entityName.replace(/_/g, "-")}`'
+      "baseRoutePath: entityPath(entityName)"
     );
     expect(front("routes/admin/reports.tsx")).not.toMatch(/slugifyWindowName\(/);
   });
