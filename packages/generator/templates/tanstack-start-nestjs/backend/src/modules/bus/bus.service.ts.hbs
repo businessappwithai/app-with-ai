@@ -1557,7 +1557,9 @@ export class BusService {
   async assertQueryable(entity: string, columns: string[]): Promise<void> {
     if (!columns.length) return;
     const metadata = await this.getEntityMetadata(entity);
-    const known = new Set(metadata.columns.map((c) => c.column_name));
+    // `id` is on every table, also where the model names a key of its own (`patient_id PK`) and the
+    // dictionary therefore lists no `id`: the grids look up a reference's label by it.
+    const known = new Set(['id', ...metadata.columns.map((c) => c.column_name)]);
     const unknown = columns.filter((c) => !known.has(c));
     if (unknown.length) {
       throw new BadRequestException(
