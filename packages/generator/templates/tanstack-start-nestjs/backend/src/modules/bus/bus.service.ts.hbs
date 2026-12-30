@@ -1525,6 +1525,15 @@ export class BusService {
   }
 
   /**
+   * The columns a request may name. `id` is on every table, also where the model names a key of its
+   * own (`patient_id PK`) and the dictionary therefore lists none: a new record's form sends one,
+   * and the grids look up a reference's label by it.
+   */
+  private columnNames(metadata: EntityMetadata): Set<string> {
+    return new Set(['id', ...metadata.columns.map((c) => c.column_name)]);
+  }
+
+  /**
    * Refuse a create or update body naming a key that is not one of the table's
    * real columns, before it ever reaches Kysely's `.set()` / `.values()`. A
    * column the database does not have surfaces there as a raw driver error
@@ -1536,7 +1545,7 @@ export class BusService {
    * to be a real column.
    */
   private assertKnownFields(metadata: EntityMetadata, data: Record<string, any>): void {
-    const known = new Set(metadata.columns.map((c) => c.column_name));
+    const known = this.columnNames(metadata);
     const unknown = Object.keys(data).filter((key) => !known.has(key));
     if (unknown.length) {
       throw new BadRequestException({
@@ -1557,9 +1566,7 @@ export class BusService {
   async assertQueryable(entity: string, columns: string[]): Promise<void> {
     if (!columns.length) return;
     const metadata = await this.getEntityMetadata(entity);
-    // `id` is on every table, also where the model names a key of its own (`patient_id PK`) and the
-    // dictionary therefore lists no `id`: the grids look up a reference's label by it.
-    const known = new Set(['id', ...metadata.columns.map((c) => c.column_name)]);
+    const known = this.columnNames(metadata);
     const unknown = columns.filter((c) => !known.has(c));
     if (unknown.length) {
       throw new BadRequestException(
