@@ -130,13 +130,15 @@ export function sameStored(field: FieldMeta | undefined, stored: unknown, expect
   return String(stored) === (field?.maxLength ? text.slice(0, field.maxLength) : text);
 }
 
-/** Columns a person may still change on a stored record, that hold a plain value. */
+/**
+ * Columns a person may set, that hold a plain value. What `%%field … readonly: | updatable: false`
+ * keeps from being changed is a stored record's: a new one is filled in freely.
+ */
 function changeable(entity: EntityMeta, record: Row): FieldMeta[] {
   return writableFields(entity).filter(
     (field) =>
-      // Judged on the record as it is stored: `%%field … readonly: @is_active@=N`.
-      !evaluateLogic(field.logic?.readonly, record) &&
-      field.updatable !== false && !SERVER_MANAGED_FIELDS.has(field.name) && field.type !== "json"
+      (!record.id || (!evaluateLogic(field.logic?.readonly, record) && field.updatable !== false)) &&
+      !SERVER_MANAGED_FIELDS.has(field.name) && field.type !== "json"
   );
 }
 

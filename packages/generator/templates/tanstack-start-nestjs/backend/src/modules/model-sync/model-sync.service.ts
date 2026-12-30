@@ -80,6 +80,8 @@ export class ModelSyncService {
   /** The model as generated: what a withdrawn change goes back to. */
   private readonly baselinePath = path.resolve(process.cwd(), "..", "model", "model.eml.mmd");
   private queue: Promise<unknown> = Promise.resolve();
+  /** A sync that has not begun yet: it will read whatever is saved before it does. */
+  private waiting: Promise<void> | undefined;
 
   constructor(@InjectDatabase() private readonly db: Kysely<any>) {}
 
@@ -104,7 +106,9 @@ export class ModelSyncService {
    * because the database no longer says.
    */
   async sync(options: { removed?: RemovedRow[] } = {}): Promise<void> {
-    return this.serialized(async () => {
+    if (!options.removed && this.waiting) return this.waiting;
+    const run = this.serialized(async () => {
+      if (this.waiting === run) this.waiting = undefined;
       try {
         const source = await fs.readFile(this.modelPath, "utf-8");
         const baseline = await fs.readFile(this.baselinePath, "utf-8").catch(() => undefined);
@@ -126,6 +130,8 @@ export class ModelSyncService {
         getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
       }
     });
+    if (!options.removed) this.waiting = run;
+    return run;
   }
 
   /**

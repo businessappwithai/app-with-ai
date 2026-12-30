@@ -287,7 +287,14 @@ export function mergeRulesAndWorkflows(
   const changed: string[] = [];
   const skipped: string[] = [];
 
-  const find = (key: string) => parseSections(lines).find((section) => section.key === key);
+  // Read again only when a section changed: there is a lookup per rule, and a large model has
+  // thousands of rules in tens of thousands of lines. `lines` is replaced, never edited in place.
+  let parsed: { of: readonly string[]; sections: Section[] } | undefined;
+  const sectionsNow = (): Section[] => {
+    if (parsed?.of !== lines) parsed = { of: lines, sections: parseSections(lines) };
+    return parsed.sections;
+  };
+  const find = (key: string) => sectionsNow().find((section) => section.key === key);
   const textOf = (section: Section, from: readonly string[] = lines) =>
     from.slice(section.start, section.end);
   const same = (a: readonly string[], b: readonly string[]) =>
@@ -374,7 +381,7 @@ export function mergeRulesAndWorkflows(
     if (row.kind === "state") {
       if (row.is_active === false) continue; // reverts below
       activeFlowTables.add(row.entity_name);
-      const model = parseSections(lines).find(
+      const model = sectionsNow().find(
         (section) => section.flowKind === "state" && foldName(section.entity) === foldName(entity)
       );
       if (model) {
@@ -440,7 +447,7 @@ export function mergeRulesAndWorkflows(
     if (base.flowKind !== "state") continue;
     const table = [...entities].find(([, name]) => foldName(name) === foldName(base.entity))?.[0];
     if (table && activeFlowTables.has(table)) continue;
-    const current = parseSections(lines).find(
+    const current = sectionsNow().find(
       (section) => section.flowKind === "state" && foldName(section.entity) === foldName(base.entity)
     );
     if (!current) continue;

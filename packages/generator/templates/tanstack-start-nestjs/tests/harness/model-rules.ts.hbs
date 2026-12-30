@@ -24,6 +24,7 @@ import {
   errorOf,
   FlowError,
   moveOf,
+  isLocked,
   newRow,
   press,
   readRow,
@@ -103,6 +104,27 @@ async function editing(entity: EntityMeta, action: ModelAction, others: boolean)
     } catch {
       return null;
     }
+  }
+  return null;
+}
+
+/** A record that was created as the action would have it, which only a later save is refused for. */
+async function standing(entity: EntityMeta, action: ModelAction): Promise<Row | null> {
+  const machine = stateMachineFor(entity.tableName);
+  const at = (state: string, candidate: Row) => (machine ? { ...candidate, [machine.statusField]: state } : candidate);
+  const accept = (candidate: Row) =>
+    evaluateWhen(action.when, at(machine?.initial ?? "", candidate)) === true &&
+    !refusedByModel(entity.tableName, at("draft", candidate), "CREATE");
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const drawn = await harness.buildValidRecord(entity);
+    const patch = solve(entity, drawn, [action.when, ...refusalsOf(entity.tableName, "CREATE")], accept);
+    if (!patch) continue;
+    const saved = await harness.client.post<Row>(`/bus/${entity.route}`, { ...drawn, ...patch }, { allowFailure: true });
+    if (!saved.ok) return null;
+    harness.track(entity.route, String(saved.data.id));
+    const row = await readRow(entity, String(saved.data.id));
+    // A workflow of the create may have changed what the action looks at.
+    return evaluateWhen(action.when, asValues(entity, row)) === true && !isLocked(entity, row) ? row : null;
   }
   return null;
 }
@@ -213,6 +235,14 @@ async function setOff(entity: EntityMeta, action: ModelAction, id: string): Prom
           const refused = await harness.client.patch<Row>(`/bus/${entity.route}/${edit.row.id}`, edit.patch, { allowFailure: true });
           refusedInWords(action, refused, errorOf(refused).message, edit.patch);
           expect((await readRow(entity, String(edit.row.id))).version, `${action.rule}: nothing was saved`).toBe(edit.row.version);
+          return proved(id);
+        }
+        const stood = action.operation === "CREATE" ? null : await standing(entity, action);
+        if (stood) {
+          const patch = touch(entity, stood);
+          const refused = await harness.client.patch<Row>(`/bus/${entity.route}/${stood.id}`, patch, { allowFailure: true });
+          refusedInWords(action, refused, errorOf(refused).message, patch);
+          expect((await readRow(entity, String(stood.id))).version, `${action.rule}: nothing was saved`).toBe(stood.version);
           return proved(id);
         }
         const step = action.operation === "CREATE" ? null : await moving(entity, action);

@@ -25,9 +25,11 @@ import {
   proved,
   readRow,
   type Row,
+  refusalsOf,
   refusedByModel,
   rowExists,
   sameStored,
+  solve,
   type StateMachine,
   stateMachineFor,
   writableFields,
@@ -46,6 +48,29 @@ function onForm(entity: EntityMeta, record: Row = {}): FieldMeta[] {
   return writableFields(entity).filter(
     (field) => !field.noInput && field.name !== status && evaluateLogic(field.logic?.display, record, true)
   );
+}
+
+/**
+ * Values that can still be edited once saved. A column the form does not show stays empty, and a
+ * rule may hold that against the record at its next save: a case resolved with no notes.
+ */
+function editable(entity: EntityMeta, values: Row): Row {
+  const machine = stateMachineFor(entity.tableName);
+  const at = (state: string, candidate: Row) => {
+    const row = machine ? { ...candidate, [machine.statusField]: state } : candidate;
+    const shown = onForm(entity, row).map((field) => [field.name, row[field.name] ?? null]);
+    return { ...Object.fromEntries(shown), ...(machine && { [machine.statusField]: state }) };
+  };
+  const accept = (candidate: Row) =>
+    !refusedByModel(entity.tableName, at("draft", candidate), "CREATE") &&
+    !refusedByModel(entity.tableName, at(machine?.initial ?? "", candidate), "UPDATE");
+  const patch = solve(
+    entity,
+    values,
+    [...refusalsOf(entity.tableName, "CREATE"), ...refusalsOf(entity.tableName, "UPDATE")],
+    accept
+  );
+  return { ...values, ...patch };
 }
 
 /** A value as the control takes it; undefined when there is nothing to put in. */
@@ -159,7 +184,11 @@ async function createOnScreen(page: Page, entity: EntityMeta): Promise<Row> {
   let last = "";
   const narrowed = await narrowedLists(entity);
   for (let attempt = 0; attempt < 4; attempt++) {
-    const values = await belongingTogether(entity, await harness.buildValidRecord(entity), narrowed);
+    const values = await belongingTogether(
+      entity,
+      editable(entity, await harness.buildValidRecord(entity)),
+      narrowed
+    );
     await page.goto(`${appUrl}/${entity.route}`);
     await page.click(byTestId("toolbar-new"));
     const entered = await fillIn(page, entity, inOrder(onForm(entity, values), narrowed), values);
@@ -244,7 +273,7 @@ describe("every entity, in a browser", () => {
           return;
         }
 
-        const field = onForm(entity, row).find(
+        const open = onForm(entity, row).filter(
           (candidate) =>
             candidate.updatable !== false &&
             /^(string|text|integer|decimal)$/.test(candidate.type) &&
@@ -253,9 +282,15 @@ describe("every entity, in a browser", () => {
             !writtenByModel(entity.tableName, candidate.name) &&
             !evaluateLogic(candidate.logic?.readonly, row)
         );
-        const patch = field ? changeFor(entity, row, field) : null;
-        if (!field || !patch) {
-          notTested(screen("edit"), field ? "refused" : "noText");
+        // A change that takes a column the form does not show cannot be made on it.
+        const patch = open
+          .map((field) => changeFor(entity, row, field))
+          .find((change) => {
+            const shown = change && onForm(entity, { ...row, ...change }).map((field) => field.name);
+            return shown && Object.keys(change).every((name) => shown.includes(name));
+          });
+        if (!patch) {
+          notTested(screen("edit"), open.length > 0 ? "refused" : "noText");
         } else {
           await page.click(byTestId("toolbar-edit"));
           const entered = await fillIn(
@@ -266,10 +301,11 @@ describe("every entity, in a browser", () => {
           );
           await page.click(byTestId("toolbar-save"));
           const version = Number(row.version);
-          await page.until(
-            "the saved record",
-            `fetch(${JSON.stringify(`/api/bus/${entity.route}/${row.id}`)}).then((answer) => answer.json()).then((record) => Number((record.data ?? record).version) > ${version})`
+          const outcome = await page.until<string>(
+            "the saved record, or why not",
+            `${complaint} || fetch(${JSON.stringify(`/api/bus/${entity.route}/${row.id}`)}).then((answer) => answer.json()).then((record) => Number((record.data ?? record).version) > ${version} && 'saved')`
           );
+          expect(outcome, `saving ${JSON.stringify(patch)}`).toBe("saved");
           row = await readRow(entity, String(row.id));
           expect(differences(entity, entered, row)).toEqual([]);
           proved(screen("edit"));

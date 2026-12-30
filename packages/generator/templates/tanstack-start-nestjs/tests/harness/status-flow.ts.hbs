@@ -206,6 +206,15 @@ async function checkLocked(entity: EntityMeta, record: Row, state: string) {
   expect(errorOf(removal).code).toBe("RECORD_FINAL");
 }
 
+/** Who may reopen a record from here, where the model says: an arrow it draws itself is not one. */
+const reopeningFrom = (machine: StateMachine, end: string) =>
+  moveGrants.filter(
+    (grant) =>
+      grant.tableName === machine.tableName &&
+      grant.from === end &&
+      !machine.edges.some((edge) => edge.from === end && edge.to === grant.to)
+  );
+
 /** Reopen, on a record in an end status: whom it is offered to, one it is not, and what it does. */
 async function checkReopen(entity: EntityMeta, machine: StateMachine, record: Row, end: string, turn: number) {
   const id = String(record.id);
@@ -215,9 +224,7 @@ async function checkReopen(entity: EntityMeta, machine: StateMachine, record: Ro
   if (!(await offered(harness.client))) return;
 
   // With no line of the model naming it, Reopen is the administrator's alone.
-  const named = moveGrants
-    .filter((grant) => grant.tableName === machine.tableName && grant.from === end && /^reopen$/i.test(grant.event))
-    .flatMap((grant) => grant.roles);
+  const named = reopeningFrom(machine, end).flatMap((grant) => grant.roles);
   const readers = roles.filter((account) => modelAllows(account, entity.route, "read"));
   const may = readers.filter((account) =>
     named.some((role) => sameRole(role, account.declaredAs) || sameRole(role, account.roleName))
@@ -251,14 +258,6 @@ export function describeStatusFlow(table: string): void {
       (grant) => grant.tableName === table && grant.from === edge.from && grant.to === edge.to
     );
 
-  /** Who may reopen a record from here, where the model says: an arrow it draws itself is not one. */
-  const reopeningFrom = (end: string) =>
-    moveGrants.filter(
-      (grant) =>
-        grant.tableName === table &&
-        grant.from === end &&
-        !machine.edges.some((edge) => edge.from === end && edge.to === grant.to)
-    );
 
   describe(`${entity.name}: the status flow`, () => {
     beforeAll(async () => {
@@ -376,7 +375,7 @@ export function describeStatusFlow(table: string): void {
           if (!reopened.has(end) && machine.ends.includes(end)) {
             reopened.add(end);
             await checkReopen(entity, machine, record, end, turn);
-            for (const grant of reopeningFrom(end)) proved(move(grant));
+            for (const grant of reopeningFrom(machine, end)) proved(move(grant));
           }
           // A record the model moved on by itself says nothing about the arrows it never stood at.
           if (!went && sameState(began, machine.initial)) break;
@@ -413,7 +412,7 @@ export function describeStatusFlow(table: string): void {
         }
         if (machine.ends.includes(edge.to) && !lockedAt.has(edge.to)) {
           notTested(flow(`${edge.to} locks the record`), block.reason, block.why);
-          for (const grant of reopeningFrom(edge.to)) notTested(move(grant), block.reason, block.why);
+          for (const grant of reopeningFrom(machine, edge.to)) notTested(move(grant), block.reason, block.why);
         }
       }
       for (const edge of machine.edges.filter((other) => granted(other) && !checked.has(other.from))) {
