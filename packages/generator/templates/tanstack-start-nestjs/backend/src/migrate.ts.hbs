@@ -90,19 +90,23 @@ async function getMigratedFiles(db: Kysely<any>): Promise<Map<string, string | n
  *
  * Every generated migration carries a `Generated: <timestamp>` header, so
  * hashing the raw bytes reported drift on every single regeneration — which
- * made the check noise, and noise gets switched off. Stripping that line (and
+ * made the check noise, and noise gets switched off. Stripping that line and the
+ * project's name (and
  * normalising line endings, which differ by checkout) leaves a hash that only
  * moves when the SQL does.
  */
-function checksumOf(filePath: string): string {
+function checksumOf(filePath: string, comment = /^\s*\*?\s*(Generated|Project):\s/): string {
   const normalized = fs
     .readFileSync(filePath, 'utf8')
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .filter((line) => !/^\s*\*?\s*Generated:\s/.test(line))
+    .filter((line) => !comment.test(line))
     .join('\n');
   return createHash('sha256').update(normalized).digest('hex');
 }
+
+/** What was recorded while the project's name still counted: renaming one stopped every start. */
+const checksumWithProject = (filePath: string) => checksumOf(filePath, /^\s*\*?\s*Generated:\s/);
 
 /*
  * A migration already recorded is updated in place, so this cannot fail on a duplicate. If it
@@ -141,9 +145,9 @@ async function runMigrations(db: Kysely<any>) {
 
     if (executed.has(file)) {
       const recorded = executed.get(file) ?? null;
-      if (recorded === null) {
-        // Ran before checksums existed — adopt the current contents as the
-        // baseline so future edits are caught.
+      if (recorded === null || recorded === checksumWithProject(migrationPath)) {
+        // Ran before checksums existed, or recorded with the project's name in it —
+        // adopt the current contents as the baseline so future edits are caught.
         await backfillChecksum(db, file, checksum);
       } else if (recorded !== checksum) {
         // The runner keys on filename, so this migration will never run again.

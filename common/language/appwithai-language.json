@@ -867,7 +867,7 @@
     "actions": {
       "description": "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act \u2014 the action vocabulary existed solely in the app's decision-table editor.",
       "directive": "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-      "whenForm": "A zen expression over the record being written, e.g. `severity == \"critical\"`. `true` fires on every write. It is the last key parsed before the action's own keys, so quote values containing a `key:` sequence.",
+      "whenForm": "A zen expression over the record being written, e.g. `severity == \"critical\"`. `true` fires on every write. `today` and `now` are the day and the moment of the write: `due_on < today`. It is the last key parsed before the action's own keys, so quote values containing a `key:` sequence.",
       "types": [
         {
           "name": "trigger-workflow",

@@ -353,7 +353,7 @@ function tokenize(source: string): Token[] | null {
  * Parse a `%%action ... when:` expression.
  *
  * Only the shape those conditions are written in: comparisons and `+ - * /`
- * between fields, numbers, strings, `null`, `true`, `false` and `today`, joined by
+ * between fields, numbers, strings, `null`, `true`, `false`, `today` and `now`, joined by
  * `and` / `or` / `not` and parentheses. Anything else is `null` — no verdict — so a
  * condition this cannot read never makes a record look refused.
  */
@@ -443,8 +443,9 @@ function valueOf(node: Node, record: Record<string, unknown>): unknown {
     case "lit":
       return node.v;
     case "id": {
-      if (node.name === "today") return new Date().toISOString().slice(0, 10);
       const value = record[node.name];
+      if (value === undefined && node.name === "today") return new Date().toISOString().slice(0, 10);
+      if (value === undefined && node.name === "now") return new Date().toISOString();
       return value === undefined ? null : value;
     }
     case "not":
@@ -529,7 +530,7 @@ function repairEqualities(
   const target = clause.l.t === "id" ? clause.l : clause.r.t === "id" ? clause.r : null;
   // A field the caller set on purpose is not the factory's to rewrite: a test that
   // sends an undeclared enum value is testing the refusal, not the repair.
-  if (!target || target.t !== "id" || target.name === "today" || locked.has(target.name)) return;
+  if (!target || target.t !== "id" || target.name === "today" || target.name === "now" || locked.has(target.name)) return;
   const source = target === clause.l ? clause.r : clause.l;
   const value = valueOf(source, record);
   if (value == null) {

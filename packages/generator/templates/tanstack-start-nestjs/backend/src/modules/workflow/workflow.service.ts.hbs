@@ -20,7 +20,7 @@ import { ConflictException, Inject, Injectable, NotFoundException, forwardRef } 
 import { getLogger } from '../../common/logging/logger.service';
 import { Kysely, sql } from 'kysely';
 import { InjectDatabase } from '../../database/database.service.decorator';
-import { RulesEngine } from '../rules/rules-engine.service';
+import { asZenInput, RulesEngine } from '../rules/rules-engine.service';
 import { automationGuards } from '../workflow-definitions/automation-compiler';
 import { stateFieldOf } from '../../common/state-fields';
 import { lifecycleOf, phaseOf } from '../../common/lifecycle';
@@ -1246,7 +1246,7 @@ export class WorkflowService {
       // refused every such record ("/due_on: {} is not of types null, string"),
       // and no lookup on an entity with a date ever decided anything. The JSON
       // form is what zen reads — a Date becomes its ISO string.
-      const evaluated = await decision.evaluate(JSON.parse(JSON.stringify(context)));
+      const evaluated = await decision.evaluate(asZenInput(context));
       const raw = (evaluated as any)?.result;
 
       if (Array.isArray(raw)) {

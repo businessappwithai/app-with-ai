@@ -665,7 +665,8 @@ any value containing a `key:` sequence.
 
 **What `when:` can say.** A column compared with a value or with another column of the same
 record: `==`, `!=`, `<`, `<=`, `>`, `>=`, joined by `and` and `or`, with `null` for empty
-and `+ - * /` between numbers. Dates compare as dates: `due_on < loaned_on`. **It sees only
+and `+ - * /` between numbers. Dates compare as dates: `due_on < loaned_on`, and with `today` (the day) or `now`
+(the moment): `due_on < today`, `starts_at < now`. **It sees only
 the record being saved.** A check that needs another record (is this tool already lent
 out, has this member a balance) is a `%%hook` (§5.1), a unique `%%index`, or a report (§7).
 

@@ -1017,35 +1017,65 @@ erDiagram
     %%rbac role:administrator on StockTransaction.delete
 
     %%entity Department help: An organisational unit of the hospital, such as Cardiology or Radiology. It employs staff, runs wards, and is what an appointment or an encounter is booked against.
+    %%entity Department icon: Building
     %%entity Ward help: A physical place holding beds, run by one department. Distinct from the department: a department may run several wards.
+    %%entity Ward icon: Layers2
     %%entity Bed help: One trackable bed in a ward, with its own type and occupancy. Managed as a pool — an admission takes one out of it and discharge gives it back.
+    %%entity Bed icon: Bed
     %%entity Staff help: Anyone who works here and signs in. Deactivated when they leave rather than deleted, because the notes, orders and results they signed must still resolve years later.
+    %%entity Staff icon: IdCardLanyard
     %%entity Doctor help: The clinical extension of a staff record for someone who may lead an encounter, perform a procedure and prescribe. Carries the specialty and the registration number a nurse record does not.
+    %%entity Doctor icon: Stethoscope
     %%entity Nurse help: The clinical extension of a staff record for nursing staff. Carries the grade and the home ward, which decide what a nurse may do and where they normally do it.
+    %%entity Nurse icon: Box
     %%entity Patient help: The master patient record, created at first contact and kept for decades. Everything clinical, and everything billable, hangs off one.
+    %%entity Patient icon: UserRound
     %%entity InsurancePolicy help: The cover a patient carries: the insurer, the policy number, the dates it is valid between, and the share of a bill the patient pays themselves.
+    %%entity InsurancePolicy icon: ShieldCheck
     %%entity Appointment help: A booked future slot with a doctor. Created by reception; becomes an encounter when the patient actually arrives.
+    %%entity Appointment icon: CalendarCheck
     %%entity Encounter help: One clinical contact between a patient and a clinician — the spine of the record. Notes, observations, diagnoses, procedures and every order hang off it, and closing it is what makes it billable.
+    %%entity Encounter icon: MapPinned
     %%entity Admission help: One inpatient stay, from taking a bed to giving it back. A transfer between wards moves the bed on this record rather than starting a new one, so one stay is always one admission.
+    %%entity Admission icon: DoorOpen
     %%entity ClinicalNote help: One written note recorded during an encounter, by the member of staff who wrote it. Read as part of the encounter it belongs to, never on its own.
+    %%entity ClinicalNote icon: NotebookPen
     %%entity VitalSign help: One set of observations — temperature, pulse, blood pressure, oxygen saturation — taken at one moment during an encounter.
+    %%entity VitalSign icon: Shapes
     %%entity Diagnosis help: A conclusion recorded against an encounter, with its coding and whether it is the primary reason for the contact.
+    %%entity Diagnosis icon: ScanSearch
     %%entity Procedure help: Something done to the patient during an encounter. It is what a consent record attaches to, and what the theatre and billing sides both refer back to.
+    %%entity Procedure icon: ListChecks
     %%entity Consent help: A patient's recorded consent to one procedure: who consented, when, and who witnessed it. Kept as a record rather than a flag so that "was this consented?" is a question the application can refuse a write on.
+    %%entity Consent icon: FileCheck2
     %%entity LabOrder help: A request for a laboratory test, raised during an encounter and owned by the member of staff responsible for it.
+    %%entity LabOrder icon: ShoppingCart
     %%entity LabResult help: One measured value against a lab order, with the reference range it is read against and the person who verified it. An unverified result is not clinically actionable.
+    %%entity LabResult icon: ChartColumnIncreasing
     %%entity ImagingOrder help: A request for an imaging study, raised during an encounter.
+    %%entity ImagingOrder icon: ClipboardList
     %%entity ImagingReport help: The radiologist's written interpretation of an imaging study. Prose, not a value — which is why it is a different thing from a lab result and not a variation of one.
+    %%entity ImagingReport icon: ChartColumn
     %%entity Medication help: The drug catalogue: what may be prescribed, in what form and strength, and whether it is a controlled drug. Referenced by prescription items rather than typed into them.
+    %%entity Medication icon: Pill
     %%entity Prescription help: What was prescribed at one encounter, by one prescriber, for one patient. Verified and dispensed by pharmacy before the patient collects it.
+    %%entity Prescription icon: ClipboardPen
     %%entity PrescriptionItem help: One drug on a prescription, with its dose, route and duration. Meaningless away from the prescription it belongs to.
+    %%entity PrescriptionItem icon: ListOrdered
     %%entity ChargeableItem help: The price list: what a consultation, a bed-night, a test, an image or a drug costs. Invoice lines are priced from this rather than typed, so two invoices for the same procedure agree.
+    %%entity ChargeableItem icon: Rows3
     %%entity Invoice help: One episode of care, priced. Created when an encounter or an admission closes, settled against the insurance policy and the patient's own share.
+    %%entity Invoice icon: ReceiptText
     %%entity InvoiceLine help: One charge on an invoice, priced from a chargeable item. Held on the line rather than recomputed, so an invoice reprints identically years later.
+    %%entity InvoiceLine icon: Receipt
     %%entity Payment help: Money received against an invoice, from the insurer or from the patient, in whole or in part.
+    %%entity Payment icon: Wallet
     %%entity Supplier help: Who consumables and drugs are bought from, and who a replenishment is raised against.
+    %%entity Supplier icon: Truck
     %%entity InventoryItem help: A stocked consumable with a quantity on hand and a reorder level. Falling to that level is what raises a replenishment.
+    %%entity InventoryItem icon: Warehouse
     %%entity StockTransaction help: One movement that changes a quantity — a receipt, an issue to a ward, a correction after a count, or a return. The quantity on hand is the sum of these and is never typed in directly.
+    %%entity StockTransaction icon: ArrowLeftRight
 
     %%entity ClinicalNote parent: Encounter
     %%entity VitalSign parent: Encounter
@@ -1191,7 +1221,7 @@ flowchart TD
     E --> G([Refused])
     F --> H([Booked])
 
-    %%action refusePastSlot validation-error when: scheduledAt < now message: An appointment cannot be booked in the past.
+    %%action refusePastSlot validation-error when: scheduled_at < now message: An appointment cannot be booked in the past.
 
 %%meta name: Discharge Summary Gate
 %%meta kind: rules
@@ -1205,7 +1235,7 @@ flowchart TD
     D --> F([Refused])
     E --> G([Allowed])
 
-    %%action requireDischargeSummary validation-error when: status == 'discharged' and dischargeSummary == null message: Write the discharge summary before discharging. A patient sent home without one leaves their GP with nothing.
+    %%action requireDischargeSummary validation-error when: status == 'discharged' and discharge_summary == null message: Write the discharge summary before discharging. A patient sent home without one leaves their GP with nothing.
 
 %%meta name: Procedure Lifecycle
 %%meta kind: workflow
@@ -1284,8 +1314,8 @@ flowchart TD
     B --> C[Raise the request to stat on every worklist]
     C --> D([Escalated])
 
-    %%step B UpdateEntity entity: LabOrder targetField: lab_order_id field: is_escalated value: true
-    %%step C UpdateEntity entity: LabOrder targetField: lab_order_id field: priority value: stat
+    %%step B UpdateEntity entity: LabOrder targetSource: lab_order_id field: is_escalated value: true
+    %%step C UpdateEntity entity: LabOrder targetSource: lab_order_id field: priority value: stat
 
 %%meta name: Critical Finding Escalation
 %%meta kind: workflow
@@ -1295,8 +1325,8 @@ flowchart TD
     B --> C[Raise the study to stat on every worklist]
     C --> D([Escalated])
 
-    %%step B UpdateEntity entity: ImagingOrder targetField: imaging_order_id field: is_escalated value: true
-    %%step C UpdateEntity entity: ImagingOrder targetField: imaging_order_id field: priority value: stat
+    %%step B UpdateEntity entity: ImagingOrder targetSource: imaging_order_id field: is_escalated value: true
+    %%step C UpdateEntity entity: ImagingOrder targetSource: imaging_order_id field: priority value: stat
 
 %%meta name: Lab Result Value Gate
 %%meta kind: rules
@@ -1310,7 +1340,7 @@ flowchart TD
     D --> G([Refused])
     F --> H([Recorded])
 
-    %%action requireResultValue validation-error when: valueNumeric == null and valueText == null message: A result must carry a value — a number with its unit, or the words the laboratory reported. An empty result is an order that has not come back yet.
+    %%action requireResultValue validation-error when: value_numeric == null and value_text == null message: A result must carry a value — a number with its unit, or the words the laboratory reported. An empty result is an order that has not come back yet.
 
 %%meta name: Critical Result Gate
 %%meta kind: rules
@@ -1322,7 +1352,7 @@ flowchart TD
     C --> D([Escalated])
     E --> F([Filed])
 
-    %%action escalateCriticalResult trigger-workflow when: abnormalFlag == 'critical_high' or abnormalFlag == 'critical_low' workflow: CriticalResultEscalation message: A critical value has to be told to the requesting clinician now, not read at the next ward round.
+    %%action escalateCriticalResult trigger-workflow when: abnormal_flag == 'critical_high' or abnormal_flag == 'critical_low' workflow: CriticalResultEscalation message: A critical value has to be told to the requesting clinician now, not read at the next ward round.
 
 %%meta name: Critical Finding Gate
 %%meta kind: rules
@@ -1334,7 +1364,7 @@ flowchart TD
     C --> D([Escalated])
     E --> F([Filed])
 
-    %%action escalateCriticalFinding trigger-workflow when: isCritical == true workflow: CriticalFindingEscalation message: A critical imaging finding has to be told to the requesting clinician now, not left in the report for them to find.
+    %%action escalateCriticalFinding trigger-workflow when: is_critical == true workflow: CriticalFindingEscalation message: A critical imaging finding has to be told to the requesting clinician now, not left in the report for them to find.
 
 %%meta name: Prescription Lifecycle
 %%meta kind: workflow
@@ -1385,7 +1415,7 @@ flowchart TD
     E --> G([Refused])
     F --> H([Allowed])
 
-    %%action refuseSelfDispense validation-error when: status == 'dispensed' and hasControlledItem == true and dispensedById == prescribedById message: A controlled drug cannot be dispensed by the person who prescribed it. Ask a second member of staff to dispense.
+    %%action refuseSelfDispense validation-error when: status == 'dispensed' and has_controlled_item == true and dispensed_by_id == prescribed_by_id message: A controlled drug cannot be dispensed by the person who prescribed it. Ask a second member of staff to dispense.
 
 %%meta name: High Alert Check Gate
 %%meta kind: rules
@@ -1399,7 +1429,7 @@ flowchart TD
     C --> G([Refused])
     F --> H([Added])
 
-    %%action requireSecondCheck validation-error when: isHighAlert == true and secondCheckById == null message: A high-alert medicine needs a second qualified check before it goes on the prescription.
+    %%action requireSecondCheck validation-error when: is_high_alert == true and second_check_by_id == null message: A high-alert medicine needs a second qualified check before it goes on the prescription.
 
 %%meta name: Invoice Lifecycle
 %%meta kind: workflow
@@ -1536,7 +1566,7 @@ flowchart TD
     A([Payment clears the balance]) --> B[Settle the bill]
     B --> C([Settled])
 
-    %%step B UpdateEntity entity: Invoice targetField: invoice_id field: status value: paid
+    %%step B UpdateEntity entity: Invoice targetSource: invoice_id field: status value: paid
 
 %%meta name: Invoice Part Payment
 %%meta kind: workflow
@@ -1545,7 +1575,7 @@ flowchart TD
     A([Payment leaves a balance]) --> B[Mark the bill part paid]
     B --> C([Part paid])
 
-    %%step B UpdateEntity entity: Invoice targetField: invoice_id field: status value: part_paid
+    %%step B UpdateEntity entity: Invoice targetSource: invoice_id field: status value: part_paid
 
 %%meta name: Invoice Issue Gate
 %%meta kind: rules
@@ -1563,9 +1593,9 @@ flowchart TD
     F --> H([Refused])
     G --> I([Allowed])
 
-    %%action refuseInvalidPolicy validation-error when: status == 'issued' and insurancePolicyId != null and policyVerified == false message: The policy on this bill is not active for the dates being charged. Correct the cover, or bill the patient directly.
-    %%action refuseUnbalancedSplit validation-error when: status == 'issued' and insurerAmount + patientAmount != grossAmount message: The insurer's share and the patient's share do not add up to the total. The co-payment has not been applied.
-    %%action refuseEarlyOverdue validation-error when: status == 'overdue' and dueOn >= today message: A bill cannot be overdue before the day it falls due.
+    %%action refuseInvalidPolicy validation-error when: status == 'issued' and insurance_policy_id != null and policy_verified == false message: The policy on this bill is not active for the dates being charged. Correct the cover, or bill the patient directly.
+    %%action refuseUnbalancedSplit validation-error when: status == 'issued' and insurer_amount + patient_amount != gross_amount message: The insurer's share and the patient's share do not add up to the total. The co-payment has not been applied.
+    %%action refuseEarlyOverdue validation-error when: status == 'overdue' and due_on >= today message: A bill cannot be overdue before the day it falls due.
 
 %%meta name: Invoice Episode Gate
 %%meta kind: rules
@@ -1577,7 +1607,7 @@ flowchart TD
     C --> E([Refused])
     D --> F([Raised])
 
-    %%action requireEpisode validation-error when: encounterId == null and admissionId == null message: A bill prices an episode. Attach it to the outpatient contact or to the admission it is charging for.
+    %%action requireEpisode validation-error when: encounter_id == null and admission_id == null message: A bill prices an episode. Attach it to the outpatient contact or to the admission it is charging for.
 
 %%meta name: Invoice Line Gate
 %%meta kind: rules
@@ -1589,7 +1619,7 @@ flowchart TD
     D --> F([Refused])
     E --> G([Added])
 
-    %%action refuseMiscalculatedLine validation-error when: lineAmount != quantity * unitPrice message: The line total does not equal the quantity times the unit price. A bill whose lines do not add up cannot be defended to a patient or an insurer.
+    %%action refuseMiscalculatedLine validation-error when: line_amount != quantity * unit_price message: The line total does not equal the quantity times the unit price. A bill whose lines do not add up cannot be defended to a patient or an insurer.
 
 %%meta name: Payment Posting Gate
 %%meta kind: rules
@@ -1604,7 +1634,7 @@ flowchart TD
     E --> G([Recorded])
 
     %%action refuseNonPositivePayment validation-error when: amount <= 0 message: A payment must be for a positive amount. A refund is not recorded here.
-    %%action refuseOverpayment validation-error when: amount > outstandingBefore message: That is more than this bill still owes. Check the amount, or apply the balance to another invoice.
+    %%action refuseOverpayment validation-error when: amount > outstanding_before message: That is more than this bill still owes. Check the amount, or apply the balance to another invoice.
 
 %%meta name: Payment Settlement Gate
 %%meta kind: rules
@@ -1616,8 +1646,8 @@ flowchart TD
     C --> E([Settled])
     D --> F([Part paid])
 
-    %%action settleInvoice trigger-workflow when: amount >= outstandingBefore workflow: InvoiceSettlement message: The bill is now fully paid.
-    %%action partPayInvoice trigger-workflow when: amount < outstandingBefore workflow: InvoicePartPayment message: The bill is partly paid and a balance remains.
+    %%action settleInvoice trigger-workflow when: amount >= outstanding_before workflow: InvoiceSettlement message: The bill is now fully paid.
+    %%action partPayInvoice trigger-workflow when: amount < outstanding_before workflow: InvoicePartPayment message: The bill is partly paid and a balance remains.
 
 %%meta name: Stock Hooks
 %%meta kind: workflow
@@ -1638,7 +1668,7 @@ flowchart TD
     A([Item falls to its reorder level]) --> B[Put the item on the buyer's worklist]
     B --> C([Replenishment raised])
 
-    %%step B UpdateEntity entity: InventoryItem targetField: inventory_item_id field: is_on_reorder value: true
+    %%step B UpdateEntity entity: InventoryItem targetSource: inventory_item_id field: is_on_reorder value: true
 
 %%meta name: Stock Movement Gate
 %%meta kind: rules
@@ -1655,9 +1685,9 @@ flowchart TD
     E --> H([Recorded])
 
     %%action refuseZeroMovement validation-error when: quantity == 0 message: A movement of nothing is not a movement. To correct a count, record the difference.
-    %%action refuseWrongDirectionIn validation-error when: transactionType == 'receipt' and quantity <= 0 message: A receipt adds to the store. Record a negative quantity as a return or a disposal.
-    %%action refuseWrongDirectionOut validation-error when: transactionType == 'issue' and quantity >= 0 message: An issue takes stock away. Record it as a negative quantity.
-    %%action refuseNegativeStock validation-error when: quantityOnHandAfter < 0 message: There is not that much in the store. Count the shelf and record a correction before issuing.
+    %%action refuseWrongDirectionIn validation-error when: transaction_type == 'receipt' and quantity <= 0 message: A receipt adds to the store. Record a negative quantity as a return or a disposal.
+    %%action refuseWrongDirectionOut validation-error when: transaction_type == 'issue' and quantity >= 0 message: An issue takes stock away. Record it as a negative quantity.
+    %%action refuseNegativeStock validation-error when: quantity_on_hand_after < 0 message: There is not that much in the store. Count the shelf and record a correction before issuing.
 
 %%meta name: Stock Reorder Gate
 %%meta kind: rules
@@ -1671,7 +1701,7 @@ flowchart TD
     D --> F([Raised])
     E --> G([Done])
 
-    %%action raiseReplenishment trigger-workflow when: triggersReorder == true workflow: StockReplenishment message: This item has fallen to its reorder level and is now on the buyer's worklist.
+    %%action raiseReplenishment trigger-workflow when: triggers_reorder == true workflow: StockReplenishment message: This item has fallen to its reorder level and is now on the buyer's worklist.
 
 %% ---- Gate D — the effects that cross entities ------------------------------
 
@@ -1682,7 +1712,7 @@ flowchart TD
     A([Patient arrives and is checked in]) --> B[Open the encounter]
     B --> C([Encounter open])
 
-    %%step B CreateEntity entity: Encounter as: newEncounterId fields: {"patient_id":"patient_id","doctor_id":"doctor_id","department_id":"department_id","appointment_id":"id","encounter_type":"outpatient","status":"open","is_billable":true}
+    %%step B CreateEntity entity: Encounter as: newEncounterId fields: {"patient_id":"patient_id","doctor_id":"doctor_id","department_id":"department_id","appointment_id":"id","encounter_type":"outpatient","status":"open","is_billable":true,"encounter_number":"ENC-{{appointment_number}}","started_at":"scheduled_at"}
 
 %%meta name: Admission Takes Bed
 %%meta kind: workflow
@@ -1691,7 +1721,7 @@ flowchart TD
     A([Patient is admitted]) --> B[Take the bed out of the pool]
     B --> C([Bed occupied])
 
-    %%step B UpdateEntity entity: Bed targetField: bed_id field: status value: occupied
+    %%step B UpdateEntity entity: Bed targetSource: bed_id field: status value: occupied
 
 %%meta name: Discharge Releases Bed
 %%meta kind: workflow
@@ -1700,7 +1730,7 @@ flowchart TD
     A([Patient is discharged]) --> B[Send the bed for cleaning]
     B --> C([Bed cleaning])
 
-    %%step B UpdateEntity entity: Bed targetField: bed_id field: status value: cleaning
+    %%step B UpdateEntity entity: Bed targetSource: bed_id field: status value: cleaning
 
 %%meta name: Encounter Invoicing
 %%meta kind: workflow
@@ -1709,7 +1739,7 @@ flowchart TD
     A([Encounter closed and billable]) --> B[Raise the bill in draft]
     B --> C([Invoice drafted])
 
-    %%step B CreateEntity entity: Invoice as: newInvoiceId fields: {"patient_id":"patient_id","encounter_id":"id","status":"draft","gross_amount":0,"insurer_amount":0,"patient_amount":0,"paid_amount":0}
+    %%step B CreateEntity entity: Invoice as: newInvoiceId fields: {"patient_id":"patient_id","encounter_id":"id","status":"draft","gross_amount":0,"insurer_amount":0,"patient_amount":0,"paid_amount":0,"invoice_number":"INV-{{encounter_number}}","policy_verified":false}
 
 %%meta name: Consent Withdrawal
 %%meta kind: workflow
@@ -1718,7 +1748,7 @@ flowchart TD
     A([Consent withdrawn]) --> B[Take the procedure back to planned]
     B --> C([Procedure no longer consented])
 
-    %%step B UpdateEntity entity: Procedure targetField: procedure_id field: status value: planned
+    %%step B UpdateEntity entity: Procedure targetSource: procedure_id field: status value: planned
 
 %%meta name: Appointment Check In Gate
 %%meta kind: rules
@@ -1756,7 +1786,7 @@ flowchart TD
     D --> F([Invoice drafted])
     E --> G([Done])
 
-    %%action raiseInvoice trigger-workflow when: status == 'closed' and isBillable == true workflow: EncounterInvoicing message: A closed contact is what makes an episode billable, so the bill is drafted here rather than typed later.
+    %%action raiseInvoice trigger-workflow when: status == 'closed' and is_billable == true workflow: EncounterInvoicing message: A closed contact is what makes an episode billable, so the bill is drafted here rather than typed later.
 
 %%meta name: Consent Withdrawal Gate
 %%meta kind: rules
@@ -1768,4 +1798,4 @@ flowchart TD
     C --> E([Procedure unconsented])
     D --> F([Done])
 
-    %%action unconsentProcedure trigger-workflow when: isWithdrawn == true workflow: ConsentWithdrawal message: Consent has been withdrawn, so the procedure it authorised is no longer consented.
+    %%action unconsentProcedure trigger-workflow when: is_withdrawn == true workflow: ConsentWithdrawal message: Consent has been withdrawn, so the procedure it authorised is no longer consented.

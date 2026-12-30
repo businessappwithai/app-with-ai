@@ -76,9 +76,13 @@ interface JdmViolation {
  * not of types null, string"), the failure was logged as a warning, and the
  * write went through: every rule on an entity with a date column was silently
  * off. The JSON form is what zen reads — a Date becomes its ISO string.
+ *
+ * `today` and `now` are words a condition may use (`due_on < today`). zen has neither: it
+ * read them as null, and comparing with null is an error, so the rule never ran.
  */
-function asZenInput(data: Record<string, unknown>): Record<string, unknown> {
-  return JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
+export function asZenInput(data: Record<string, unknown>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  return { today: now.slice(0, 10), now, ...(JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>) };
 }
 
 // <compare-dates>
