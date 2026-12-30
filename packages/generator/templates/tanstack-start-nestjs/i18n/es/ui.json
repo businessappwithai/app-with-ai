@@ -1387,6 +1387,8 @@
   "fieldSchema.longText": "Texto largo",
   "fieldSchema.lookup": "Búsqueda",
   "fieldSchema.maxChars": "{label}: máximo {fieldLength} caracteres",
+  "fieldSchema.mustBeAtLeast": "{label} debe ser como mínimo {limit}",
+  "fieldSchema.mustBeAtMost": "{label} debe ser como máximo {limit}",
   "fieldSchema.mustLeast6Characters": "{label} debe tener al menos 6 caracteres",
   "fieldSchema.mustNumber": "{label} debe ser un número",
   "fieldSchema.mustValidEmail": "{label} debe ser un correo válido",

@@ -35,7 +35,7 @@ import {
   writableFields,
   writtenByModel,
 } from "../harness/index.ts";
-import { describe, expect } from "../harness/testing.ts";
+import { describe, expect, sleep } from "../harness/testing.ts";
 import { appUrl, byTestId, type Page, signInToApp } from "./page.ts";
 import { onPage, withPage } from "./testing.ts";
 
@@ -251,6 +251,18 @@ describe("every entity, in a browser", () => {
           await page.see(control(field), `an input for ${field.name}`).catch(() => missing.push(field.name));
         }
         expect(missing).toEqual([]);
+
+        // Nought is a number, not a field left empty.
+        for (const field of wanted) {
+          const { min, max } = field.bounds ?? {};
+          if (!field.required || !/^(integer|decimal)$/.test(field.type) || isReference(entity, field)) continue;
+          if ((min != null && min > 0) || (max != null && max < 0)) continue;
+          const at = JSON.stringify(control(field));
+          if (await page.evaluate<boolean>(`document.querySelector(${at}).disabled`)) continue;
+          await page.fill(control(field), "0");
+          await sleep(50);
+          expect(await page.evaluate<string>(complaint), `${field.name} given as 0`).toBe("");
+        }
         proved(screen("form"));
       });
 

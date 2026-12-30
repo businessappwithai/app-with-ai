@@ -215,13 +215,22 @@ const reopeningFrom = (machine: StateMachine, end: string) =>
       !machine.edges.some((edge) => edge.from === end && edge.to === grant.to)
   );
 
-/** Reopen, on a record in an end status: whom it is offered to, one it is not, and what it does. */
-async function checkReopen(entity: EntityMeta, machine: StateMachine, record: Row, end: string, turn: number) {
+/**
+ * Reopen, on a record in an end status: whom it is offered to, one it is not, and what it does.
+ * Whether it was there to press.
+ */
+async function checkReopen(
+  entity: EntityMeta,
+  machine: StateMachine,
+  record: Row,
+  end: string,
+  turn: number
+): Promise<boolean> {
   const id = String(record.id);
   const offered = async (client: HttpClient) =>
     (await actionsFor(client, entity, id)).actions.some((action) => action.kind === "reopen");
   // A flow that draws its own way out of this status has no other.
-  if (!(await offered(harness.client))) return;
+  if (!(await offered(harness.client))) return false;
 
   // With no line of the model naming it, Reopen is the administrator's alone.
   const named = reopeningFrom(machine, end).flatMap((grant) => grant.roles);
@@ -243,6 +252,7 @@ async function checkReopen(entity: EntityMeta, machine: StateMachine, record: Ro
   const back = await press(client, entity, record, { event: "reopen" });
   expect(back.status, `reopening ${entity.name} from ${end}: ${errorOf(back).message}`).toBe(200);
   expect((await readRow(entity, id)).doc_status, `${entity.name} reopened from ${end}`).toBe("draft");
+  return true;
 }
 
 export function describeStatusFlow(table: string): void {
@@ -281,7 +291,7 @@ export function describeStatusFlow(table: string): void {
       const open = (edge: StateEdge) => !pressed.has(keyOf(edge)) && !blocked.has(keyOf(edge));
 
       const walkAll = async (drifting: boolean) => {
-        for (let walk = 0; walk < machine.edges.length * 2 + 2 && machine.edges.some(open); walk++) {
+        for (let walk = 0; walk < (machine.edges.length + machine.ends.length) * 2 + 2 && machine.edges.some(open); walk++) {
           let record = await newRow(entity);
           const began = String(record[machine.statusField]);
           let went = false;
@@ -300,6 +310,17 @@ export function describeStatusFlow(table: string): void {
               lockedAt.add(state);
               await checkLocked(entity, record, state);
               proved(flow(`${state} locks the record`));
+            }
+            // Once from each, the ones a drawn arrow leaves as well ("paid" may still be closed).
+            // The reopened record keeps what its first round stamped, so the next walk starts anew.
+            if (machine.ends.includes(state) && !reopened.has(state)) {
+              reopened.add(state);
+              const back = await checkReopen(entity, machine, record, state, turn);
+              for (const grant of reopeningFrom(machine, state)) proved(move(grant));
+              if (back) {
+                went = true;
+                break;
+              }
             }
 
             const edge = routeTo(machine, state, open, (candidate) => blocked.has(keyOf(candidate)))?.[0];
@@ -370,13 +391,6 @@ export function describeStatusFlow(table: string): void {
             if (account) totals.byRole++;
           }
 
-          // A record left in a locked status: Reopen, once from each.
-          const end = String(record[machine.statusField]);
-          if (!reopened.has(end) && machine.ends.includes(end)) {
-            reopened.add(end);
-            await checkReopen(entity, machine, record, end, turn);
-            for (const grant of reopeningFrom(machine, end)) proved(move(grant));
-          }
           // A record the model moved on by itself says nothing about the arrows it never stood at.
           if (!went && sameState(began, machine.initial)) break;
         }

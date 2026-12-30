@@ -413,21 +413,23 @@ function FieldRenderer({
       name={field.column_name}
       validators={{
         onChange: ({ value }: { value: unknown }) => {
-          if (field.is_mandatory && !value) return `${fieldLabel} is required`;
+          // Zero and "no" are answers; only an empty field is missing one.
+          const empty = value === undefined || value === null || value === "";
+          if (field.is_mandatory && empty) return t("fieldSchema.isRequired", { label: fieldLabel });
           if (
             field.field_length &&
             typeof value === "string" &&
             value.length > field.field_length
           ) {
-            return `${fieldLabel} must be at most ${field.field_length} characters`;
+            return t("fieldSchema.maxChars", { label: fieldLabel, fieldLength: field.field_length });
           }
-          if (value !== "" && value !== null && value !== undefined) {
+          if (!empty) {
             const n = Number(value);
             if (Number.isFinite(n) && field.value_min != null && n < field.value_min) {
-              return `${fieldLabel} must be at least ${field.value_min}`;
+              return t("fieldSchema.mustBeAtLeast", { label: fieldLabel, limit: field.value_min });
             }
             if (Number.isFinite(n) && field.value_max != null && n > field.value_max) {
-              return `${fieldLabel} must be at most ${field.value_max}`;
+              return t("fieldSchema.mustBeAtMost", { label: fieldLabel, limit: field.value_max });
             }
           }
           return undefined;

@@ -1349,6 +1349,8 @@
   "fieldSchema.longText": "长文本",
   "fieldSchema.lookup": "查找",
   "fieldSchema.maxChars": "{label}最多 {fieldLength} 个字符",
+  "fieldSchema.mustBeAtLeast": "{label}不得小于 {limit}",
+  "fieldSchema.mustBeAtMost": "{label}不得大于 {limit}",
   "fieldSchema.mustLeast6Characters": "{label}至少 6 个字符",
   "fieldSchema.mustNumber": "{label}必须是数字",
   "fieldSchema.mustValidEmail": "{label}必须是有效的电子邮件",

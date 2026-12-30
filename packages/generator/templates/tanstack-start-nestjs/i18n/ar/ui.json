@@ -1444,6 +1444,8 @@
   "fieldSchema.longText": "نص طويل",
   "fieldSchema.lookup": "بحث مرجعي",
   "fieldSchema.maxChars": "{label}: {fieldLength} حرفًا كحد أقصى",
+  "fieldSchema.mustBeAtLeast": "يجب ألا يقل {label} عن {limit}",
+  "fieldSchema.mustBeAtMost": "يجب ألا يزيد {label} على {limit}",
   "fieldSchema.mustLeast6Characters": "يجب ألا يقل {label} عن 6 أحرف",
   "fieldSchema.mustNumber": "يجب أن يكون {label} رقمًا",
   "fieldSchema.mustValidEmail": "يجب أن يكون {label} بريدًا إلكترونيًا صالحًا",

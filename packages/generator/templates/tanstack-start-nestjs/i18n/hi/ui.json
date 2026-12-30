@@ -1368,6 +1368,8 @@
   "fieldSchema.longText": "लंबा पाठ",
   "fieldSchema.lookup": "लुकअप",
   "fieldSchema.maxChars": "{label} अधिकतम {fieldLength} वर्ण",
+  "fieldSchema.mustBeAtLeast": "{label} कम से कम {limit} होना चाहिए",
+  "fieldSchema.mustBeAtMost": "{label} अधिक से अधिक {limit} होना चाहिए",
   "fieldSchema.mustLeast6Characters": "{label} कम से कम 6 वर्णों का होना चाहिए",
   "fieldSchema.mustNumber": "{label} संख्या होनी चाहिए",
   "fieldSchema.mustValidEmail": "{label} मान्य ईमेल होना चाहिए",
