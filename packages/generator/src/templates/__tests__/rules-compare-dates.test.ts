@@ -99,6 +99,10 @@ describe("a rule that compares two dates", () => {
     ["starts_at < now", { starts_at: "2020-01-01T10:00:00.000Z" }, true],
     ["starts_at >= now", { starts_at: "2020-01-01T10:00:00.000Z" }, false],
     ["due_on < today", { due_on: null }, false],
+    // As a browser's date-and-time box sends it: no seconds, no zone.
+    ["starts_at < now", { starts_at: "2999-12-31T09:00" }, false],
+    ["starts_at > now", { starts_at: "2999-12-31T09:00" }, true],
+    ["starts_at < now", { starts_at: "2020-12-31T09:00" }, true],
   ] as const)("knows today and now: %s", async (when, record, expected) => {
     expect(await inZen(when, record)).toBe(expected);
     const rules = [{ name: "r", jdm_content: tableOf(when, when) }];

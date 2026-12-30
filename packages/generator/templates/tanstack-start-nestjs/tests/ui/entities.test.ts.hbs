@@ -77,7 +77,11 @@ function editable(entity: EntityMeta, values: Row): Row {
 function asTyped(field: FieldMeta, value: unknown): string | boolean | undefined {
   if (value === null || value === undefined || value === "") return undefined;
   if (typeof value === "boolean") return value;
-  if (/^(datetime|timestamp)/.test(field.type)) return new Date(String(value)).toISOString().slice(0, 16);
+  if (/^(datetime|timestamp)/.test(field.type)) {
+    // The box holds the person's own time: this machine's, as is the browser's.
+    const time = new Date(String(value));
+    return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  }
   if (field.type === "date") return String(value).slice(0, 10);
   // An amount is entered to the cent.
   if (typeof value === "number" && !Number.isInteger(value)) return value.toFixed(2);
@@ -199,9 +203,9 @@ function differences(entity: EntityMeta, entered: Row, row: Row): string[] {
   return Object.entries(entered).flatMap(([name, value]) => {
     const field = entity.fields.find((candidate) => candidate.name === name);
     if (!field || writtenByModel(entity.tableName, name)) return [];
-    // A time is entered to the minute, in the time zone of the browser.
+    // A time is entered to the minute.
     const same = /^(datetime|timestamp)/.test(field.type)
-      ? row[name] !== null
+      ? new Date(String(row[name])).getTime() === new Date(String(value)).getTime()
       : sameStored(field, row[name], value);
     return same ? [] : [`${name} holds ${JSON.stringify(row[name])}, entered ${JSON.stringify(value)}`];
   });

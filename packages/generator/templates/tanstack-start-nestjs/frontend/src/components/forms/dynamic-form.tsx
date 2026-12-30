@@ -121,6 +121,20 @@ function getFieldIcon(sysReferenceId: number) {
   }
 }
 
+/*
+ * A date-and-time box holds the person's own time and no zone, while the record holds the moment.
+ * Sent as typed, 10:00 in Delhi was stored as 10:00 in London and read back as 15:30.
+ */
+function toLocalTime(value: unknown): string {
+  const time = value ? new Date(String(value)) : null;
+  return time && !Number.isNaN(time.getTime()) ? format(time, "yyyy-MM-dd'T'HH:mm") : "";
+}
+
+function fromLocalTime(typed: string): string {
+  const time = new Date(typed);
+  return Number.isNaN(time.getTime()) ? "" : time.toISOString();
+}
+
 // How many referenced records a list reads. Without a limit the API answers its
 // default page of 20. A table with more than this gets a search box over the list, so
 // every record can be chosen, and the one already chosen is read by its id.
@@ -812,8 +826,8 @@ function FieldRenderer({
                   id={field.column_name}
                   name={field.column_name}
                   type="datetime-local"
-                  value={(currentValue as string)?.slice(0, 16) || ""}
-                  onChange={(e) => fieldApi.handleChange(e.target.value)}
+                  value={toLocalTime(currentValue)}
+                  onChange={(e) => fieldApi.handleChange(fromLocalTime(e.target.value))}
                   onBlur={fieldApi.handleBlur}
                   disabled={isReadOnly}
                   className={cn(inputStyles)}

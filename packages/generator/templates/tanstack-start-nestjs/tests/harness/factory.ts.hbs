@@ -501,6 +501,29 @@ export function evaluateNumber(source: string, record: Record<string, unknown>):
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/** A month: far enough that neither a time zone nor a long run brings the moment back. */
+const WELL_CLEAR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Move a date to the other side of today where a clause compares it with `now` or `today`.
+ *
+ * `scheduled_at < now` refuses an appointment in the past, and every date drawn is a past one, so
+ * no redraw ever passed: the appointment goes a month ahead. `due_on >= today` goes a month back.
+ */
+function crossToday(
+  clause: Extract<Node, { t: "bin" }>,
+  record: Record<string, unknown>,
+  locked: ReadonlySet<string>
+): void {
+  const isMoment = (node: Node) => node.t === "id" && (node.name === "now" || node.name === "today");
+  const column = isMoment(clause.r) ? clause.l : isMoment(clause.l) ? clause.r : null;
+  if (column?.t !== "id" || isMoment(column) || locked.has(column.name)) return;
+  // `column < now` and `now > column` both say the date is too early.
+  const tooEarly = clause.op.startsWith("<") === (column === clause.l);
+  const moved = new Date(Date.now() + (tooEarly ? WELL_CLEAR_MS : -WELL_CLEAR_MS)).toISOString();
+  record[column.name] = /^\d{4}-\d\d-\d\d$/.test(String(record[column.name])) ? moved.slice(0, 10) : moved;
+}
+
 /**
  * Make every firing `field != expression` clause false by construction.
  *
@@ -526,7 +549,12 @@ function repairEqualities(
     return;
   }
   const clause = node;
-  if (clause.t !== "bin" || clause.op !== "!=" || valueOf(clause, record) !== true) return;
+  if (clause.t !== "bin" || valueOf(clause, record) !== true) return;
+  if (/^[<>]=?$/.test(clause.op)) {
+    crossToday(clause, record, locked);
+    return;
+  }
+  if (clause.op !== "!=") return;
   const target = clause.l.t === "id" ? clause.l : clause.r.t === "id" ? clause.r : null;
   // A field the caller set on purpose is not the factory's to rewrite: a test that
   // sends an undeclared enum value is testing the refusal, not the repair.

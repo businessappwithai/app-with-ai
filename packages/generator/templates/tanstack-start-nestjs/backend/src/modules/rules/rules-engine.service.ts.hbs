@@ -79,10 +79,20 @@ interface JdmViolation {
  *
  * `today` and `now` are words a condition may use (`due_on < today`). zen has neither: it
  * read them as null, and comparing with null is an error, so the rule never ran.
+ *
+ * A time reaches zen whole, with seconds and zone. It reads `2026-12-31T09:00`, which is what a
+ * browser's date-and-time box holds, as earlier than every other date, without an error: an
+ * appointment for tomorrow was refused as booked in the past.
  */
 export function asZenInput(data: Record<string, unknown>): Record<string, unknown> {
   const now = new Date().toISOString();
-  return { today: now.slice(0, 10), now, ...(JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>) };
+  const whole = (_key: string, value: unknown) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d[\d:.]*(Z|[-+]\d\d(:?\d\d)?)?$/.test(value)) return value;
+    const time = new Date(value);
+    return Number.isNaN(time.getTime()) ? value : time.toISOString();
+  };
+  const record = JSON.parse(JSON.stringify(data ?? {}), whole) as Record<string, unknown>;
+  return { today: now.slice(0, 10), now, ...record };
 }
 
 // <compare-dates>
