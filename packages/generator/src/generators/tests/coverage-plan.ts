@@ -26,7 +26,7 @@ export type CoverageKind =
   | "report";
 
 /** A key of `REASONS` in `templates/tanstack-start-nestjs/tests/harness/coverage.ts.hbs`. */
-export type CoverageReason = "lockedTab" | "drawnRule" | "deleteWritesNothing";
+export type CoverageReason = "lockedTab";
 
 export interface CoverageItem {
   /** `<Entity>/<kind>/<what>`: the same text a suite passes to `proved`. */
@@ -145,16 +145,10 @@ export function coveragePlan(model: CoverageModel): CoverageItem[] {
     const key = `${action.tableName}.${action.rule}`;
     const number = (perRule.get(key) ?? 0) + 1;
     perRule.set(key, number);
-    const nothing = action.operation === "DELETE" && action.type === "transform";
-    on(
-      action.tableName,
-      "rule",
-      `${action.rule} ${number}`,
-      nothing ? "deleteWritesNothing" : undefined
-    );
+    on(action.tableName, "rule", `${action.rule} ${number}`);
   }
   for (const graph of model.graphs) {
-    on(graph.tableName, "rule", graph.rule, graph.decides ? undefined : "drawnRule");
+    on(graph.tableName, "rule", graph.rule);
   }
 
   for (const machine of model.machines) {

@@ -54,10 +54,11 @@ E2E_VERBOSE=1 bun test suites/01-auth.test.ts   # with every request it makes
 | `ui/application` | Sign-in, navigation, the editors, in a browser |
 | `ui/entities` | Every entity's list and form: a record is created, changed and deleted through the screen |
 | `ui/reporting` | The reporting platform's dashboards |
-| `99-coverage` | **Nothing was missed**: every entity, column, limit, rule, workflow, hook, arrow, role and trigger of the model was proved, or a reason is given |
+| `99-coverage` | **Nothing was missed**: every entity, column, limit, rule, workflow, hook, arrow, role and trigger of the model was proved |
 
-`99-coverage` runs on a full run only. What could not be tested is printed with its reason; anything
-with neither a proof nor a reason fails.
+`99-coverage` runs on a full run only. Every rule, workflow, hook, status move and trigger has
+to be tested: no reason stands in for one. A column or an operation the model itself rules out is printed
+with its reason; anything with neither a proof nor a reason fails.
 
 Files run in the order of their names, each in a process of its own, because they build on each other.
 A generation writes them again from the model, so change the model rather than a file here.

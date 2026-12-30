@@ -59,6 +59,10 @@ follows). `run.ts` stays as the thing that orders suites; each suite is one `bun
 - `suites/99-coverage.test.ts` runs last on a full run. It **fails** for an id that is neither proved nor explained, prints
   a table per entity, and writes `test-results/coverage.json`. Allowed reasons are a fixed list (for example "the model's
   own rules accept no such record", "agent steps do nothing yet"). `--only` runs skip it.
+- **No reason stands in for behaviour.** Every rule, workflow, hook, status move, granted move and trigger is
+  really tested, or the run fails and names it. A rule that can never fire, or an arrow nothing can follow, is a
+  fault in the model and is mended there. Reasons are left for storage only: a column or an operation the model
+  itself rules out.
 - Replace silent `return`s in the model-driven suites: what the model decides is settled at generation or with
   `it.skipIf`; a record that should have been created and was not is a **failure**.
 - A test in this repository fails if a suite template gains a bare `if (...) return;` inside a case.

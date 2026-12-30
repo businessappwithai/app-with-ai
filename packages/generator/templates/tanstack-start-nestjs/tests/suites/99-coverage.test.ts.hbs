@@ -43,6 +43,7 @@ describe("what the model declares, against what was tested", () => {
             proved: verdict.proved.map((item) => item.id),
             explained: verdict.explained.map(({ id, reason, detail }) => ({ id, reason, detail })),
             missing: verdict.missing.map((item) => item.id),
+            untested: verdict.untested.map(({ id, reason, detail }) => ({ id, reason, detail })),
             notChecked: verdict.notes,
           },
           null,
@@ -55,6 +56,13 @@ describe("what the model declares, against what was tested", () => {
 
   it.skipIf(!complete)("leaves nothing untested without a reason", () => {
     expect(verdict.missing.map((item) => item.id)).toEqual([]);
+  });
+
+  it.skipIf(!complete)("tests every rule, workflow, hook, status move and trigger", () => {
+    const untested = verdict.untested.map(
+      (item) => `${item.id}: ${REASONS[item.reason]}${item.detail ? ` (${item.detail})` : ""}`
+    );
+    expect(untested).toEqual([]);
   });
 
   it.skipIf(!complete)("reports only what is on the checklist", () => {

@@ -89,14 +89,20 @@ function buildAuth() {
      *
      * The window is deliberately tighter on the credential endpoints than on
      * the rest of the auth surface: signing in is the operation worth guessing
-     * at, and a legitimate person does it once.
+     * at, and a legitimate person does it once. AUTH_SIGNIN_MAX is for the
+     * end-to-end tests, which sign in as every role.
+     *
+     * Reading the session is not limited: every page does it, everybody behind
+     * one proxy counts as one address, and a refused read shows a signed-in
+     * person the sign-in page. Its cookie is signed, so there is nothing to guess.
      */
     rateLimit: {
       enabled: true,
       window: 60,
       max: 60,
       customRules: {
-        "/sign-in/email": { window: 60, max: 5 },
+        "/get-session": false,
+        "/sign-in/email": { window: 60, max: Number(process.env.AUTH_SIGNIN_MAX ?? 5) || 5 },
         "/sign-up/email": { window: 60, max: 3 },
         "/forget-password": { window: 60, max: 3 },
         "/reset-password": { window: 60, max: 5 },

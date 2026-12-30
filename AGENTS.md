@@ -1009,7 +1009,8 @@ start fails the run. `--no-tests` is ignored. Design: `docs/plans/generated-e2e-
 - **One file per entity**: `03-crud`, `05-rules`, `35-status-flow`, `36-workflows`; then `24-field-logic`, `25-triggers`,
   `01b-applications` (every front door), and `ui/`, a real browser through `Bun.WebView` (`ui/page.ts`; no Playwright).
 - **`harness/coverage.ts` lists one id per thing the model declares**, from `generators/tests/coverage-plan.ts`. A suite says
-  `proved(id)` after its assertion or `notTested(id, reason)` from a fixed list; `99-coverage` fails for an id with neither. A
+  `proved(id)` after its assertion or `notTested(id, reason)` from a fixed list; `99-coverage` fails for an id with neither.
+  **No reason does for a rule, workflow, hook, status move or trigger**: test it, or mend the model that makes it impossible. A
   case that cannot run says so: never `if (…) return;`.
 - **One reading of which entity a foreign key names**: `common/language/foreign-keys.ts`, for the checker, both stacks, the
   manual and the tests.

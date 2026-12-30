@@ -21,8 +21,6 @@ import { type PlanItem, plan } from "./plan.ts";
 /** The only reasons something the model declares may go untested. */
 export const REASONS = {
   lockedTab: "the model lets nobody write this entity (%%tab)",
-  drawnRule: "a rule drawn as a flowchart, with no %%action, decides nothing",
-  deleteWritesNothing: "a deleted record has nothing left to write to",
   refused: "the model's own rules accept no record that would show it",
   locked: "it can only hold in an end status, where the record is locked",
   movesOn: "a workflow of the model moves the record on at once",
@@ -36,6 +34,23 @@ export const REASONS = {
 } as const;
 
 export type Reason = keyof typeof REASONS;
+
+/**
+ * What the application does, as opposed to what it stores. A reason does not do for these:
+ * every rule, workflow, hook, status move and trigger the model defines is tested, or the run
+ * fails and says which is not. One that can never happen is a fault in the model.
+ */
+const BEHAVIOUR = new Set(["rule", "workflow", "hook", "flow", "trigger"]);
+
+/** These say something about how the tests were started, and nothing about the application. */
+const FROM_OUTSIDE = new Set<Reason>(["noLog", "noSecret"]);
+
+/** `start.sh --test` starts everything itself, so it has no such excuse. */
+const startedHere = process.env.E2E_COMPLETE === "1";
+
+const excused = (item: PlanItem, reason: Reason): boolean =>
+  !(BEHAVIOUR.has(item.kind) || (item.kind === "role" && item.id.includes(" -> "))) ||
+  (FROM_OUTSIDE.has(reason) && !startedHere);
 
 export interface CoverageLine {
   id: string;
@@ -94,6 +109,8 @@ export interface Verdict {
   explained: Array<PlanItem & { reason: Reason; detail: string }>;
   /** On the checklist, and no suite said anything about it. */
   missing: PlanItem[];
+  /** A behaviour of the model that could not be tested, which no reason excuses. */
+  untested: Array<PlanItem & { reason: Reason; detail: string }>;
   /** Reported by a suite, and not on the checklist: one of the two has a name wrong. */
   unknown: string[];
   notes: string[];
@@ -113,12 +130,15 @@ export function judge(lines: CoverageLine[], items: PlanItem[] = inThisRun): Ver
   const done = new Set(lines.filter((line) => line.id && !line.reason).map((line) => line.id));
   const why = new Map(lines.filter((line) => line.reason).map((line) => [line.id, line]));
   const known = new Set(plan.map((item) => item.id));
-  const verdict: Verdict = { proved: [], explained: [], missing: [], unknown: [], notes: [] };
+  const verdict: Verdict = { proved: [], explained: [], missing: [], untested: [], unknown: [], notes: [] };
   for (const item of items) {
     const told = why.get(item.id);
     const reason = item.notTested ?? told?.reason;
     if (done.has(item.id)) verdict.proved.push(item);
-    else if (reason) verdict.explained.push({ ...item, reason, detail: told?.detail ?? "" });
+    else if (reason) {
+      const line = { ...item, reason, detail: told?.detail ?? "" };
+      (excused(item, reason) ? verdict.explained : verdict.untested).push(line);
+    }
     else verdict.missing.push(item);
   }
   verdict.unknown = [...new Set([...done, ...why.keys()])].filter((id) => !known.has(id));
@@ -139,12 +159,13 @@ export function coverageTable(verdict: Verdict): string {
   count(verdict.proved, "proved");
   count(verdict.explained, "explained");
   count(verdict.missing, "missing");
+  count(verdict.untested, "missing");
   const width = Math.max(10, ...[...rows.keys()].map((name) => name.length));
   const line = (name: string, ...cells: Array<string | number>) =>
     `  ${name.padEnd(width)}${cells.map((cell) => String(cell).padStart(12)).join("")}`;
   return [
     line("", "proved", "explained", "missing"),
     ...[...rows].map(([name, row]) => line(name, row.proved, row.explained, row.missing)),
-    line("Total", verdict.proved.length, verdict.explained.length, verdict.missing.length),
+    line("Total", verdict.proved.length, verdict.explained.length, verdict.missing.length + verdict.untested.length),
   ].join("\n");
 }

@@ -474,7 +474,8 @@ them on the column with `%%field`, in Compiere's own syntax:
 | `Y` / `N`, `''` | a Yes/No column's values; the empty value (`@x@=''` is blank, `@x@!''` is set) |
 
 **Three separate rules, as Compiere keeps them.** Display hides the field while
-false; read-only locks it while true; mandatory requires it while true **and the
+false; read-only locks it while true, on a record that has been saved (a new record is
+filled in freely); mandatory requires it while true **and the
 field is shown** — a value nobody can see is not one anybody can be made to enter.
 The form re-evaluates all three on every change, so a field appears, locks or
 becomes required as the record is edited.

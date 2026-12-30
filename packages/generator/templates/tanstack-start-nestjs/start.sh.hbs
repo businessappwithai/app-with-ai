@@ -72,6 +72,13 @@ report_path=
 
 wanted() { [ "$(printenv "$1" || true)" != off ]; }
 
+# A webhook accepts nothing without a secret: the API and the tests share one made for this run.
+own_webhook_secret() {
+  [ -z "$(printenv WEBHOOK_SECRET || sed -n -E 's/^WEBHOOK_SECRET=//p' "$1" 2>/dev/null | tail -n 1)" ] || return 0
+  WEBHOOK_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  export WEBHOOK_SECRET
+}
+
 docker=
 compiled=
 testing=
@@ -136,7 +143,8 @@ if [ -n "$docker" ]; then
   if [ -n "$testing" ]; then
     # One that was up before the tests is left up after them.
     [ -z "$(docker compose ps -q --status running 2>/dev/null)" ] || keep=1
-    export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}"
+    export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}" AUTH_SIGNIN_MAX="${AUTH_SIGNIN_MAX:-1000}"
+    own_webhook_secret .env
     log "testing. The tests write to the containers' database and leave their records there."
   fi
 
@@ -170,10 +178,12 @@ if [ -n "$docker" ]; then
       docker compose logs --tail 40 >&2 || true
       fail "the $1 does not answer at $2, so the tests cannot be run."
     }
+    ready API "http://127.0.0.1:$(setting_or BACKEND_PORT "$BACKEND_PORT")/api/me/health"
     ready application "http://127.0.0.1:$(setting_or FRONTEND_PORT "$FRONTEND_PORT")/"
     tested=web
     if has report; then
-      docker compose wait report-seeder >/dev/null 2>&1 || fail "the reports were not loaded: docker compose logs report-seeder"
+      # `docker wait` answers for a container that has already finished; compose's own does not.
+      [ "$(docker wait "$(docker compose ps -aq report-seeder)" 2>/dev/null)" = 0 ] || fail "the reports were not loaded: docker compose logs report-seeder"
       tested="$tested,reporting"
     else
       export E2E_REPORTING=off
@@ -184,7 +194,7 @@ if [ -n "$docker" ]; then
     mkdir -p test-results
     docker compose logs -f --no-color --no-log-prefix backend > test-results/backend.log 2>&1 &
     disown
-    export E2E_PRODUCTS="$tested" E2E_BACKEND_LOG=/app/test-results/backend.log
+    export E2E_COMPLETE=1 E2E_PRODUCTS="$tested" E2E_BACKEND_LOG=/app/test-results/backend.log
     failed=
     docker compose run --rm --build --no-deps e2e run.ts --no-server ${fast:+--fast} || failed=1
     if wanted UI; then docker compose run --rm --build --no-deps e2e-ui || failed=1; fi
@@ -262,12 +272,9 @@ fi
 
 if [ -n "$testing" ]; then
   log "testing. The tests write to this database and leave their records there."
-  export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}"
-  # A webhook accepts nothing without a secret: the API and the tests share this run's.
-  if [ -z "$(printenv WEBHOOK_SECRET || sed -n -E 's/^WEBHOOK_SECRET=//p' backend/.env 2>/dev/null | tail -n 1)" ]; then
-    WEBHOOK_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
-    export WEBHOOK_SECRET
-  fi
+  export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}" AUTH_SIGNIN_MAX="${AUTH_SIGNIN_MAX:-1000}"
+  own_webhook_secret backend/.env
+  export E2E_COMPLETE=1
   finish() {
     local code=$?
     if [ "$code" -ne 0 ] || [ -z "$keep" ]; then "$ROOT/stop.sh" || true; fi

@@ -232,10 +232,13 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     let required = 0;
     for (const [field, node] of controls) {
       const state = fieldLogicState(field, values);
+      /* Read-only logic protects what is stored: a new record has nothing stored, and the
+         API judges it on an update only. */
+      const locked = Boolean(record.id) && state.readOnly;
       const input = inputs.get(field.column_name);
       node.hidden = !state.displayed;
       if (input) {
-        input.disabled = input.dataset.baseDisabled === "true" || state.readOnly;
+        input.disabled = input.dataset.baseDisabled === "true" || locked;
         // `required` only on a field that is shown: a hidden required input
         // stops the browser submitting a form nobody can see the fault in.
         if (input.type !== "checkbox") input.required = state.mandatory && !input.disabled;
@@ -249,7 +252,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       } else if (!state.mandatory && marker) {
         marker.remove();
       }
-      node.classList.toggle("field--logic-locked", state.readOnly && !field.is_read_only);
+      node.classList.toggle("field--logic-locked", locked && !field.is_read_only);
       if (state.mandatory) required += 1;
     }
     requiredLabel.textContent = required ? t("record.required", { count: required }) : "";

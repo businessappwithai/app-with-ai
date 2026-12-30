@@ -164,6 +164,9 @@ export function valuesFor(entity: EntityMeta, field: FieldMeta, conditions: stri
   } else if (/^date/.test(field.type)) {
     const dates = [day(-400), day(-30), day(-1), day(0), day(1), day(30), day(400)];
     list.push(...(field.type === "date" ? dates : dates.map((value) => `${value}T09:00:00.000Z`)));
+  } else if (field.format) {
+    // An address, a telephone number: only another of its kind is worth trying.
+    list.push(fakeValue(field), fakeValue(field));
   } else {
     const quoted = [...text.matchAll(/(?:'([^']*)'|"([^"]*)")/g)].map((match) => match[1] ?? match[2]);
     list.push(...quoted, "filled in", `e2e-${Date.now()}`);
@@ -352,6 +355,36 @@ export function modelMovesRecords(machine: StateMachine): boolean {
       )
     )
   );
+}
+
+/**
+ * Do something while the workflows that move this entity's records are switched off, as an
+ * administrator may switch them off, and switch them on again whatever happens.
+ */
+export async function withoutMovers(machine: StateMachine, work: () => Promise<void>): Promise<void> {
+  const movers = modelWorkflows
+    .filter((workflow) =>
+      workflow.steps.some(
+        (step) =>
+          step.type === "UpdateEntity" &&
+          (step.props.entity ?? workflow.tableName) === machine.tableName &&
+          step.props.field === machine.statusField
+      )
+    )
+    .map((workflow) => workflow.name);
+  const listed = await harness.client.get<unknown>("/workflow-definitions?isActive=true&limit=200");
+  const body = listed.data as { data?: Row[]; items?: Row[] } | Row[];
+  const rows = Array.isArray(body) ? body : (body.data ?? body.items ?? []);
+  const found = rows.filter((row) => movers.includes(String(row.name)));
+  if (found.length === 0) throw new Error(`none of the workflows ${movers.join(", ")} is in the application`);
+  const turn = (isActive: boolean) =>
+    Promise.all(found.map((row) => harness.client.put(`/workflow-definitions/${row.id}`, { isActive })));
+  try {
+    await turn(false);
+    await work();
+  } finally {
+    await turn(true);
+  }
 }
 
 export async function readRow(entity: EntityMeta, id: string): Promise<Row> {

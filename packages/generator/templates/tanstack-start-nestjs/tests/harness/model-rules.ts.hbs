@@ -138,13 +138,36 @@ const refusedInWords = (action: ModelAction, answer: { status: number }, message
 };
 
 
-/** Does it hold only once the record stands in an end status, where nothing can be saved? */
-function onlyWhenLocked(entity: EntityMeta, action: ModelAction): boolean {
+/**
+ * An action that no save can set off: it holds only in an end status, where the record is locked,
+ * or another rule refuses every such record first, or it writes to a record being deleted. The
+ * running application's own engine is asked instead, with a record it is about and one it is not.
+ */
+async function askEngine(entity: EntityMeta, action: ModelAction, id: string): Promise<void> {
   const machine = stateMachineFor(entity.tableName);
-  const states = (machine ? statesOf(machine) : []).filter(
-    (state) => action.when.includes(`"${state}"`) || action.when.includes(`'${state}'`)
-  );
-  return states.length > 0 && states.every((state) => machine?.ends.includes(state));
+  const write = action.operation === "ALL" ? "UPDATE" : action.operation;
+  const base = await harness.buildValidRecord(entity);
+  const find = (holds: boolean): Row | null => {
+    for (const state of machine ? [machine.initial, ...statesOf(machine)] : [""]) {
+      const record = machine ? { ...base, [machine.statusField]: state } : base;
+      const patch = solve(entity, record, [action.when], (candidate) => evaluateWhen(action.when, candidate) === holds);
+      if (patch) return { ...record, ...patch };
+    }
+    return null;
+  };
+  const says = async (record: Row): Promise<boolean> => {
+    const { results } = await evaluate(harness.client, action.tableName, write as "UPDATE", record);
+    return collectActions(results.filter((result) => result.ruleName === action.rule)).some(
+      (one) => one.type === action.type && (!action.message || String(one.config.message ?? "") === action.message)
+    );
+  };
+  const about = find(true);
+  if (!about) throw new Error(`${action.rule}: no ${entity.name} at all makes "${action.when}" hold`);
+  expect(await says(about), `${action.rule} on ${JSON.stringify(about)}`).toBe(true);
+  const other = find(false);
+  if (other) expect(await says(other), `${action.rule} on ${JSON.stringify(other)}`).toBe(false);
+  console.log(`  ${id}: no save can set it off, so the engine was asked`);
+  proved(id);
 }
 
 /** A record the action keeps from being deleted. */
@@ -166,9 +189,10 @@ async function deleting(entity: EntityMeta, action: ModelAction): Promise<Row | 
 }
 
 async function setOff(entity: EntityMeta, action: ModelAction, id: string): Promise<void> {
+      if (action.operation === "DELETE" && action.type === "transform") return askEngine(entity, action, id);
       if (action.operation === "DELETE") {
         const row = await deleting(entity, action);
-        if (!row) return notTested(id, onlyWhenLocked(entity, action) ? "locked" : "refused");
+        if (!row) return askEngine(entity, action, id);
         const refused = await harness.client.delete<Row>(`/bus/${entity.route}/${row.id}`, { allowFailure: true });
         refusedInWords(action, refused, errorOf(refused).message);
         expect(await rowExists(entity, String(row.id)), `${action.rule}: nothing was deleted`).toBe(true);
@@ -198,7 +222,7 @@ async function setOff(entity: EntityMeta, action: ModelAction, id: string): Prom
           expect((await readRow(entity, String(step.row.id))).version, `${action.rule}: nothing moved`).toBe(step.row.version);
           return proved(id);
         }
-        return notTested(id, "refused");
+        return askEngine(entity, action, id);
       }
 
       let before: Row;
@@ -212,7 +236,7 @@ async function setOff(entity: EntityMeta, action: ModelAction, id: string): Prom
       } else {
         const edit = action.operation === "CREATE" ? null : await editing(entity, action, true);
         if (!edit) {
-          return notTested(id, onlyWhenLocked(entity, action) ? "locked" : "refused");
+          return askEngine(entity, action, id);
         }
         rowId = String(edit.row.id);
         before = asValues(entity, { ...edit.row, ...edit.patch });
@@ -268,6 +292,21 @@ function* around(entity: EntityMeta, content: string, base: Row): Generator<Row>
       if (!refusedByModel(entity.tableName, record, "CREATE")) yield record;
     }
   }
+}
+
+/**
+ * A rule drawn as a flowchart, with no `%%action`. The application keeps it for people to read:
+ * it has to be there, to run on a record without a fault, and to change nothing.
+ */
+async function standsBy(entity: EntityMeta, graph: ModelGraph, id: string): Promise<void> {
+  const stored = (await listRules(harness.client, { entityName: graph.tableName })).find(
+    (rule) => (rule.rule_name ?? rule.ruleName) === graph.rule
+  );
+  expect(stored, `${graph.rule} is stored`).toBeTruthy();
+  const write = graph.operation === "UPDATE" || graph.operation === "DELETE" ? graph.operation : "CREATE";
+  const answer = await answerOf(graph, write, await harness.buildValidRecord(entity));
+  expect(answer.refuses, `${graph.rule} refuses: ${answer.message}`).toBe(false);
+  proved(id);
 }
 
 async function decide(entity: EntityMeta, graph: ModelGraph, id: string): Promise<void> {
@@ -327,7 +366,7 @@ async function send(entity: EntityMeta, write: string, record: Row, stands: Row 
 
 export function describeModelRules(entity: EntityMeta): void {
   const actions = modelActions.filter((action) => action.tableName === entity.tableName);
-  const graphs = modelGraphs.filter((graph) => graph.tableName === entity.tableName && graph.decides);
+  const graphs = modelGraphs.filter((graph) => graph.tableName === entity.tableName);
   if (actions.length + graphs.length === 0) return;
 
   describe(`${entity.displayName}: the model's rules`, () => {
@@ -340,7 +379,6 @@ export function describeModelRules(entity: EntityMeta): void {
 
     for (const action of actions) {
       const id = `${entity.name}/rule/${action.rule} ${action.number}`;
-      if (action.type === "transform" && action.operation === "DELETE") continue; // see the checklist
       if (action.type === "trigger-workflow") {
         it(`${action.rule} ${action.number} starts ${action.workflow}, which the model declares`, () => {
           expect(modelWorkflows.map((workflow) => workflow.name)).toContain(action.workflow);
@@ -352,6 +390,11 @@ export function describeModelRules(entity: EntityMeta): void {
     }
 
     for (const graph of graphs) {
+      if (!graph.decides) {
+        it(`${graph.rule} is only drawn: it is there, and refuses nothing`, () =>
+          standsBy(entity, graph, `${entity.name}/rule/${graph.rule}`), TIMEOUT_MS);
+        continue;
+      }
       it(`${graph.rule} decides, and a write is answered as it decided`, () =>
         decide(entity, graph, `${entity.name}/rule/${graph.rule}`), TIMEOUT_MS);
     }

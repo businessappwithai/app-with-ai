@@ -35,7 +35,7 @@ async function signIn(page: Page, { email, password }: { email: string; password
   );
   await page.fill('input[type="email"], input[placeholder="name@example.com"]', email);
   await page.fill('input[type="password"]', password);
-  await page.click('button[type="submit"]');
+  await page.clickText("button", "Sign In");
   await page.until("the platform after signing in", "location.pathname.includes('/dashboard')");
 }
 

@@ -1181,16 +1181,19 @@ export function DynamicForm({
       }
       if (!hasLogic) return field;
       const state = fieldLogicState(field, context);
-      const logicReadOnly = !field.is_read_only && state.readOnly;
+      // A new record has nothing to protect yet, and a required field that starts out locked could
+      // never be filled in. The API judges read-only logic on the record as stored, so on an update.
+      const locked = mode !== "create" && state.readOnly;
+      const logicReadOnly = !field.is_read_only && locked;
       return {
         ...field,
         is_displayed: state.displayed,
         is_mandatory: state.mandatory,
-        is_read_only: field.is_read_only || state.readOnly,
+        is_read_only: field.is_read_only || locked,
         logic_read_only: logicReadOnly,
       };
     });
-  }, [dictionaryFields, liveValues, initialData, parentContext, rollupRows]);
+  }, [dictionaryFields, liveValues, initialData, parentContext, rollupRows, mode]);
 
   useEffect(() => {
     if (Object.keys(initialData).length > 0) {

@@ -379,7 +379,7 @@
       "description": "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
       "declare": {
         "display": "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
-        "readonly": "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
+        "readonly": "%%field <Entity>.<column> readonly: <logic> - the field of a saved record cannot be changed while the logic is true; a new record is filled in freely. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
         "mandatory": "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
       },
       "syntax": {
