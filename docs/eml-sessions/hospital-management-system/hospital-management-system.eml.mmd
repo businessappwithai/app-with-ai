@@ -1707,7 +1707,7 @@ flowchart TD
 
 %%meta name: Appointment Check In
 %%meta kind: workflow
-%%workflow AppointmentCheckIn entity: Appointment kind: saga trigger: rule
+%%workflow AppointmentCheckIn entity: Appointment kind: saga trigger: automatic operation: UPDATE status: checked_in
 flowchart TD
     A([Patient arrives and is checked in]) --> B[Open the encounter]
     B --> C([Encounter open])
@@ -1725,7 +1725,7 @@ flowchart TD
 
 %%meta name: Discharge Releases Bed
 %%meta kind: workflow
-%%workflow DischargeReleasesBed entity: Admission kind: saga trigger: rule
+%%workflow DischargeReleasesBed entity: Admission kind: saga trigger: automatic operation: UPDATE status: discharged
 flowchart TD
     A([Patient is discharged]) --> B[Send the bed for cleaning]
     B --> C([Bed cleaning])
@@ -1734,7 +1734,8 @@ flowchart TD
 
 %%meta name: Encounter Invoicing
 %%meta kind: workflow
-%%workflow EncounterInvoicing entity: Encounter kind: saga trigger: rule
+%%workflow EncounterInvoicing entity: Encounter kind: saga trigger: automatic operation: UPDATE status: closed
+%%guard is_billable eq true
 flowchart TD
     A([Encounter closed and billable]) --> B[Raise the bill in draft]
     B --> C([Invoice drafted])
@@ -1749,44 +1750,6 @@ flowchart TD
     B --> C([Procedure no longer consented])
 
     %%step B UpdateEntity entity: Procedure targetSource: procedure_id field: status value: planned
-
-%%meta name: Appointment Check In Gate
-%%meta kind: rules
-%%rule appointmentCheckInGate on Appointment event: afterUpdate priority: 20
-flowchart TD
-    A([Start: Appointment updated]) --> B{status becoming checked_in?}
-    B -->|No| D[Nothing to do]
-    B -->|Yes| C[Open the encounter]
-    C --> E([Encounter opened])
-    D --> F([Done])
-
-    %%action openEncounter trigger-workflow when: status == 'checked_in' workflow: AppointmentCheckIn message: The patient has arrived, so the booking becomes a clinical contact.
-
-%%meta name: Discharge Bed Gate
-%%meta kind: rules
-%%rule dischargeBedGate on Admission event: afterUpdate priority: 30
-flowchart TD
-    A([Start: Admission updated]) --> B{status becoming discharged?}
-    B -->|No| D[Nothing to do]
-    B -->|Yes| C[Release the bed]
-    C --> E([Bed released])
-    D --> F([Done])
-
-    %%action releaseBed trigger-workflow when: status == 'discharged' workflow: DischargeReleasesBed message: The stay has ended, so the bed goes for cleaning rather than straight back into the pool.
-
-%%meta name: Encounter Invoicing Gate
-%%meta kind: rules
-%%rule encounterInvoicingGate on Encounter event: afterUpdate priority: 20
-flowchart TD
-    A([Start: Encounter updated]) --> B{status becoming closed?}
-    B -->|No| E[Nothing to do]
-    B -->|Yes| C{billable?}
-    C -->|No| E
-    C -->|Yes| D[Raise the bill]
-    D --> F([Invoice drafted])
-    E --> G([Done])
-
-    %%action raiseInvoice trigger-workflow when: status == 'closed' and is_billable == true workflow: EncounterInvoicing message: A closed contact is what makes an episode billable, so the bill is drafted here rather than typed later.
 
 %%meta name: Consent Withdrawal Gate
 %%meta kind: rules
