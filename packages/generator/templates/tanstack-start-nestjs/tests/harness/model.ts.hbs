@@ -201,6 +201,8 @@ export interface ModelGraph {
   operation: string;
   /** False for a drawn flowchart: its nodes are words, and the engine decides nothing by them. */
   decides: boolean;
+  /** The conditions it refuses a record under; null when code or a call decides, which only the engine reads. */
+  refusesWhen: string[] | null;
 }
 
 export const modelGraphs: ModelGraph[] = {{{json modelGraphs}}};

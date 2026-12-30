@@ -29718,6 +29718,208 @@ function coveragePlan(model) {
 var hookName = (hook) => `${hook.type}${hook.status ? `@${hook.status}` : ""} ${hook.handler}`;
 var isTextWithLimit = (field) => (field.type === "string" || field.type === "text") && !field.isForeignKey && !field.name.endsWith("_id") && !field.enumValues?.length && typeof field.maxLength === "number" && field.maxLength > 0;
 
+// packages/generator/src/generators/tests/graph-outcomes.ts
+var ACTS = new Set(["prevent", "transform", "trigger-workflow"]);
+var QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+var LITERAL = /^(?:"[^"]*"|'[^']*'|-?\d+(?:\.\d+)?|true|false|null)$/;
+function split(source, separator) {
+  const hidden = source.replace(QUOTED, (text) => "_".repeat(text.length));
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0;at < hidden.length; at++) {
+    const char = hidden[at];
+    if ("([{".includes(char))
+      depth++;
+    else if (")]}".includes(char))
+      depth--;
+    if (depth !== 0)
+      continue;
+    const match = new RegExp(separator.source, "y");
+    match.lastIndex = at;
+    const found = match.exec(hidden)?.[0];
+    if (!found)
+      continue;
+    parts.push(source.slice(from, at).trim());
+    from = at + found.length;
+    at = from - 1;
+  }
+  return [...parts, source.slice(from).trim()];
+}
+function isPlain(source) {
+  const rest = source.replace(QUOTED, " 0 ");
+  return !/[?:[\]{},]|\b(?!(?:and|or|not)\b)[A-Za-z_]\w*\s*\(/.test(rest);
+}
+function branches(source) {
+  const [condition, ...rest] = split(source, /\?/);
+  if (rest.length === 0)
+    return [{ when: [], value: unwrap(source) }];
+  const tail = source.slice(source.indexOf("?", (condition ?? "").length) + 1);
+  const parts = split(tail, /:/);
+  let open = 0;
+  let at = 0;
+  for (;at < parts.length - 1; at++) {
+    open += split(parts[at], /\?/).length - 1;
+    if (open === 0)
+      break;
+    open--;
+  }
+  const yes = parts.slice(0, at + 1).join(" : ");
+  const no = parts.slice(at + 1).join(" : ");
+  const when = unwrap(condition ?? "");
+  return [
+    ...branches(yes).map((each) => ({ ...each, when: [when, ...each.when] })),
+    ...branches(no).map((each) => ({ ...each, when: [`not (${when})`, ...each.when] }))
+  ];
+}
+function unwrap(source) {
+  const text = source.trim();
+  if (!text.startsWith("(") || !text.endsWith(")"))
+    return text;
+  const inner = text.slice(1, -1);
+  let depth = 0;
+  for (const char of inner.replace(QUOTED, "")) {
+    if (char === "(")
+      depth++;
+    if (char === ")" && --depth < 0)
+      return text;
+  }
+  return unwrap(inner);
+}
+function cellCondition(field, cell) {
+  const text = String(cell ?? "").trim();
+  if (text === "" || text === "-")
+    return "";
+  const either = split(text, /,|\s+or\s+/);
+  const read = either.map((choice) => {
+    const all = split(choice, /\s+and\s+/).map((part) => {
+      const compared = /^(==|!=|<=|>=|<|>)\s*(.+)$/s.exec(part);
+      if (compared && LITERAL.test(compared[2].trim())) {
+        return `${field} ${compared[1]} ${compared[2]}`;
+      }
+      return LITERAL.test(part) ? `${field} == ${part}` : null;
+    });
+    return all.includes(null) ? null : all.join(" and ");
+  });
+  return read.includes(null) ? null : `(${read.join(" or ")})`;
+}
+function expressionAnswers(content) {
+  let answers = [{ when: [], values: new Map }];
+  for (const { key, value } of content.expressions ?? []) {
+    const read = branches(String(value ?? ""));
+    answers = answers.flatMap((answer) => read.filter(({ when }) => !when.some((each) => answer.when.includes(opposite(each)))).map(({ when, value: chosen }) => ({
+      when: [...new Set([...answer.when, ...when])],
+      values: new Map([...answer.values, [key, chosen]])
+    })));
+  }
+  return answers;
+}
+var opposite = (when) => /^not \((.*)\)$/s.exec(when)?.[1] ?? `not (${when})`;
+function tableAnswers(content) {
+  const above = [];
+  let blind = false;
+  return (content.rules ?? []).map((row) => {
+    const cells = (content.inputs ?? []).map((input) => cellCondition(String(input.field ?? "").trim(), row[input.id]));
+    const when = cells.includes(null) ? null : cells.filter(Boolean).join(" and ");
+    const before = content.hitPolicy === "collect" ? [] : above.map((each) => `not (${each})`);
+    const unread = when === null || blind && content.hitPolicy !== "collect";
+    if (when === null)
+      blind = true;
+    else
+      above.push(when || "true");
+    if (unread)
+      return null;
+    return {
+      when: [...before, when].filter(Boolean),
+      values: new Map((content.outputs ?? []).map((output) => [
+        String(output.field ?? ""),
+        String(row[output.id] ?? "").trim()
+      ]))
+    };
+  });
+}
+var text = (cell) => /^(["'])(.*)\1$/s.exec((cell ?? "").trim())?.[2] ?? (cell ?? "").trim();
+function readGraph(jdmContent) {
+  const graph = JSON.parse(jdmContent);
+  const nodes = new Map((graph.nodes ?? []).map((node) => [node.id, node]));
+  const outcomes = [];
+  let complete = true;
+  const arrive = (when, values) => {
+    const said = text(values.get("action"));
+    const action = said === "validation-error" ? "prevent" : said;
+    if (!values.has("action") || !(ACTS.has(action) || /^[\w-]*$/.test(action))) {
+      if (values.has("action"))
+        complete = false;
+      return;
+    }
+    if (!ACTS.has(action))
+      return;
+    if (!when.every(isPlain)) {
+      complete = false;
+      return;
+    }
+    const data = values.get("transformData") ?? "";
+    outcomes.push({
+      action,
+      when: when.map((each) => `(${unwrap(each)})`).join(" and ") || "true",
+      workflow: text(values.get("workflowName")),
+      columns: action === "transform" ? [
+        ...new Set([
+          text(values.get("field")),
+          ...[...data.matchAll(/["']?([A-Za-z_]\w*)["']?\s*:/g)].map((found) => found[1] ?? "")
+        ])
+      ].filter(Boolean) : []
+    });
+  };
+  const walk = (id, when, values, seen) => {
+    const node = nodes.get(id);
+    if (!node || seen.includes(id))
+      return;
+    const next = (more, written, handle) => {
+      for (const edge of graph.edges ?? []) {
+        if (edge.sourceId !== id || handle && edge.sourceHandle !== handle)
+          continue;
+        walk(edge.targetId, [...when, ...more], written, [...seen, id]);
+      }
+    };
+    const content = typeof node.content === "object" ? node.content : null;
+    if (node.type === "outputNode")
+      return arrive(when, values);
+    if (node.type === "inputNode")
+      return next([], values);
+    if (node.type === "switchNode") {
+      const above = [];
+      for (const statement of content?.statements ?? []) {
+        const condition = (statement.condition ?? "").trim();
+        if (values.size > 0 && condition)
+          complete = false;
+        else {
+          const before = content?.hitPolicy === "collect" ? [] : above.map((each) => `not (${each})`);
+          next([...before, ...condition ? [condition] : []], values, statement.id);
+        }
+        if (condition)
+          above.push(condition);
+      }
+      return;
+    }
+    const isTable = node.type === "decisionTableNode";
+    if (!isTable && node.type !== "expressionNode" || !content || values.size > 0) {
+      complete = false;
+      return;
+    }
+    for (const answer of isTable ? tableAnswers(content) : expressionAnswers(content)) {
+      if (answer)
+        next(answer.when, answer.values);
+      else
+        complete = false;
+    }
+  };
+  for (const node of nodes.values())
+    if (node.type === "inputNode")
+      walk(node.id, [], new Map, []);
+  return { outcomes, complete };
+}
+
 // packages/generator/src/generators/tests/bun-e2e.generator.ts
 function resolveTemplateDir3(subpath) {
   const cwd = process.cwd();
@@ -29833,7 +30035,7 @@ function modelSizedLimits(recordTypes) {
 function decisionRows(rule) {
   try {
     const graph = JSON.parse(rule.jdmContent);
-    return (graph.nodes ?? []).filter((node) => node.type === "decisionTableNode").flatMap((node) => node.content?.rules ?? []);
+    return (graph.nodes ?? []).filter((node) => node.type === "decisionTableNode" && node.content?.inputs?.[0]?.field === "").flatMap((node) => node.content?.rules ?? []);
   } catch {
     return [];
   }
@@ -29889,28 +30091,14 @@ class BunE2ETestGenerator extends BaseGenerator {
   }
   withValueCeilings(entities) {
     const ceilings = new Map;
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph;
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
+    for (const refusal of this.refusals()) {
+      const match = /^[\s(]*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)[\s)]*$/.exec(refusal.when);
+      if (!match)
         continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode")
-          continue;
-        for (const row of node.content?.rules ?? []) {
-          if (row.o1 !== "'prevent'")
-            continue;
-          const match = /^\s*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)\s*$/.exec(row.i1 ?? "");
-          if (!match)
-            continue;
-          const [, column, operator, bound] = match;
-          const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
-          const key = `${rule.tableName}.${column}`;
-          ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
-        }
-      }
+      const [, column, operator, bound] = match;
+      const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
+      const key = `${refusal.tableName}.${column}`;
+      ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
     }
     return entities.map((entity) => ({
       ...entity,
@@ -29947,11 +30135,18 @@ class BunE2ETestGenerator extends BaseGenerator {
     }));
   }
   refusals() {
-    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'prevent'").map((row) => ({
-      tableName: rule.tableName,
-      operation: rule.operation,
-      when: (row.i1 ?? "").trim()
-    })).filter(({ when }) => when && when !== "true"));
+    return (this.options.compiledRules ?? []).flatMap((rule) => this.outcomes(rule).filter(({ action, when }) => action === "prevent" && when !== "true").map(({ when }) => ({ tableName: rule.tableName, operation: rule.operation, when })));
+  }
+  outcomes(rule) {
+    const rows = actionRows(rule);
+    if (rows.length === 0)
+      return readGraph(rule.jdmContent).outcomes;
+    return rows.map((row) => ({
+      action: literal(row.o1),
+      when: (row.i1 ?? "").trim() || "true",
+      workflow: literal(row.o4),
+      columns: [literal(row.o5)].filter(Boolean)
+    }));
   }
   modelActions() {
     return (this.options.compiledRules ?? []).flatMap((rule) => actionRows(rule).map((row, index) => ({
@@ -29968,15 +30163,19 @@ class BunE2ETestGenerator extends BaseGenerator {
     })));
   }
   modelGraphs() {
-    return (this.options.compiledRules ?? []).filter((rule) => actionRows(rule).length === 0).map((rule) => ({
-      rule: rule.name,
-      tableName: rule.tableName,
-      operation: rule.operation,
-      decides: graphDecides(rule.jdmContent)
-    }));
+    return (this.options.compiledRules ?? []).filter((rule) => actionRows(rule).length === 0).map((rule) => {
+      const { outcomes, complete } = readGraph(rule.jdmContent);
+      return {
+        rule: rule.name,
+        tableName: rule.tableName,
+        operation: rule.operation,
+        decides: graphDecides(rule.jdmContent),
+        refusesWhen: complete ? outcomes.filter(({ action }) => action === "prevent").map(({ when }) => when) : null
+      };
+    });
   }
   transforms() {
-    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'transform'").map((row) => ({ tableName: rule.tableName, column: literal(row.o5) })).filter(({ column }) => column));
+    return (this.options.compiledRules ?? []).flatMap((rule) => this.outcomes(rule).filter(({ action }) => action === "transform").flatMap(({ columns }) => columns.map((column) => ({ tableName: rule.tableName, column }))));
   }
   buildContext(entities, relationships) {
     entities = this.withCopiedIntoUnique(this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities))));
@@ -30158,16 +30357,15 @@ class BunE2ETestGenerator extends BaseGenerator {
     const tableOf = this.tableResolver(entities);
     const starters = new Map;
     for (const rule of this.options.compiledRules ?? []) {
-      for (const row of decisionRows(rule)) {
-        if (row.o1 !== "'trigger-workflow'")
+      for (const { action, workflow, when } of this.outcomes(rule)) {
+        if (action !== "trigger-workflow")
           continue;
-        const workflow = literal(row.o4);
         const list = starters.get(workflow) ?? [];
         list.push({
           rule: rule.name,
           tableName: rule.tableName,
           operation: rule.operation,
-          when: (row.i1 ?? "").trim() || "true"
+          when
         });
         starters.set(workflow, list);
       }
@@ -32605,7 +32803,7 @@ ${reportsSection(model)}
 init_state_field();
 var SKILLS_DIRECTORY = "assistant-skills";
 var REPORTS_PER_ENTITY = 12;
-function text(value) {
+function text2(value) {
   return String(value ?? "").replace(/\s+/g, " ").replace(/\|/g, "/").replace(/^#+\s*/, "").trim();
 }
 function code(value) {
@@ -32613,7 +32811,7 @@ function code(value) {
 }
 var article = (label) => /^[aeiou]/i.test(label) ? "An" : "A";
 function words(value) {
-  const spaced = text(value).replace(/_+/g, " ").toLowerCase();
+  const spaced = text2(value).replace(/_+/g, " ").toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 function skillFileName(entity) {
@@ -32627,7 +32825,7 @@ function reportsByTable(pack) {
   const add = (kind, name, queryKey) => {
     for (const table of tablesOf.get(queryKey) ?? []) {
       const list = byTable.get(table) ?? [];
-      list.push(`${kind}: ${text(name)}`);
+      list.push(`${kind}: ${text2(name)}`);
       byTable.set(table, list);
     }
   };
@@ -32675,7 +32873,7 @@ function renderSkills(model, options) {
     const fieldLabel = (column) => labelOf.get(column) ?? title(column);
     const targets = references.get(entity.name) ?? new Map;
     const lines = [];
-    lines.push("---", `object: ${object}`, `entity: ${entity.name}`, `label: ${label}`, `category: ${text(categoryOf.get(entity.name) ?? "General")}`, `identifiers: [${identifiers.join(", ")}]`, `readers: [${readers.join(", ")}]`, "---", "", `# ${label}`, "", entity.description ? text(entity.description) : "The model gives this record type no description.", "");
+    lines.push("---", `object: ${object}`, `entity: ${entity.name}`, `label: ${label}`, `category: ${text2(categoryOf.get(entity.name) ?? "General")}`, `identifiers: [${identifiers.join(", ")}]`, `readers: [${readers.join(", ")}]`, "---", "", `# ${label}`, "", entity.description ? text2(entity.description) : "The model gives this record type no description.", "");
     lines.push("## Finding one");
     if (identifiers.length > 0) {
       lines.push(`${forPerson ? article(label) : "A"} ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}**${forPerson ? "" : ` (${code(column)})`}`).join(" and ")}. ` + (forPerson ? `Ask to find ${label} and give that value, then open the match.` : `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`));
@@ -32687,7 +32885,7 @@ function renderSkills(model, options) {
     ], "");
     lines.push("## The form");
     if (layout) {
-      lines.push(`Opened in the **${text(layout.window)}** window, on the **${text(layout.tab)}** tab.`, "");
+      lines.push(`Opened in the **${text2(layout.window)}** window, on the **${text2(layout.tab)}** tab.`, "");
       const sectionNames = new Set(layout.sections.map((section) => section.name));
       const sections = layout.sections.length > 0 ? [...layout.sections, { name: "Other fields", unplaced: true }] : [{ name: "" }];
       for (const section of sections) {
@@ -32695,12 +32893,12 @@ function renderSkills(model, options) {
         if (fields.length === 0)
           continue;
         if (section.name) {
-          lines.push(`### ${text(section.name)}${section.help ? ` — ${text(section.help)}` : ""}`);
+          lines.push(`### ${text2(section.name)}${section.help ? ` — ${text2(section.help)}` : ""}`);
         }
         for (const field of fields) {
           const attribute = byColumn.get(field.column);
           const parts = [
-            `**${text(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`
+            `**${text2(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`
           ];
           if (attribute) {
             const isPrimary = attribute.name === primaryKey;
@@ -32721,9 +32919,9 @@ function renderSkills(model, options) {
             parts.push("read only");
           const computed = attribute ? computedSentence(attribute) : null;
           if (computed) {
-            parts.push(forPerson ? text(computed) : `${text(computed)} The API does not return this value and records cannot be searched by it`);
+            parts.push(forPerson ? text2(computed) : `${text2(computed)} The API does not return this value and records cannot be searched by it`);
           }
-          const help = attribute?.description ? ` — ${text(attribute.description)}` : "";
+          const help = attribute?.description ? ` — ${text2(attribute.description)}` : "";
           lines.push(`- ${parts.join(", ")}${help}`);
         }
         lines.push("");
@@ -32752,7 +32950,7 @@ function renderSkills(model, options) {
       if (forPerson) {
         lines.push(`## How to move ${article(label).toLowerCase()} ${label} on: its buttons`);
         lines.push(`${article(label)} ${label} starts at ${words(machine.initial ?? "Draft")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => words(state)).join(" or ")}` : ""}. Open the record and press one of its buttons; you see the ones you may press.`, "");
-        const step = (event, from, to, who) => `- **${moveLabel(event, to)}** (${text(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
+        const step = (event, from, to, who) => `- **${moveLabel(event, to)}** (${text2(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
         for (const transition of machine.transitions) {
           if (transition.from === "[*]" || transition.to === "[*]")
             continue;
@@ -32766,7 +32964,7 @@ function renderSkills(model, options) {
         lines.push("");
         continue;
       }
-      lines.push(`## Lifecycle — ${text(machine.name)}`);
+      lines.push(`## Lifecycle — ${text2(machine.name)}`);
       lines.push(`A record starts at ${code(machine.initial ?? "—")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => code(state)).join(" or ")}` : ""}. It moves only by its buttons: read the ones open to this person with ${code("get_record_actions")}, then propose one with ${code("propose_move")} — the person confirms it.`, "", "| From | Button | To | Who may press |", "|---|---|---|---|");
       for (const transition of machine.transitions) {
         if (transition.from === "[*]" || transition.to === "[*]")
@@ -32785,7 +32983,7 @@ function renderSkills(model, options) {
     if (rules.length > 0) {
       lines.push("## What can refuse a change");
       for (const rule of rules)
-        lines.push(`- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
+        lines.push(`- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text2(rule.event)} (${text2(rule.operation)}).`);
       lines.push(forPerson ? "When a change is refused, the application says why." : "When a change is refused, report the application's own words; do not retry another way.", "");
     }
     lines.push("## Who may read it");
@@ -32804,11 +33002,11 @@ function renderSkills(model, options) {
     files[skillFileName(entity)] = `${lines.join(`
 `).trimEnd()}
 `;
-    const about140 = text(entity.description ?? "").slice(0, 140);
-    indexRows.push(forPerson ? `- **${label}** (${text(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}` : `| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${about140} |`);
+    const about140 = text2(entity.description ?? "").slice(0, 140);
+    indexRows.push(forPerson ? `- **${label}** (${text2(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}` : `| ${code(object)} | ${label} | ${text2(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${about140} |`);
   }
   files["index.md"] = `${[
-    `# ${text(options.name)} — record types`,
+    `# ${text2(options.name)} — record types`,
     "",
     forPerson ? "Every record type this application keeps." : `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
     "",

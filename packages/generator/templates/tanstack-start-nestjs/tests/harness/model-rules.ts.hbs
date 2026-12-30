@@ -29,6 +29,7 @@ import {
   press,
   readRow,
   refusalsOf,
+  refusing,
   type Row,
   rowExists,
   sameState,
@@ -312,14 +313,30 @@ async function answerOf(graph: ModelGraph, write: "CREATE" | "UPDATE" | "DELETE"
   };
 }
 
+/** Every text a rule's graph holds, a line each: its conditions, its cells and its code. */
+function wordsOf(content: unknown): string {
+  if (typeof content === "string") {
+    try {
+      const inner: unknown = JSON.parse(content);
+      if (typeof inner === "object") return wordsOf(inner);
+    } catch {
+      // Not JSON: these are the words.
+    }
+    return content;
+  }
+  return typeof content === "object" && content ? Object.values(content).map(wordsOf).join("\n") : "";
+}
+
 /** Records that differ in the columns the rule reads, around the values it compares them with. */
-function* around(entity: EntityMeta, content: string, base: Row): Generator<Row> {
+function* around(entity: EntityMeta, graph: ModelGraph, content: string, base: Row): Generator<Row> {
   yield base;
   for (const field of scalarFields(entity)) {
     if (!content.includes(field.name)) continue;
     for (const value of valuesFor(entity, field, [content], base)) {
       const record = { ...base, [field.name]: value };
-      if (!refusedByModel(entity.tableName, record, "CREATE")) yield record;
+      // Only this rule may refuse it, or the write's answer would not be about this rule.
+      const others = refusing(entity.tableName, record, "CREATE");
+      if (others.every((when) => graph.refusesWhen?.includes(when))) yield record;
     }
   }
 }
@@ -345,7 +362,7 @@ async function decide(entity: EntityMeta, graph: ModelGraph, id: string): Promis
   );
   expect(stored, `${graph.rule} is stored`).toBeTruthy();
   const full = await getRule(harness.client, String(stored?.id));
-  const content = JSON.stringify(full.jdm_content ?? full.jdmContent ?? "");
+  const content = wordsOf(full.jdm_content ?? full.jdmContent ?? "");
   const write = graph.operation === "UPDATE" || graph.operation === "DELETE" ? graph.operation : "CREATE";
   const stands = write === "CREATE" ? null : await newRow(entity);
   const base = stands ? asValues(entity, stands) : await harness.buildValidRecord(entity);
@@ -353,10 +370,14 @@ async function decide(entity: EntityMeta, graph: ModelGraph, id: string): Promis
   const samples = { refused: null as Row | null, accepted: null as Row | null };
   let answered = false;
   let tried = 0;
-  for (const record of around(entity, content, base)) {
+  for (const record of around(entity, graph, content, base)) {
     if (tried++ > 60 || (samples.refused && samples.accepted)) break;
     const answer = await answerOf(graph, write, record);
     answered ||= answer.answered;
+    if (graph.refusesWhen) {
+      const said = graph.refusesWhen.some((when) => evaluateWhen(when, record) === true);
+      expect(answer.refuses, `${graph.rule} refuses ${JSON.stringify(record)}`).toBe(said);
+    }
     samples[answer.refuses ? "refused" : "accepted"] ??= record;
   }
   expect(answered, `${graph.rule} answered nothing for ${tried} records`).toBe(true);

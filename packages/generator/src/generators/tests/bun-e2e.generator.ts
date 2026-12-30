@@ -48,6 +48,7 @@ import { BaseGenerator } from "../base.generator";
 import { foreignKeyTargets } from "../foreign-key-targets";
 import { buildFkConstraints } from "../tanstack-start-nestjs/fk-constraints";
 import { type CoverageField, coveragePlan } from "./coverage-plan";
+import { type GraphOutcome, readGraph } from "./graph-outcomes";
 
 function resolveTemplateDir(subpath: string): string {
   const cwd = process.cwd();
@@ -326,14 +327,22 @@ export function modelSizedLimits(recordTypes: number) {
   };
 }
 
-/** The decision-table rows of a compiled rule; none when its JSON cannot be read. */
+/**
+ * The rows of a table made of `%%action` lines, whose one input is the whole record. A table
+ * drawn in a `%%jdm-graph` tests columns, whatever its own are called: `readGraph` reads that.
+ */
 function decisionRows(rule: CompiledRule): Array<Record<string, string>> {
   try {
     const graph = JSON.parse(rule.jdmContent) as {
-      nodes?: Array<{ type?: string; content?: { rules?: Array<Record<string, string>> } }>;
+      nodes?: Array<{
+        type?: string;
+        content?: { inputs?: Array<{ field?: string }>; rules?: Array<Record<string, string>> };
+      }>;
     };
     return (graph.nodes ?? [])
-      .filter((node) => node.type === "decisionTableNode")
+      .filter(
+        (node) => node.type === "decisionTableNode" && node.content?.inputs?.[0]?.field === ""
+      )
       .flatMap((node) => node.content?.rules ?? []);
   } catch {
     return [];
@@ -439,34 +448,20 @@ export class BunE2ETestGenerator extends BaseGenerator {
   /**
    * Hang `maxValue` on every numeric attribute a refusing rule caps.
    *
-   * Reads the `prevent` rows of each compiled decision table and keeps the
+   * Reads the condition of every refusal and keeps the
    * simple `<field> > N` / `<field> >= N` conditions — the shape `%%action
    * validation-error when:` is written in for a bound. Anything else is left
    * alone: a condition the suite cannot read is one it has no ceiling for.
    */
   private withValueCeilings(entities: BusEntity[]): BusEntity[] {
     const ceilings = new Map<string, number>();
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph: {
-        nodes?: Array<{ type?: string; content?: { rules?: Array<Record<string, string>> } }>;
-      };
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
-        continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode") continue;
-        for (const row of node.content?.rules ?? []) {
-          if (row.o1 !== "'prevent'") continue;
-          const match = /^\s*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)\s*$/.exec(row.i1 ?? "");
-          if (!match) continue;
-          const [, column, operator, bound] = match as unknown as [string, string, string, string];
-          const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
-          const key = `${rule.tableName}.${column}`;
-          ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
-        }
-      }
+    for (const refusal of this.refusals()) {
+      const match = /^[\s(]*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)[\s)]*$/.exec(refusal.when);
+      if (!match) continue;
+      const [, column, operator, bound] = match as unknown as [string, string, string, string];
+      const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
+      const key = `${refusal.tableName}.${column}`;
+      ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
     }
     return entities.map((entity) => ({
       ...entity,
@@ -540,20 +535,27 @@ export class BunE2ETestGenerator extends BaseGenerator {
    *
    * The factory redraws a record that would trip one (see `harness/factory.ts`),
    * so a CRUD run is not at the mercy of which status or amount it happened to
-   * invent. Rows that are not a refusal, and rules whose JSON cannot be read,
+   * invent. Rows that are not a refusal, and what a graph decides in code,
    * contribute nothing.
    */
   private refusals(): Array<{ tableName: string; operation: string; when: string }> {
     return (this.options.compiledRules ?? []).flatMap((rule) =>
-      decisionRows(rule)
-        .filter((row) => row.o1 === "'prevent'")
-        .map((row) => ({
-          tableName: rule.tableName,
-          operation: rule.operation,
-          when: (row.i1 ?? "").trim(),
-        }))
-        .filter(({ when }) => when && when !== "true")
+      this.outcomes(rule)
+        .filter(({ action, when }) => action === "prevent" && when !== "true")
+        .map(({ when }) => ({ tableName: rule.tableName, operation: rule.operation, when }))
     );
+  }
+
+  /** What a compiled rule does and when, whether it is a list of actions or a drawn graph. */
+  private outcomes(rule: CompiledRule): GraphOutcome[] {
+    const rows = actionRows(rule);
+    if (rows.length === 0) return readGraph(rule.jdmContent).outcomes;
+    return rows.map((row) => ({
+      action: literal(row.o1),
+      when: (row.i1 ?? "").trim() || "true",
+      workflow: literal(row.o4),
+      columns: [literal(row.o5)].filter(Boolean),
+    }));
   }
 
   /** Every action of the model's rules, for the rules and workflow suites to set off. */
@@ -583,15 +585,22 @@ export class BunE2ETestGenerator extends BaseGenerator {
     tableName: string;
     operation: string;
     decides: boolean;
+    refusesWhen: string[] | null;
   }> {
     return (this.options.compiledRules ?? [])
       .filter((rule) => actionRows(rule).length === 0)
-      .map((rule) => ({
-        rule: rule.name,
-        tableName: rule.tableName,
-        operation: rule.operation,
-        decides: graphDecides(rule.jdmContent),
-      }));
+      .map((rule) => {
+        const { outcomes, complete } = readGraph(rule.jdmContent);
+        return {
+          rule: rule.name,
+          tableName: rule.tableName,
+          operation: rule.operation,
+          decides: graphDecides(rule.jdmContent),
+          refusesWhen: complete
+            ? outcomes.filter(({ action }) => action === "prevent").map(({ when }) => when)
+            : null,
+        };
+      });
   }
 
   /**
@@ -604,10 +613,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
    */
   private transforms(): Array<{ tableName: string; column: string }> {
     return (this.options.compiledRules ?? []).flatMap((rule) =>
-      decisionRows(rule)
-        .filter((row) => row.o1 === "'transform'")
-        .map((row) => ({ tableName: rule.tableName, column: literal(row.o5) }))
-        .filter(({ column }) => column)
+      this.outcomes(rule)
+        .filter(({ action }) => action === "transform")
+        .flatMap(({ columns }) => columns.map((column) => ({ tableName: rule.tableName, column })))
     );
   }
 
@@ -891,15 +899,14 @@ export class BunE2ETestGenerator extends BaseGenerator {
     const tableOf = this.tableResolver(entities);
     const starters = new Map<string, Array<Record<string, string>>>();
     for (const rule of this.options.compiledRules ?? []) {
-      for (const row of decisionRows(rule)) {
-        if (row.o1 !== "'trigger-workflow'") continue;
-        const workflow = literal(row.o4);
+      for (const { action, workflow, when } of this.outcomes(rule)) {
+        if (action !== "trigger-workflow") continue;
         const list = starters.get(workflow) ?? [];
         list.push({
           rule: rule.name,
           tableName: rule.tableName,
           operation: rule.operation,
-          when: (row.i1 ?? "").trim() || "true",
+          when,
         });
         starters.set(workflow, list);
       }
