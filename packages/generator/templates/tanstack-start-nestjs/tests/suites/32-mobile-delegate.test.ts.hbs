@@ -22,12 +22,12 @@
 
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "../harness/testing.ts";
 import { config, HttpClient, login, loginShared, roleAccounts, stateMachines } from "../harness/index.ts";
 
 const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
 const ROLE_LIMIT = Number(process.env.E2E_MOBILE_ROLE_LIMIT ?? 4);
-const SUITE_MS = 10 * 60_000;
+setDefaultTimeout(10 * 60_000);
 
 function bridgeSecret(): string {
   if (process.env.MOBILE_BRIDGE_SECRET) return process.env.MOBILE_BRIDGE_SECRET;
@@ -63,7 +63,7 @@ async function delegated(email: string): Promise<HttpClient> {
 
 const scopedRoles = roleAccounts.filter((account) => !account.isAdmin).slice(0, ROLE_LIMIT);
 
-describe("32 · the phone app reads and acts as the person who signed in", { timeout: SUITE_MS }, () => {
+describe("32 · the phone app reads and acts as the person who signed in", () => {
   if (SECRET.length < 32) {
     it("has no such route without MOBILE_BRIDGE_SECRET", async () => {
       const answer = await present(statement(config.admin.email, {}, "x".repeat(40)));
@@ -258,7 +258,7 @@ describe("32 · the phone app reads and acts as the person who signed in", { tim
         if (!row) continue;
         const path = `/bus/${entity}/${row.id}`;
         const offered = await phone.get<{ data: Array<{ id: string }> }>(`${path}/recipients`);
-        expect(offered.data).toEqual((await admin.get(`${path}/recipients`)).data);
+        expect(offered.data as unknown).toEqual((await admin.get(`${path}/recipients`)).data);
         const to = offered.data.data[0]?.id;
         if (to === undefined) continue;
         const sent = await phone.post(`${path}/send`, { to, note: "from the phone" }, { allowFailure: true });

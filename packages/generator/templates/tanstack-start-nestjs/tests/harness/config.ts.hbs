@@ -8,6 +8,8 @@
  * Project: {{project.name}}
  */
 
+import { startCommand } from "./runtime.ts";
+
 function int(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -85,8 +87,8 @@ export const config = {
   usersTimeoutMs: int("E2E_USERS_TIMEOUT_MS", {{config.usersTimeoutMs}}),
 
   /**
-   * Default per-test timeout, handed to whichever runner the suite runs under.
-   * Both default to 5s, which is too tight once the database holds real volume.
+   * Default per-test timeout, handed to `bun test`, whose own is 5s.
+   * That is too tight once the database holds real volume.
    *
    * 60s was too tight as well, and for a reason worth writing down: a suite
    * that waits on the workflow queue scales with the model. 04-bulk-seed fires
@@ -118,19 +120,8 @@ export const config = {
   /** Set E2E_VERBOSE=1 to log every request. */
   verbose: process.env.E2E_VERBOSE === "1",
 
-  /**
-   * How the runner starts the backend, when it starts one.
-   *
-   * Asked of the runtime rather than written down, because this suite now runs
-   * under both: the ordinary stack is installed with Bun and the wasm stack with
-   * npm, and naming either here would break the other. What is invoked is the
-   * backend's own `start` script, which the wasm overlay has already rewritten
-   * to node — so this decides who reads package.json, not what starting means.
-   */
-  startCommand: (process.env.E2E_START_COMMAND?.split(" ") ??
-    (typeof process.versions.bun === "string"
-      ? ["bun", "run", "start"]
-      : ["npm", "run", "start"])) as string[],
+  /** How the runner starts the backend, when it starts one. */
+  startCommand: process.env.E2E_START_COMMAND?.split(" ") ?? startCommand,
 } as const;
 
 export type TestConfig = typeof config;

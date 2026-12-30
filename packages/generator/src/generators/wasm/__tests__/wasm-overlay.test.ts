@@ -19,7 +19,7 @@ import { OVERLAY_ASSETS } from "../overlay-assets.generated";
 const SHIPPED = Object.keys(OVERLAY_ASSETS).sort();
 
 describe("the WASM overlay's footprint", () => {
-  it("ships the pg driver, the install config and exactly one replaced source file", () => {
+  it("ships the pg driver, the install config and the two files that name Bun, and one replaced source file", () => {
     expect(SHIPPED).toEqual([
       ".npmrc",
       "backend/.npmrc",
@@ -28,6 +28,9 @@ describe("the WASM overlay's footprint", () => {
       "backend/pg-wasm/package.json",
       "backend/src/modules/audit/immudb.service.ts",
       "frontend/.npmrc",
+      // The generated suites run on `bun:test`; these two put them on Node.
+      "tests/harness/runtime.ts",
+      "tests/harness/testing.ts",
     ]);
   });
 

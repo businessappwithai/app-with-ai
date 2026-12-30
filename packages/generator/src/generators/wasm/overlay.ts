@@ -20,6 +20,9 @@
  * is nowhere to put one. The replacement keeps the class, its methods and its
  * signatures, so `audit.service.ts` and `audit.controller.ts` are untouched.
  *
+ * The end-to-end suites are written on `bun:test`. Two files name Bun, the test
+ * vocabulary and the commands, and each is replaced by one that names Node.
+ *
  * Everything here is deliberately additive or a whole-file write. Nothing
  * pattern-matches the generated source, because a rewrite that silently stops
  * matching produces an application that still dials TCP and says nothing.
@@ -105,7 +108,7 @@ function nodeify(_name: string, script: string): string {
     ],
     [/^bun --watch src\/main\.ts$/, "nest start --watch"],
     [/^bun --inspect --watch src\/main\.ts$/, "nest start --debug --watch"],
-    // The generated suites are `node:test`, named by path.
+    // The suites, named by path: the overlay's `harness/testing.ts` is over `node:test`.
     [/^bun test (?=.*suites)/, "node --test "],
     [/^bun test --watch$/, "vitest"],
     [/^bun test$/, "vitest run"],
@@ -298,10 +301,26 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
         debunned.push(`tests: ${name}`);
       }
     }
+    // The browser layer drives Chromium through Bun; there is none here to do it.
+    if (tests.scripts) delete tests.scripts["test:ui"];
+    await fs.rm(path.join(outputDir, "tests/ui"), { recursive: true, force: true });
+    await fs.rm(path.join(outputDir, "tests/Dockerfile.ui"), { force: true });
+    if (tests.devDependencies) {
+      delete tests.devDependencies["@types/bun"];
+      tests.devDependencies["@types/node"] = "^22.10.0";
+    }
     // The suites are TypeScript that Node runs by stripping the types.
     tests.engines = { node: ">=22.18" };
     await writeJson(testsManifest, tests);
     rewritten.push("tests/package.json");
+
+    const tsconfig = path.join(outputDir, "tests/tsconfig.json");
+    const source = await fs.readFile(tsconfig, "utf-8");
+    await fs.writeFile(
+      tsconfig,
+      source.replace('"types": ["bun"]', '"types": ["node"]').replace(', "ui/**/*.ts"', "")
+    );
+    rewritten.push("tests/tsconfig.json");
   }
 
   // Shell scripts and docs the generator writes for a human to run.

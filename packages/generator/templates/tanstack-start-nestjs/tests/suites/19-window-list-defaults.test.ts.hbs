@@ -151,8 +151,7 @@ describe("window list defaults", () => {
   });
 
   // The reason the clauses are parsed rather than interpolated. One `it` per
-  // clause, written as a loop: the generated harness's `it` is a small shim
-  // over node:test and has no `.each`.
+  // clause, written as a loop: the browser edition's `it` has no `.each`.
   const HOSTILE_FILTERS = [
     "1=1; DROP TABLE sys_user; --",
     "(SELECT 1)=equals:x",

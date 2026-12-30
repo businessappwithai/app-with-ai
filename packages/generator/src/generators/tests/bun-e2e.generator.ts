@@ -160,6 +160,13 @@ const HARNESS_FILES = [
   "index.ts",
 ];
 
+/**
+ * Harness files no model reaches, copied as they are. `testing.ts` names the runner
+ * (`bun:test`) and `runtime.ts` the commands; the browser edition, which has no Bun,
+ * brings its own copies of those two (`templates/wasm-overlay/tests/harness/`).
+ */
+const STATIC_HARNESS_FILES = ["testing.ts", "runtime.ts", "sleep.ts"];
+
 /** Suites that are generated once, not per entity. Order matters. */
 const SHARED_SUITES = [
   "00-health.test.ts",
@@ -333,7 +340,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
     const perEntity = busEntities.length * 2;
     console.log(
       `   ✓ tests/ — ${SHARED_SUITES.length + perEntity} suites, ` +
-        `${HARNESS_FILES.length + 1} harness modules`
+        `${HARNESS_FILES.length + STATIC_HARNESS_FILES.length} harness modules`
     );
   }
 
@@ -900,12 +907,12 @@ export class BunE2ETestGenerator extends BaseGenerator {
       await fs.writeFile(path.join(testsDir, "harness", file), content);
     }
 
-    // The test vocabulary — `describe`, `it`, `expect` — over `node:test`. No
-    // model reaches it, so it is the same file in every generated application.
-    await fs.writeFile(
-      path.join(testsDir, "harness", "testing.ts"),
-      await this.component("harness/testing.ts")
-    );
+    for (const file of STATIC_HARNESS_FILES) {
+      await fs.writeFile(
+        path.join(testsDir, "harness", file),
+        await this.component(`harness/${file}`)
+      );
+    }
   }
 
   private async writeSharedSuites(

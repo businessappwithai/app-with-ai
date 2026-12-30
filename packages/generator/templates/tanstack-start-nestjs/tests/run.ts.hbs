@@ -19,8 +19,6 @@
  * Project: {{project.name}}
  */
 
-// node:child_process, not Bun's spawn: this runner has to work under both
-// runtimes, since the wasm stack has no Bun to run it with.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readdir, rm } from "node:fs/promises";
@@ -33,9 +31,9 @@ import {
   timestampFor,
   writeReport,
 } from "./harness/report.ts";
+import { suiteCommand } from "./harness/runtime.ts";
 import { isServerUp, startServer } from "./harness/server.ts";
 
-// Standard `import.meta.url` rather than Bun's `import.meta.dir`.
 const here = dirname(fileURLToPath(import.meta.url));
 const suitesDir = join(here, "suites");
 
@@ -120,20 +118,9 @@ async function orderedSuites(): Promise<string[]> {
 async function runSuite(file: string): Promise<SuiteResult> {
   const started = Date.now();
 
-  // Both runners understand `node:test`, which is what the suites are written
-  // against, so each is invoked with whichever one is running this file. The
-  // default per-test timeout in both is far too tight for suites making several
-  // round trips against a populated database; individual heavy tests set longer
-  // ones on top.
-  const onBun = typeof process.versions.bun === "string";
-  const [command, args] = onBun
-    ? ["bun", ["test", "--timeout", String(config.suiteTimeoutMs), join(suitesDir, file)]]
-    : [
-        process.execPath,
-        ["--test", `--test-timeout=${config.suiteTimeoutMs}`, join(suitesDir, file)],
-      ];
+  const [command = "", ...args] = suiteCommand(join(suitesDir, file), config.suiteTimeoutMs);
 
-  const child = spawn(command as string, args as string[], {
+  const child = spawn(command, args, {
     cwd: here,
     stdio: "inherit",
     // Pin the resolved volume so every suite in the run agrees on it,

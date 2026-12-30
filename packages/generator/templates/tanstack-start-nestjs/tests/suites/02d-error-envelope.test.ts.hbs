@@ -64,8 +64,8 @@ describe("the error envelope", () => {
     const response = await harness.client.get<Envelope>("/bus/no_such_entity_anywhere", {
       allowFailure: true,
     });
-    const header = response.headers.get("x-request-id");
-    expect(header).toBeTruthy();
+    const header = response.headers.get("x-request-id") ?? "";
+    expect(header).not.toBe("");
     expect(response.data.ref).toBe(header);
     expect(response.data.requestId).toBe(header);
   });

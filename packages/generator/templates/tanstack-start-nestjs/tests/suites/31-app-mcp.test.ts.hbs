@@ -27,14 +27,14 @@
  * Project: {{project.name}}
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "../harness/testing.ts";
 import { HttpClient, login, loginShared, roleAccounts, scopedSalt, stateMachines } from "../harness/index.ts";
 
 const PROTOCOL = "2026-07-28";
 const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
 const ROLE_LIMIT = Number(process.env.E2E_APP_MCP_ROLE_LIMIT ?? 4);
 const RECORDS_PER_MACHINE = Number(process.env.E2E_APP_MCP_RECORDS ?? 5);
-const SUITE_MS = 10 * 60_000;
+setDefaultTimeout(10 * 60_000);
 
 interface Tool {
   name: string;
@@ -109,7 +109,7 @@ async function restAdmits(client: HttpClient): Promise<Set<string>> {
 
 const scopedRoles = roleAccounts.filter((account) => !account.isAdmin).slice(0, ROLE_LIMIT);
 
-describe("31 · the application's MCP server answers as its REST API", { timeout: SUITE_MS }, () => {
+describe("31 · the application's MCP server answers as its REST API", () => {
   beforeAll(async () => {
     await loginShared(admin);
     const tables = await admin.get<{ data: Array<{ table_name: string }> }>("/sys/tables?prefix=bus_&limit=1000");
@@ -293,7 +293,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
           data: { [machine.statusField]: elsewhere },
           version: Number(row.version),
         });
-        expect(["STATE_FIELD_SYSTEM_MANAGED", "RECORD_FINAL"]).toContain(codeOf(write));
+        expect(["STATE_FIELD_SYSTEM_MANAGED", "RECORD_FINAL"]).toContain(String(codeOf(write)));
 
         const actions = (await call(admin, `actions_${entity}`, { id: row.id })).structuredContent?.actions ?? [];
         const press = actions.find((action: any) => action.kind === "move");
@@ -323,7 +323,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
 
         const info = (await call(client, "app_info")).structuredContent;
         const restInfo = (await client.get("/sys/app-info")).data;
-        expect(info).toEqual(restInfo);
+        expect(info as unknown).toEqual(restInfo);
 
         const pages = (await call(client, "catalog_admin_pages")).structuredContent?.pages ?? [];
         const windows = ((await client.get<{ windows: Array<Record<string, any>> }>("/me/permissions")).data.windows ?? [])

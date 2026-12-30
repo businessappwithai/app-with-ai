@@ -285,19 +285,15 @@ jobs:
           expected=$(printf '%s\n' ./.appwithai.json ./README.md ./backend/.env ./backend/.env.example \
             ./backend/package.json ./backend/run-app.sh \
             ./backend/src/modules/audit/immudb.service.ts ./docker-start.sh \
-            ./frontend/package.json ./package.json ./tests/package.json | sort)
+            ./frontend/package.json ./package.json ./tests/harness/runtime.ts \
+            ./tests/harness/testing.ts ./tests/package.json ./tests/tsconfig.json | sort)
           if [ "$changed" != "$expected" ]; then
             echo "::error::The overlay's footprint changed. Expected:"; echo "$expected"
             exit 1
           fi
 
-      # The application — backend and front end. `tests/` is deliberately not in
-      # this list: the generated E2E suite is written against `bun:test`, and
-      # porting it would mean rewriting the suite rather than overlaying the
-      # application.
-      # `tests/` is in this list now. It used to be excluded because the
-      # generated E2E suite was written against `bun:test`; it is `node:test`
-      # now, so a wasm application has no Bun in it anywhere.
+      # The application, back end and front end, and its tests: the suites are written
+      # on `bun:test`, and the overlay's own `testing.ts` and `runtime.ts` put them on Node.
       - name: No Bun left in the generated application
         run: |
           if grep -rn '"[^"]*\bbunx\?\b[^"]*"' wasm-app/package.json \
@@ -306,7 +302,7 @@ jobs:
             echo "::error::A generated script still calls bun"; exit 1
           fi
 
-      # Type-checked as well as loaded: the `bun:test` port's failures were all
+      # Type-checked as well as loaded: the Node vocabulary's failures were all
       # type errors that Node happily ran anyway — a timeout silently dropped,
       # an `it.skipIf` that is not there until it is called.
       - name: The generated test suite type-checks and runs on Node

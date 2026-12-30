@@ -149,7 +149,7 @@ describe("transaction notifications", () => {
     // reported done has moved on — into its flow, or to Final — and one
     // reported failed is in Error, carrying its reason.
     if (finalize.outcome === "succeeded") {
-      expect(["active", "final"]).toContain(fetched.data.doc_status);
+      expect(["active", "final"]).toContain(String(fetched.data.doc_status));
     } else {
       expect(fetched.data.doc_status).toBe("error");
     }

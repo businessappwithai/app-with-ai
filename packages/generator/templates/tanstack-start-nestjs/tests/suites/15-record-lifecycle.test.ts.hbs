@@ -76,11 +76,11 @@ describe("record lifecycle", () => {
         // that a rule stopped is in Error, with the reason on it — assert the two
         // agree rather than demanding an outcome the model may not permit.
         if (promotion.promoted === true) {
-          expect(["active", "final", "draft"]).toContain(created.doc_status);
+          expect(["active", "final", "draft"]).toContain(String(created.doc_status));
         } else {
           // A refusing rule sends the record to Error; a workflow that failed leaves it
           // a draft. Either way the reason is on the record.
-          expect(["error", "draft"]).toContain(created.doc_status);
+          expect(["error", "draft"]).toContain(String(created.doc_status));
           expect(String(created.doc_status_message ?? "")).not.toBe("");
         }
       });
