@@ -312,23 +312,23 @@ generated interface. Write a real one — `"places"`, `"employs"`, `"hosts"` —
 
 A foreign key resolves **by name**: a column ending `_id` points at the entity
 whose snake_case name it carries. `customer_id` finds `Customer`;
-`sla_policy_id` finds `SlaPolicy`.
+`sla_policy_id` finds `SlaPolicy`. A name that ends in an entity's finds that
+one: `head_doctor_id` is a `Doctor`, `ledger_account_id` an `Account`.
 
 - A foreign key that does not end `_id` cannot be resolved: `EML114`, and the
   fixer appends the suffix.
-- **The prefix has to match the entity's name as the parser derives it.**
-  `purchase_order_line_id` finds `PurchaseOrderLine`. It does not find `POLine`,
-  because `po_line` reads back as `PoLine` — an entity whose name runs two
-  capitals together cannot be reached by a foreign key. Name such an entity
-  `PurchaseOrderLine` rather than trying to spell the column around it.
+- **The name has to be the entity's, whole.** `purchase_order_line_id` finds
+  `PurchaseOrderLine` and never `POLine`; `po_line_id` finds that one.
 - **Columns naming a person resolve to the model's person entity, but only by an
   exact list.** Anything ending `_by` or `_by_id` — `created_by_id`,
-  `approved_by_id`, `received_by_id` — plus these names: `assigned_to`,
+  `approved_by_id`, `received_by_id` — plus these names: `assigned_to_id`,
   `author_id`, `lab_manager_id`, `manager_id`, `owner_id`, `pi_id`,
-  `remediation_owner`, `remediation_owner_id`, `user_id`. Nothing else.
-  `approver_id` derives `Approver` and `assigned_to_id` derives `AssignedTo` —
-  entities nobody declared. Name person columns `<verb>_by_id`
+  `remediation_owner_id`, `user_id`. Nothing else. `approver_id` derives
+  `Approver`, an entity nobody declared. Name person columns `<verb>_by_id`
   (`approved_by_id`) or use `owner_id`.
+- **The exception is a line you drew.** `Doctor ||--o{ Procedure : "performs"`,
+  with no line from the person entity to `Procedure`, makes `performed_by_id` a
+  `Doctor`.
 - **A name that resolves to nothing falls back to a relationship you drew.** If
   the entity declares a parent that no other foreign key on it accounts for, the
   column is bound to that parent — so `ImagingReport.radiologist_id` finds
@@ -339,16 +339,10 @@ whose snake_case name it carries. `customer_id` finds `Customer`;
   whose name matches no entity *and* whose entity declares no spare parent.
   Relying on the fallback is still worse than naming the column well — it is
   unambiguous only while the entity has exactly one unclaimed parent.
-- **A column name that is not `<entity>_id` points at one entity across the
-  whole application.** The generated application records where such a column
-  points in one map keyed by the column name alone, and the first entity that
-  uses the name decides it for every other. In the hospital model `parent_id` and
-  `manager_id` resolved to `Doctor`, so a department's parent department and its
-  manager (drawn from `Employee`) were seeded and shown as doctors. Nothing refused
-  it, because those columns carry no database foreign key. So when two tables
-  would use the same name for different parents, give each its own name:
-  `parent_department_id` on `Department`, `head_doctor_id` where a doctor is
-  meant.
+- **The same name may mean two things on two entities.** `parent_id` is a
+  department on `Department` and an earlier appointment on `Appointment`: each
+  is read from its own entity's lines, so draw `Department ||--o{ Department`
+  and `Appointment ||--o{ Appointment`.
 - **Which entity that is, is read off your model.** `User` if you declared one,
   otherwise `Staff`, otherwise `Employee` — the first of the three that exists.
   So `pi_id` in a research model with a `User` entity resolves to `User`, and
@@ -356,12 +350,6 @@ whose snake_case name it carries. `customer_id` finds `Customer`;
   `Staff` rather than raising `EML502` for a `User` entity you never wrote. A
   model with none of the three still resolves to `User`, which is the diagnostic
   you want: declare a person entity, or the reference has nothing to point at.
-- **Two names on that list are traps**: `assigned_to` and `remediation_owner` are
-  recognised, but they do not end `_id`, so they raise `EML114` — and the repair
-  renames them to `assigned_to_id` and `remediation_owner_id`, which are *not* on
-  the list, so `EML502` appears where a warning was cleared. It is the one repair
-  that can leave a new diagnostic behind. Do not use those two names; write
-  `owner_id`.
 - Declare the matching relationship line as well as the column. A `FK` with no
   relationship raises `EML502`, and the generated interface loses the navigation
   the relationship would have given it.

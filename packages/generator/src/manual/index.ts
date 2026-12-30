@@ -42,6 +42,7 @@
 import type { Entity, EntityAttribute, Relationship } from "@appwithai/core/types";
 import { formatDisplayName, ReferenceType } from "@appwithai/core/types";
 import { DictionaryGenerator } from "../generators/dictionary.generator";
+import { entityTargets } from "../generators/foreign-key-targets";
 import { GRID_NOISE, referenceIdFor, tableNameFor } from "../generators/wasm/model-bundle";
 import type { ParsedModel } from "../pipeline/generate-application";
 import { deriveAccess } from "../rbac/roles";
@@ -161,74 +162,6 @@ export function computedSentence(attribute: EntityAttribute): string | null {
   return null;
 }
 
-/** `owner_id` -> `Owner`; the parent a lookup points at. */
-/**
- * The entity a foreign key points at, as the model spells it.
- *
- * `declared` maps a squashed lower-case name to the real one, because the
- * column cannot be trusted to carry the entity's case: `kyc_record_id`
- * reconstructs to `KycRecord`, and the model said `KYCRecord`. Rebuilding the
- * name from the column is what had the manual telling a reader a field
- * "points at Kyc Record" about an entity its own dictionary called KYC Record.
- */
-export function referenceTarget(column: string, declared: Map<string, string>): string | null {
-  const name = column.toLowerCase();
-  if (name.endsWith("_by") || name.endsWith("_by_id")) return "User";
-  if (!name.endsWith("_id")) return null;
-  const stem = name.slice(0, -3);
-  return declared.get(stem.replace(/_/g, "")) ?? title(stem).replace(/\s+/g, "");
-}
-
-/** Every entity the model declares, by its name with separators and case removed. */
-export function declaredNames(model: ParsedModel): Map<string, string> {
-  return new Map(
-    model.entities.map((entity) => [entity.name.toLowerCase().replace(/_/g, ""), entity.name])
-  );
-}
-
-/**
- * The entity each reference column points at.
- *
- * A column named after its parent (`party_id`) resolves by name. One that is not
- * (`owner_id`, whose parent is `User`) cannot be resolved that way, and the
- * parsed relationship's `foreignKey` is not reliable either (it reads `user_id`
- * there). So a column left unresolved is paired with the parent no other column
- * claimed — when exactly one of each is left. Anything still ambiguous is left
- * unresolved rather than guessed.
- */
-export function referenceTargets(
-  model: ParsedModel,
-  entity: Entity,
-  declared: Map<string, string>
-): Map<string, string> {
-  const declaredNames = new Set(declared.values());
-  const targets = new Map<string, string>();
-  const unresolved: string[] = [];
-  for (const attribute of entity.attributes) {
-    if (!attribute.isForeignKey) continue;
-    const target = referenceTarget(attribute.name, declared);
-    if (target && declaredNames.has(target)) targets.set(attribute.name, target);
-    else unresolved.push(attribute.name);
-  }
-  const parents = model.relationships
-    .filter(
-      (relationship) =>
-        (relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany") ||
-        (relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne")
-    )
-    .map((relationship) =>
-      relationship.targetEntity === entity.name
-        ? relationship.sourceEntity
-        : relationship.targetEntity
-    );
-  const claimed = new Set(targets.values());
-  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
-  if (unresolved.length === 1 && unclaimed.length === 1) {
-    targets.set(unresolved[0] as string, unclaimed[0] as string);
-  }
-  return targets;
-}
-
 /* ------------------------------------------------------------------ sections */
 
 /** A model's help, a paragraph for each line it wrote. */
@@ -296,10 +229,9 @@ function fieldReference(
   model: ParsedModel,
   entity: Entity,
   layout: ManualLayout | undefined,
-  declared: Map<string, string>
+  targets: Map<string, string>
 ): string {
   if (!layout) return "";
-  const targets = referenceTargets(model, entity, declared);
   const attributes = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
   const labelsOf = (attribute: EntityAttribute) =>
     model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
@@ -742,7 +674,7 @@ export function renderManual(model: ParsedModel, options: ManualOptions): string
   }
 
   const entities = [...model.entities].sort((a, b) => a.name.localeCompare(b.name));
-  const declared = declaredNames(model);
+  const targets = entityTargets(model.entities, model.relationships);
   /* One derivation for the whole page: the window/tab/field layout every entity
      section reports, taken from the same generator the application's own
      dictionary is built by. */
@@ -794,7 +726,7 @@ ${list.map((entity) => `      <li><a href="#entity-${slug(entity.name)}">${escap
       ${entity.tabHelp ? `<h4>Working on the ${escapeHtml(layout?.tab ?? title(entity.name))} tab</h4>\n      ${prose(entity.tabHelp)}` : ""}
 ${[
   atAGlance(model, entity, layout),
-  fieldReference(model, entity, layout, declared),
+  fieldReference(model, entity, layout, targets.get(entity.name) ?? new Map()),
   workflowFor(model, entity),
   rulesFor(model, entity),
   accessFor(model, entity, access.entityVisibility),

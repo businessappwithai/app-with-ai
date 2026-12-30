@@ -1235,11 +1235,11 @@ export class BusService {
       )
     );
     const resolveRef = (col: any): string | undefined => {
-      const name = this.resolveRefTableName(col.column_name, col.sys_reference_id);
+      const name = this.resolveRefTableName(table.table_name, col.column_name, col.sys_reference_id);
       return name && registeredTables.has(name) ? name : undefined;
     };
     const isDanglingRef = (col: any): boolean =>
-      !!this.resolveRefTableName(col.column_name, col.sys_reference_id) && !resolveRef(col);
+      !!this.resolveRefTableName(table.table_name, col.column_name, col.sys_reference_id) && !resolveRef(col);
 
     // Pre-resolve identifier fields for all referenced tables in this entity
     const refTableNames = [...new Set(
@@ -1410,7 +1410,12 @@ export class BusService {
       for (const refTable of refTableNames) {
         for (const refFkCol of refFkRows.filter((row) => row.table_name === refTable)) {
           const fkColName = refFkCol.column_name;
-          if (ownFkColumnNames.has(fkColName)) {
+          // The same word for the same record: an appointment's `parent_id` is an appointment,
+          // and filtering departments by theirs left a list nobody could open.
+          const own = columns.find((c: any) => c.column_name === fkColName);
+          const sameTarget =
+            own && resolveRef(own) === this.resolveRefTableName(refTable, fkColName, 18);
+          if (ownFkColumnNames.has(fkColName) && sameTarget) {
             const childCol = columns.find((c: any) => {
               const t = resolveRef(c);
               return t === refTable;
@@ -1796,9 +1801,10 @@ export class BusService {
     return null;
   }
 
-  private static readonly COLUMN_TABLE_ALIASES: Record<string, string> = {
-{{#each fkOverrides}}
-    '{{column}}': '{{table}}',
+  /** The table a reference points at where its name does not say, by the table it is on. */
+  private static readonly REFERENCE_TARGETS: Record<string, string> = {
+{{#each fkTargets}}
+    '{{table}}.{{column}}': '{{target}}',
 {{/each}}
   };
 
@@ -1875,13 +1881,13 @@ export class BusService {
     const resolved = new Map<string, Map<string, string>>();
     // Every parent's identifier columns in one query, not one lookup per reference.
     const parents = fields
-      .map((field) => this.resolveRefTableName(field, 18))
+      .map((field) => this.resolveRefTableName(tableName, field, 18))
       .filter((parent): parent is string => !!parent && registered.has(parent));
-    const nameless = hops < 1 && fields.every((field) => this.resolveRefTableName(field, 18));
+    const nameless = hops < 1 && fields.every((field) => this.resolveRefTableName(tableName, field, 18));
     const follow = hops > BusService.LABEL_HOPS_LIMIT && (hops >= 1 || nameless);
     const parentFieldsByTable = follow ? await this.refLabelFieldsFor(parents) : new Map<string, string[]>();
     for (const field of fields) {
-      const parent = this.resolveRefTableName(field, 18);
+      const parent = this.resolveRefTableName(tableName, field, 18);
       if (!parent || !registered.has(parent) || !follow) continue;
       if (nameless && rows.every((row) => fields.some((f) => resolved.get(f)?.has(String(row[f]))))) break;
       const ids = [...new Set(rows.map((row) => row[field]).filter((v) => v != null && v !== ''))];
@@ -1910,7 +1916,7 @@ export class BusService {
           const value = row[field];
           if (value == null || value === '') return undefined;
           // A reference that could not be followed is left out, never shown as its uuid.
-          if (this.resolveRefTableName(field, 18)) {
+          if (this.resolveRefTableName(tableName, field, 18)) {
             // Inside another record's name, two references can lead to one name (a session's
             // offering, and its schedule's): said once. The record's own parts are all kept —
             // a patient and a practitioner may both be James Smith.
@@ -1990,11 +1996,14 @@ export class BusService {
     return result;
   }
 
-  private resolveRefTableName(columnName: string, sysReferenceId: number): string | undefined {
+  private resolveRefTableName(
+    tableName: string,
+    columnName: string,
+    sysReferenceId: number
+  ): string | undefined {
     if (sysReferenceId !== 18 && sysReferenceId !== 19) return undefined;
-    if (BusService.COLUMN_TABLE_ALIASES[columnName]) {
-      return BusService.COLUMN_TABLE_ALIASES[columnName];
-    }
+    const target = BusService.REFERENCE_TARGETS[`${tableName}.${columnName}`];
+    if (target) return target;
     if (columnName.endsWith('_by_id') || columnName.endsWith('_by')) return undefined;
     if (!columnName.endsWith('_id') || columnName === 'id') return undefined;
     const baseName = columnName.slice(0, -3);

@@ -5,6 +5,9 @@
 #   ./start.sh              everything as local processes; needs Bun 1.5.0 and PostgreSQL
 #   ./start.sh --compiled   the same, with every server run from bin/app, one executable made by
 #                           `bun build --compile` (see compile.ts)
+#   ./start.sh --test       start everything, run every end-to-end test in tests/, stop it again; the
+#                           exit code is the tests'. --test-fast leaves out the volume test,
+#                           --keep leaves the application running, and --docker does it in containers
 #   ./stop.sh               stop what either of them started
 #
 # Without --docker it migrates the database, starts the API on :{{project.backendPort}} and the web front end on
@@ -18,6 +21,10 @@
 # cannot start says why and leaves the rest running. To leave one out:
 #
 #   REPORTING=off ./start.sh      CHAT=off ./start.sh      MOBILE=off ./start.sh
+#
+# With --test one that cannot start fails the run, unless it was left out. UI=off leaves out the
+# tests that drive a browser. The tests write to this project's own database and leave their
+# records there. If the application is already running they use it, and leave it running.
 #
 # With --docker the same three switches work, and any further words are passed to
 # `docker compose up`. Images are built one at a time, because building them together needs more
@@ -65,12 +72,32 @@ report_path=
 
 wanted() { [ "$(printenv "$1" || true)" != off ]; }
 
+docker=
+compiled=
+testing=
+fast=
+keep=
+words=()
+for word in "$@"; do
+  case "$word" in
+    --docker) docker=1 ;;
+    --compiled) compiled=1 ;;
+    --test) testing=1 ;;
+    --test-fast) testing=1 fast=1 ;;
+    --keep) keep=1 ;;
+    *) words+=("$word") ;;
+  esac
+done
+[ "${#words[@]}" -eq 0 ] || [ -n "$docker" ] || fail "unknown option ${words[0]} — use ./start.sh, with --compiled, --docker, --test or --test-fast."
+[ -z "$testing" ] || [ -f tests/run.ts ] || fail "there are no tests here: tests/ is part of the project this was made from."
+
 # A release (`bun compile.ts --zip`): everything is built, and bin/bun is the Bun inside bin/app.
 release=
 if [ -f bin/release ]; then
   release=1
+  compiled=1
   export PATH="$ROOT/bin:$PATH"
-  [ "${1:-}" != --docker ] || fail "this is a release, which holds no Dockerfiles. Run ./start.sh, or use the project it was made from."
+  [ -z "$docker" ] || fail "this is a release, which holds no Dockerfiles. Run ./start.sh, or use the project it was made from."
   bun --version >/dev/null 2>&1 || fail "bin/app does not run here: it was made for $(cat bin/release), and this is $(uname -sm)."
 fi
 
@@ -90,8 +117,7 @@ if [ -f bin/first-start ]; then
 fi
 
 # ── In containers ─────────────────────────────────────────────────────────────
-if [ "${1:-}" = "--docker" ]; then
-  shift
+if [ -n "$docker" ]; then
   command -v docker >/dev/null 2>&1 || fail "docker is not on PATH — install Docker first (https://docs.docker.com/get-docker/)."
   docker compose version >/dev/null 2>&1 || fail "docker compose is not available — it needs Docker Compose 2.17 or later."
   docker info >/dev/null 2>&1 || fail "Docker is installed but not running, or this user may not use it."
@@ -107,13 +133,20 @@ if [ "${1:-}" = "--docker" ]; then
   done < <(docker compose config --services)
   [ "${#services[@]}" -gt 0 ] || fail "docker compose found no services — see the message above."
 
+  if [ -n "$testing" ]; then
+    # One that was up before the tests is left up after them.
+    [ -z "$(docker compose ps -q --status running 2>/dev/null)" ] || keep=1
+    export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}"
+    log "testing. The tests write to the containers' database and leave their records there."
+  fi
+
   for service in backend frontend report assistant mobile-api mobile; do
     case " ${services[*]} " in *" $service "*) ;; *) continue ;; esac
     log "building $service"
     docker compose build "$service"
   done
   log "starting ${#services[@]} services"
-  docker compose up -d "$@" "${services[@]}"
+  docker compose up -d ${words[@]+"${words[@]}"} "${services[@]}"
 
   answers() { curl -s -o /dev/null --max-time 3 "$1"; }
   if command -v curl >/dev/null 2>&1; then
@@ -128,12 +161,40 @@ if [ "${1:-}" = "--docker" ]; then
       mobile) log "phone app            http://localhost:$MOBILE_PORT" ;;
     esac
   done
+  if [ -n "$testing" ]; then
+    has() { case " ${services[*]} " in *" $1 "*) ;; *) return 1 ;; esac; }
+    finish() { local code=$?; [ -n "$keep" ] || "$ROOT/stop.sh" || true; exit "$code"; }
+    trap finish EXIT
+    ready() {
+      for _ in $(seq 1 150); do answers "$2" && return 0; sleep 2; done
+      docker compose logs --tail 40 >&2 || true
+      fail "the $1 does not answer at $2, so the tests cannot be run."
+    }
+    ready application "http://127.0.0.1:$(setting_or FRONTEND_PORT "$FRONTEND_PORT")/"
+    tested=web
+    if has report; then
+      docker compose wait report-seeder >/dev/null 2>&1 || fail "the reports were not loaded: docker compose logs report-seeder"
+      tested="$tested,reporting"
+    else
+      export E2E_REPORTING=off
+    fi
+    if has gateway; then ready "chat assistant" "http://127.0.0.1:$CHAT_PORT/chat/healthz"; tested="$tested,chat"; fi
+    if has mobile; then ready "phone app" "http://127.0.0.1:$MOBILE_PORT/"; tested="$tested,phone"; fi
+    # What the hooks did is in the API's log, which the tests read here.
+    mkdir -p test-results
+    docker compose logs -f --no-color --no-log-prefix backend > test-results/backend.log 2>&1 &
+    disown
+    export E2E_PRODUCTS="$tested" E2E_BACKEND_LOG=/app/test-results/backend.log
+    failed=
+    docker compose run --rm --build --no-deps e2e run.ts --no-server ${fast:+--fast} || failed=1
+    if wanted UI; then docker compose run --rm --build --no-deps e2e-ui || failed=1; fi
+    [ -z "$failed" ] || fail "the tests failed. The reports are in test-results/."
+    log "every test passed. The reports are in test-results/."
+    exit 0
+  fi
   log "state: docker compose ps    logs: docker compose logs -f    stop: ./stop.sh"
   exit 0
 fi
-compiled=$release
-if [ "${1:-}" = "--compiled" ]; then compiled=1; shift; fi
-[ $# -eq 0 ] || fail "unknown option $1 — use ./start.sh, ./start.sh --compiled or ./start.sh --docker."
 
 # ── As local processes ────────────────────────────────────────────────────────
 command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.5.0 first, or run ./start.sh --docker."
@@ -142,8 +203,34 @@ command -v curl >/dev/null 2>&1 || fail "curl is not on PATH; it is how this scr
 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 
+# Run tests/ against what .app.pids says is running: every application of it, and the browser.
+run_tests() {
+  local tested=web service _pid
+  while read -r service _pid; do
+    case "$service" in
+      reporting | chat) tested="$tested,$service" ;;
+      mobile) tested="$tested,phone" ;;
+    esac
+  done < "$PIDS"
+  local options=(--no-server)
+  if wanted UI; then options+=(--all); else log "the tests that drive a browser are left out (UI=off)"; fi
+  [ -z "$fast" ] || options+=(--fast)
+  log "testing: $tested"
+  (cd tests && E2E_PRODUCTS="$tested" E2E_APP_URL="http://localhost:$FRONTEND_PORT" \
+    E2E_REPORT_URL="${E2E_REPORT_URL:-http://localhost:$REPORT_PORT$report_path}" \
+    E2E_CHAT_URL="http://localhost:$CHAT_PORT" E2E_PHONE_URL="http://localhost:$MOBILE_PORT" \
+    bun run.ts "${options[@]}")
+}
+
 if [ -f "$PIDS" ]; then
   while read -r service pid; do
+    if alive "$pid" && [ -n "$testing" ]; then
+      log "already running: the tests use it as it is, and leave it running"
+      log "if requests are refused as too many, start it with THROTTLE_LIMIT=1000000"
+      code=0
+      run_tests || code=$?
+      exit "$code"
+    fi
     if alive "$pid"; then
       log "already running ($service, pid $pid). Run ./stop.sh first to restart."
       exit 0
@@ -172,6 +259,29 @@ if [ -n "${DATABASE_URL:-}" ] && [ -n "$file_db" ] && [ "$DATABASE_URL" != "$fil
   log "warning: DATABASE_URL from your shell ($(redact "$DATABASE_URL")) is not the one in backend/.env ($(redact "$file_db")); using the shell's. Unset it to use backend/.env."
 fi
 [ -n "$target_db" ] && log "database: $(redact "$target_db")"
+
+if [ -n "$testing" ]; then
+  log "testing. The tests write to this database and leave their records there."
+  export THROTTLE_LIMIT="${THROTTLE_LIMIT:-1000000}"
+  # A webhook accepts nothing without a secret: the API and the tests share this run's.
+  if [ -z "$(printenv WEBHOOK_SECRET || sed -n -E 's/^WEBHOOK_SECRET=//p' backend/.env 2>/dev/null | tail -n 1)" ]; then
+    WEBHOOK_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    export WEBHOOK_SECRET
+  fi
+  finish() {
+    local code=$?
+    if [ "$code" -ne 0 ] || [ -z "$keep" ]; then "$ROOT/stop.sh" || true; fi
+    exit "$code"
+  }
+  trap finish EXIT
+  trap 'exit 130' INT TERM
+  # The front end as it is deployed. Its dev server needs more memory than the rest together.
+  if [ -z "$compiled" ] && { [ ! -f frontend/.output/server/index.mjs ] ||
+    [ -n "$(find frontend/src frontend/package.json frontend/app.config.ts -newer frontend/.output/server/index.mjs -type f -print -quit)" ]; }; then
+    log "building the web front end, which takes minutes (log: .frontend.log)"
+    (cd frontend && bun run build) > .frontend.log 2>&1 || { tail -n 30 .frontend.log >&2; fail "the front end did not build."; }
+  fi
+fi
 
 # The phone signs people in through the API, which accepts a sign-in only from an address
 # it trusts: this machine's phone port, and the public one when there is one.
@@ -236,6 +346,9 @@ log "starting the web front end on :$FRONTEND_PORT (log: .frontend.log)"
 if [ -n "$compiled" ]; then
   launch frontend frontend .frontend.log env NODE_ENV=production PORT="$FRONTEND_PORT" \
     BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" "$ROOT/bin/app" web
+elif [ -n "$testing" ]; then
+  launch frontend frontend .frontend.log env NODE_ENV=production \
+    BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" bun run start
 else
   launch frontend frontend .frontend.log bun run dev
 fi
@@ -269,6 +382,8 @@ log "running — open http://localhost:$FRONTEND_PORT  (stop with ./stop.sh)"
 
 # The other applications come after it and never take it down with them. Started one at
 # a time: each builds itself the first time.
+# Under --test, one that was not left out and is not there fails the run.
+missing() { [ -z "$testing" ] || fail "the $1 did not start, so the tests fail. $2=off ./start.sh --test leaves it out."; }
 companion() {
   local service=$1 label=$2 port=$3 path=$4 seconds=$5 logfile=$6
   shift 6
@@ -290,6 +405,7 @@ companion() {
     sleep 1
   done
   if alive "$pid"; then
+    [ -z "$testing" ] || return 1
     log "the $label is still building after ${seconds}s; watch $logfile."
     return 0
   fi
@@ -305,17 +421,27 @@ if [ -f reporting/run-reporting.ts ] && wanted REPORTING; then
     # Where the assistant and the phone app read reports from.
     export REPORT_URL="http://127.0.0.1:$REPORT_PORT"
     export MOBILE_LOCAL_REPORT_URL="${MOBILE_LOCAL_REPORT_URL:-$REPORT_URL$report_path}"
+  else
+    missing "reporting platform" REPORTING
   fi
 fi
 
 if [ -f assistant/scripts/run-chat.ts ] && wanted CHAT; then
   if ! command -v git >/dev/null 2>&1 && [ ! -d assistant/dist/client ]; then
     log "chat assistant not started: its first build fetches its web interface with git. Install git and run ./stop.sh, ./start.sh."
+    missing "chat assistant" CHAT
   else
-    companion chat "chat assistant" "$CHAT_PORT" /chat/ "$CHAT_WAIT" .chat.log bun assistant/scripts/run-chat.ts ${compiled:+--compiled} || true
+    companion chat "chat assistant" "$CHAT_PORT" /chat/ "$CHAT_WAIT" .chat.log bun assistant/scripts/run-chat.ts ${compiled:+--compiled} || missing "chat assistant" CHAT
   fi
 fi
 
 if [ -n "$with_mobile" ]; then
-  companion mobile "phone app" "$MOBILE_PORT" "" "$MOBILE_WAIT" .mobile.log bun mobile/run-mobile.ts ${compiled:+--compiled} || true
+  companion mobile "phone app" "$MOBILE_PORT" "" "$MOBILE_WAIT" .mobile.log bun mobile/run-mobile.ts ${compiled:+--compiled} || missing "phone app" MOBILE
+fi
+
+if [ -n "$testing" ]; then
+  code=0
+  run_tests || code=$?
+  [ "$code" -ne 0 ] || log "every test passed. The report is in test-results/."
+  exit "$code"
 fi

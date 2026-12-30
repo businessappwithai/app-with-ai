@@ -420,6 +420,7 @@ function DashboardPage() {
               size="sm"
               variant="outline"
               onClick={() => setShowEntitiesAsAdmin((shown) => !shown)}
+              data-testid="show-business-entities"
             >
               {showEntitiesAsAdmin ? t('dashboard.hideBusinessEntities') : t('dashboard.showBusinessEntities')}
             </Button>

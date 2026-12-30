@@ -15,6 +15,7 @@ import {
   buildStaticValidationJdm,
   collectActions,
   createRule,
+  describeModelRules,
   dryRun,
   entities,
   evaluate,
@@ -28,6 +29,7 @@ import {
   validateJdm,
   writableFields,
   type RuleRecord,
+  skipped,
 } from "../harness/index.ts";
 
 const entity = getEntity("{{entity.name}}");
@@ -98,7 +100,7 @@ describe("{{entity.displayName}} business rules", () => {
 
   it("prevents a record missing a required field", async () => {
     const required = scalarFields(entity).filter((f) => f.required);
-    if (required.length === 0) return; // nothing mandatory to violate
+    if (required.length === 0) return skipped(`${entity.name}: the model makes no column mandatory`);
 
     // Start from a valid payload so the only violation is the one we introduce.
     const payload = await harness.buildValidRecord(entity);
@@ -113,7 +115,7 @@ describe("{{entity.displayName}} business rules", () => {
   it("prevents a negative value on a numeric field", async () => {
     // Not a coordinate or a balance: those are signed by nature and the rule leaves them be.
     const numeric = unsignedNumericFields(entity);
-    if (numeric.length === 0) return;
+    if (numeric.length === 0) return skipped(`${entity.name}: no number to hold a rule against`);
 
     const payload = await harness.buildValidRecord(entity, { [numeric[0]!.name]: -42 });
     const outcome = await evaluate(harness.client, entity.tableName, "CREATE", payload);
@@ -139,7 +141,7 @@ describe("{{entity.displayName}} business rules", () => {
 
   it("blocks a real create that violates the rule", async () => {
     const numeric = unsignedNumericFields(entity);
-    if (numeric.length === 0) return;
+    if (numeric.length === 0) return skipped(`${entity.name}: no number to hold a rule against`);
 
     const payload = await harness.buildValidRecord(entity, { [numeric[0]!.name]: -1 });
     const response = await harness.client.post(`/bus/${entity.route}`, payload, {
@@ -207,7 +209,7 @@ describe("{{entity.displayName}} rule scope", () => {
 
   it("refuses the write it was written to refuse, in the author's words", async () => {
     const textField = firstTextField(entity);
-    if (!textField) return;
+    if (!textField) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
     markerRule = await createRule(harness.client, {
       entityName: entity.tableName,
@@ -235,7 +237,7 @@ describe("{{entity.displayName}} rule scope", () => {
 
   it("says nothing about a value it was not written about", async () => {
     const textField = firstTextField(entity);
-    if (!textField || !markerRule) return;
+    if (!textField || !markerRule) return skipped(`${entity.name}: no text column to hold a rule against`);
 
     const created = await harness.createWithParents(entity, {
       [textField.name]: `${marker}-but-longer`,
@@ -248,10 +250,10 @@ describe("{{entity.displayName}} rule scope", () => {
 
   it("is silent on an operation it is not scoped to", async () => {
     const textField = firstTextField(entity);
-    if (!textField || !markerRule) return;
+    if (!textField || !markerRule) return skipped(`${entity.name}: no text column to hold a rule against`);
 
     const created = await harness.createWithParents(entity);
-    if (!created) return;
+    if (!created) throw new Error(`no ${entity.name} could be created`);
 
     // The rule is registered for CREATE. An engine that evaluates every rule on
     // every write refuses this update too, and the scoping column in the rule
@@ -267,14 +269,14 @@ describe("{{entity.displayName}} rule scope", () => {
 
   it("says nothing about another entity's records", async () => {
     const textField = firstTextField(entity);
-    if (!textField || !markerRule) return;
+    if (!textField || !markerRule) return skipped(`${entity.name}: no text column to hold a rule against`);
 
     const other = entities.find((candidate) => {
       if (candidate.tableName === entity.tableName) return false;
       const field = firstTextField(candidate);
       return field?.name === textField.name;
     });
-    if (!other) return; // no other entity shares the column, nothing to confuse
+    if (!other) return skipped(`${entity.name}: no other entity has the column`);
 
     // Same column name, same forbidden value, different table. A rules engine
     // that keys on the column rather than on the entity refuses this one too,
@@ -285,7 +287,7 @@ describe("{{entity.displayName}} rule scope", () => {
 
   it("stops refusing once it is deactivated", async () => {
     const textField = firstTextField(entity);
-    if (!textField || !markerRule) return;
+    if (!textField || !markerRule) return skipped(`${entity.name}: no text column to hold a rule against`);
 
     await harness.client.delete(`/rules/${markerRule.id}`, { allowFailure: true });
 
@@ -306,3 +308,5 @@ describe("{{entity.displayName}} rule scope", () => {
     markerRule = null;
   });
 });
+
+describeModelRules(entity);

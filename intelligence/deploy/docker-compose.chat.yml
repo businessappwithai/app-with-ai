@@ -54,7 +54,8 @@ services:
   backend:
     environment:
       CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}
-      CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      # The last two are the application's own port, and the browser of the generated tests.
+      CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080},http://localhost:4000,http://frontend:4000
       MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (install-into and --with-chat write one into .env)}
 
   report:

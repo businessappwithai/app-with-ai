@@ -22,6 +22,8 @@ interface PermissionsResponse {
   isMaster: boolean;
   windows: unknown[];
   access: AccessView | null;
+  /** The tables whose tab takes no writes, or no new records, whoever asks. */
+  closedTabs?: Record<string, "write" | "insert">;
 }
 
 function deriveAccess(access: AccessView | null, tableName: string) {
@@ -50,6 +52,14 @@ export function useUserAccess(tableName: string) {
 
   const access = data?.access ?? null;
   const { canRead, canCreate, canUpdate, canDelete } = deriveAccess(access, tableName);
+  const closed = data?.closedTabs?.[tableName];
 
-  return { canRead, canCreate, canUpdate, canDelete, isMaster: access?.isMaster ?? false, isLoading };
+  return {
+    canRead,
+    canCreate: canCreate && !closed,
+    canUpdate: canUpdate && closed !== "write",
+    canDelete: canDelete && closed !== "write",
+    isMaster: access?.isMaster ?? false,
+    isLoading,
+  };
 }

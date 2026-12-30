@@ -27,7 +27,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness } from "../harness/index.ts";
+import { entities, firstTextField, harness, skipped } from "../harness/index.ts";
 
 interface Row {
   id?: string;
@@ -60,7 +60,7 @@ describe("optimistic locking", () => {
     describe(entity.name, () => {
       it("refuses a save made against a version someone else moved past", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
         const opened = Number(created.version);
 
         const first = await harness.client.patch<Row>(
@@ -68,7 +68,7 @@ describe("optimistic locking", () => {
           { [text.name]: stamp("first") },
           { headers: ifMatch(opened), allowFailure: true }
         );
-        if (!first.ok) return; // the model's own rules may refuse any edit here
+        if (!first.ok) return skipped(`${entity.name}: the model's rules refuse the edit`);
 
         const stale = await harness.client.patch<ErrorBody>(
           path(created.id),
@@ -83,7 +83,7 @@ describe("optimistic locking", () => {
 
       it("answers a read and a save with the record's version as its ETag", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         const read = await harness.client.get<Row>(path(created.id));
         expect(read.headers.get("etag")).toBe(`"${read.data.version}"`);
@@ -93,13 +93,13 @@ describe("optimistic locking", () => {
           { [text.name]: stamp("etag") },
           { headers: ifMatch(read.data.version), allowFailure: true }
         );
-        if (!saved.ok) return; // the model's own rules may refuse any edit here
+        if (!saved.ok) return skipped(`${entity.name}: the model's rules refuse the edit`);
         expect(saved.headers.get("etag")).toBe(`"${saved.data.version}"`);
       });
 
       it("lets exactly one of two parallel saves from the same version win", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
         const opened = Number(created.version);
         const values = [stamp("a"), stamp("b")];
 
@@ -114,7 +114,9 @@ describe("optimistic locking", () => {
         );
         const statuses = results.map((r) => r.status).sort();
         // A rule refusing both is the model working, not a locking result.
-        if (statuses.every((s) => s === 422 || s === 400)) return;
+        if (statuses.every((s) => s === 422 || s === 400)) {
+          return skipped(`${entity.name}: the model's rules refuse both saves`);
+        }
         expect(statuses).toEqual([200, 409]);
 
         const winner = results.find((r) => r.status === 200);
@@ -125,7 +127,7 @@ describe("optimistic locking", () => {
 
       it("overwrites when the save names the version the conflict reported", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
         const opened = Number(created.version);
 
         const theirs = await harness.client.patch<Row>(
@@ -133,7 +135,7 @@ describe("optimistic locking", () => {
           { [text.name]: stamp("theirs") },
           { headers: ifMatch(opened), allowFailure: true }
         );
-        if (!theirs.ok) return;
+        if (!theirs.ok) return skipped(`${entity.name}: the model's rules refuse the edit`);
 
         const conflict = await harness.client.patch<ErrorBody>(
           path(created.id),
@@ -154,7 +156,7 @@ describe("optimistic locking", () => {
 
       it("refuses a malformed If-Match and still saves without one", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         const malformed = await harness.client.patch<{ message?: string }>(
           path(created.id),

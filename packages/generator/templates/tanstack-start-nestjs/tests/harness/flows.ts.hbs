@@ -19,11 +19,13 @@ import {
   type EntityMeta,
   entities,
   type FieldMeta,
+  foreignKeys,
   isReference,
   SERVER_MANAGED_FIELDS,
   writableFields,
 } from "./entities.ts";
-import { evaluateWhen, refusedByModel } from "./factory.ts";
+import { evaluateWhen, fakeValue, judgedOn, missingByLogic, refusedByModel, type Write } from "./factory.ts";
+import { evaluateLogic, logicVariables } from "./field-logic.ts";
 import { harness } from "./harness.ts";
 import { type ApiResponse, HttpClient } from "./http.ts";
 import {
@@ -129,9 +131,11 @@ export function sameStored(field: FieldMeta | undefined, stored: unknown, expect
 }
 
 /** Columns a person may still change on a stored record, that hold a plain value. */
-function changeable(entity: EntityMeta): FieldMeta[] {
+function changeable(entity: EntityMeta, record: Row): FieldMeta[] {
   return writableFields(entity).filter(
     (field) =>
+      // Judged on the record as it is stored: `%%field … readonly: @is_active@=N`.
+      !evaluateLogic(field.logic?.readonly, record) &&
       field.updatable !== false && !SERVER_MANAGED_FIELDS.has(field.name) && field.type !== "json"
   );
 }
@@ -139,7 +143,7 @@ function changeable(entity: EntityMeta): FieldMeta[] {
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 /** Values worth trying in a column, given the conditions that read it. */
-function candidates(entity: EntityMeta, field: FieldMeta, conditions: string[], record: Row): unknown[] {
+export function valuesFor(entity: EntityMeta, field: FieldMeta, conditions: string[], record: Row): unknown[] {
   const text = conditions.join("\n");
   const list: unknown[] = [];
   if (isReference(entity, field)) {
@@ -190,9 +194,9 @@ export function solve(
   const base = asValues(entity, record);
   if (accept(base)) return {};
   const text = conditions.join("\n");
-  const columns = changeable(entity)
+  const columns = changeable(entity, base)
     .filter((field) => !keep.has(field.name) && new RegExp(`\\b${field.name}\\b`).test(text))
-    .map((field) => ({ name: field.name, values: candidates(entity, field, conditions, base) }))
+    .map((field) => ({ name: field.name, values: valuesFor(entity, field, conditions, base) }))
     .filter((column) => column.values.length > 0);
 
   for (const column of columns) {
@@ -224,13 +228,105 @@ export function solve(
   return null;
 }
 
-/** The conditions under which the model refuses a write of this table. */
-export const refusalsOf = (table: string): string[] =>
-  refusals.filter((refusal) => refusal.tableName === table).map((refusal) => refusal.when);
+/**
+ * The conditions under which the model refuses a write of this table, for `solve` to take
+ * columns and values from: its rules, and the logic that makes a field mandatory.
+ */
+export const refusalsOf = (table: string, write?: Write): string[] => [
+  ...refusals
+    .filter((refusal) => refusal.tableName === table && judgedOn(refusal.operation, write))
+    .map((refusal) => refusal.when),
+  ...(entityByTable(table)?.fields ?? [])
+    .filter((field) => field.logic?.mandatory)
+    .map((field) => logicText(field)),
+];
 
-/** The model's rules that would refuse this record, in the model's words. */
-export const refusing = (table: string, record: Row): string[] =>
-  refusalsOf(table).filter((when) => evaluateWhen(when, record) === true);
+/** A field's logic written so that `solve` finds its columns and the values they are compared with. */
+export const logicText = (field: FieldMeta): string => {
+  const all = [field.logic?.display, field.logic?.readonly, field.logic?.mandatory].join(" ");
+  const values = all.split(/[^\w.-]+/).map((word) => `"${word}"`);
+  return `${field.name} ${logicVariables(field.logic?.display).join(" ")} ${all.replace(/@/g, " ")} ${values.join(" ")}`;
+};
+
+/** What would refuse this record, in the model's words. */
+export const refusing = (table: string, record: Row, write?: Write): string[] => [
+  ...refusals
+    .filter((refusal) => refusal.tableName === table && judgedOn(refusal.operation, write))
+    .map((refusal) => refusal.when)
+    .filter((when) => evaluateWhen(when, record) === true),
+  ...missingByLogic(table, record).map((field) => `${field.name} is mandatory when ${field.logic?.mandatory}`),
+];
+
+/** The smallest change that gives a column another value the model accepts, or null. */
+export function changeFor(entity: EntityMeta, record: Row, field: FieldMeta): Row | null {
+  const table = entity.tableName;
+  const base = asValues(entity, record);
+  const conditions = refusalsOf(table, "UPDATE");
+  const differs = (candidate: Row) => {
+    const value = candidate[field.name];
+    return value !== null && value !== undefined && value !== "" && !sameStored(field, value, base[field.name]);
+  };
+  const accept = (candidate: Row) => differs(candidate) && !refusedByModel(table, candidate, "UPDATE");
+  const drawn = Array.from({ length: 6 }, () => fakeValue(field));
+  for (const value of [...drawn, ...valuesFor(entity, field, conditions, base)]) {
+    if (accept({ ...base, [field.name]: value })) return { [field.name]: value };
+  }
+  return solve(entity, record, [...conditions, field.name], accept);
+}
+
+/** An edit that changes nothing but the version, for what any save starts. */
+export function touch(entity: EntityMeta, row: Row): Row {
+  const field = entity.fields.find(
+    (candidate) => candidate.required && row[candidate.name] != null && !candidate.isForeignKey
+  );
+  return field ? { [field.name]: row[field.name] } : {};
+}
+
+/** A record in an end status of its flow takes no edit and no delete. */
+export function isLocked(entity: EntityMeta, record: Row): boolean {
+  const machine = stateMachineFor(entity.tableName);
+  return Boolean(machine?.ends.some((state) => sameState(state, record[machine.statusField])));
+}
+
+/** Does the model itself write this column after a save: a rule, or a step of a workflow? */
+export function writtenByModel(table: string, column: string): boolean {
+  return (
+    transforms.some((t) => t.tableName === table && t.column === column) ||
+    modelWorkflows.some((workflow) =>
+      workflow.steps.some(
+        (step) =>
+          step.type === "UpdateEntity" &&
+          (step.props.entity ?? workflow.tableName) === table &&
+          step.props.field === column
+      )
+    )
+  );
+}
+
+/**
+ * Delete a record, and first whatever needs it: a workflow of the model may have opened a
+ * payment for a pack the moment it was saved, and a pack with a payment is refused. The
+ * answer is the last one the application gave.
+ */
+export async function removeRow(entity: EntityMeta, id: string, depth = 0): Promise<ApiResponse<Row>> {
+  const remove = () =>
+    harness.client.delete<Row>(`/bus/${entity.route}/${id}`, { allowFailure: true });
+  let answer = await remove();
+  if (answer.ok || depth > 4 || !/referenced/i.test(errorOf(answer).message)) return answer;
+  for (const key of foreignKeys) {
+    const child = entityByTable(key.childTable);
+    if (key.parentTable !== entity.tableName || key.onDelete !== "RESTRICT" || !child) continue;
+    const held = await harness.client.get<{ data: Row[] }>(
+      `/bus/${child.route}?limit=100&filter.${key.column}=equals:${id}`
+    );
+    for (const row of held.data.data) {
+      const removed = await removeRow(child, String(row.id), depth + 1);
+      if (!removed.ok) return removed;
+    }
+  }
+  answer = await remove();
+  return answer;
+}
 
 /** A record as it will stand once a move has put it in `state`. */
 export function asMoved(entity: EntityMeta, machine: StateMachine, record: Row, state: string): Row {
@@ -332,7 +428,7 @@ function staysPut(entity: EntityMeta, machine: StateMachine, payload: Row, overr
     moving,
     (candidate) =>
       !moving.some((when) => evaluateWhen(when, candidate) === true) &&
-      !refusedByModel(table, candidate),
+      !refusedByModel(table, candidate, "CREATE"),
     new Set(Object.keys(overrides))
   );
   return patch === null ? payload : { ...payload, ...patch };
@@ -342,7 +438,11 @@ function staysPut(entity: EntityMeta, machine: StateMachine, payload: Row, overr
  * A new record in the first status of its flow. A save the model's own rules or workflows
  * stop leaves it a draft with the reason on it, and that reason is what is thrown.
  */
-export async function newRow(entity: EntityMeta, overrides: Row = {}): Promise<Row> {
+export const newRow = async (entity: EntityMeta, overrides: Row = {}): Promise<Row> =>
+  (await createRow(entity, overrides)).row;
+
+/** The same, with what was sent. */
+export async function createRow(entity: EntityMeta, overrides: Row = {}): Promise<{ sent: Row; row: Row }> {
   const machine = stateMachineFor(entity.tableName);
   let last = "no record could be created";
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -359,7 +459,9 @@ export async function newRow(entity: EntityMeta, overrides: Row = {}): Promise<R
     const id = String(response.data.id);
     harness.track(entity.route, id);
     const row = await readRow(entity, id);
-    if (!machine || statesOf(machine).includes(String(row[machine.statusField]))) return row;
+    if (!machine || statesOf(machine).includes(String(row[machine.statusField]))) {
+      return { sent: payload, row };
+    }
     last = `it stayed ${row[machine.statusField]}: ${row.doc_status_message ?? "no reason given"}`;
   }
   throw new Error(`${entity.name}: ${last}`);
@@ -381,10 +483,14 @@ export async function readyFor(
   const patch = solve(
     entity,
     record,
-    [...refusalsOf(table), ...also.conditions],
+    [...refusalsOf(table, "UPDATE"), ...also.conditions],
     (candidate) => {
       const moved = asMoved(entity, machine, candidate, to);
-      return !refusedByModel(table, candidate) && !refusedByModel(table, moved) && also.accept(moved);
+      return (
+        !refusedByModel(table, candidate, "UPDATE") &&
+        !refusedByModel(table, moved, "UPDATE") &&
+        also.accept(moved)
+      );
     },
     keep
   );

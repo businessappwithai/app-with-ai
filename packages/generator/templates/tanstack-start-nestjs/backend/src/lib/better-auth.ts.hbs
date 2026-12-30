@@ -188,14 +188,18 @@ export function buildAuthOptions(): any {
        *
        * This is a floor, not a substitute for per-account lockout, which this
        * application does not have. Everything else under /api/auth gets the
-       * default, which is mostly the session reads the front end makes on
-       * every page.
+       * default, except the session read. The front end makes one on every
+       * page, behind a proxy they all count as one address, and a refused
+       * one sends a signed-in person to the sign-in page: 120 page loads a
+       * minute, by everybody together, signed people out. It guesses nothing,
+       * because the cookie it reads is signed.
        */
       rateLimit: {
         enabled: true,
         window: Number(process.env.AUTH_RATE_WINDOW ?? 60),
         max: Number(process.env.AUTH_RATE_MAX ?? 120),
         customRules: {
+          '/get-session': false,
           '/sign-in/email': {
             window: Number(process.env.AUTH_SIGNIN_WINDOW ?? 60),
             max: Number(process.env.AUTH_SIGNIN_MAX ?? 30),

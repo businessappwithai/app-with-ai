@@ -12,9 +12,11 @@
 import { randomUUID } from "node:crypto";
 import { faker } from "@faker-js/faker";
 import { config } from "./config.ts";
+import { evaluateLogic } from "./field-logic.ts";
 import { refusals, stateMachines } from "./model.ts";
 import {
   compositeUniqueColumns,
+  entities,
   type EntityMeta,
   type FieldMeta,
   foreignKeyFields,
@@ -39,9 +41,11 @@ export function reseed(seed: number = config.fakerSeed): void {
  * never across them. `Math.random` is not seeded, so this stays unique per
  * process while leaving every other value reproducible.
  */
+// Every suite of a run is a process that counts from one, so the suite's place is part of it.
 const RUN_ID =
-  process.env.E2E_RUN_TOKEN ||
-  `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  (process.env.E2E_RUN_TOKEN ||
+    `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`) +
+  (process.env.E2E_SUITE_NUMBER ?? "");
 let uniqueCounter = 0;
 
 function nextUniqueSalt(): string {
@@ -246,6 +250,15 @@ function withinBounds(value: unknown, field: FieldMeta): unknown {
   return Math.round(faker.number.float({ min: low, max: high }) * 100) / 100;
 }
 
+/** A text the form's own control accepts: an address, a number to call, a link, a colour. */
+const BY_FORMAT = {
+  email: (salt: string) => faker.internet.email().toLowerCase().replace("@", `+${salt}@`),
+  // Digits only, and the salt as digits: a phone number holds no letters.
+  phone: (salt: string) => `+${[...salt].reduce((sum, c) => (sum * 36n + BigInt(Number.parseInt(c, 36) || 0)) % 10n ** 14n, 1n)}`,
+  url: (salt: string) => `${faker.internet.url({ appendSlash: true })}${salt}`,
+  color: () => faker.color.rgb(),
+};
+
 /** A value for one field, unique-safe when the column is declared unique. */
 export function fakeValue(field: FieldMeta, uniqueSalt?: string | number): unknown {
   /*
@@ -262,6 +275,11 @@ export function fakeValue(field: FieldMeta, uniqueSalt?: string | number): unkno
    */
   if (field.enumValues && field.enumValues.length > 0) {
     return faker.helpers.arrayElement(field.enumValues);
+  }
+
+  if (field.format && field.type === "string") {
+    const salt = uniqueSalt === undefined ? nextUniqueSalt() : scopedSalt(uniqueSalt);
+    return truncate(BY_FORMAT[field.format](salt), field);
   }
 
   for (const [pattern, generate] of BY_NAME) {
@@ -465,6 +483,7 @@ function valueOf(node: Node, record: Record<string, unknown>): unknown {
 
 const parsedRefusals = refusals.map((refusal) => ({
   tableName: refusal.tableName,
+  operation: refusal.operation,
   node: parseWhen(refusal.when),
 }));
 
@@ -521,11 +540,45 @@ function repairEqualities(
   record[target.name] = typeof value === "number" ? Math.round(value * 100) / 100 : value;
 }
 
-/** True when one of the model's refusing rules for this table fires on the record. */
-export function refusedByModel(tableName: string, record: Record<string, unknown>): boolean {
-  return parsedRefusals.some(
-    (refusal) =>
-      refusal.tableName === tableName && refusal.node !== null && Boolean(valueOf(refusal.node, record))
+export type Write = "CREATE" | "UPDATE" | "DELETE";
+
+/** Does a write of this kind ask a rule bound to `operation`? Every kind, when none is named. */
+export const judgedOn = (operation: string, write?: Write): boolean =>
+  !write || operation === write || operation === "ALL";
+
+/**
+ * A field the model makes mandatory for this record (`%%field … mandatory: @status@=lost`),
+ * shown on the form and empty: the API refuses the save.
+ */
+export function missingByLogic(tableName: string, record: Record<string, unknown>): FieldMeta[] {
+  const fields = entities.find((entity) => entity.tableName === tableName)?.fields ?? [];
+  return fields.filter(
+    ({ name, logic }) =>
+      logic?.mandatory &&
+      evaluateLogic(logic.display, record, true) &&
+      evaluateLogic(logic.mandatory, record) &&
+      (record[name] === null || record[name] === undefined || String(record[name]).trim() === "")
+  );
+}
+
+/**
+ * True when the model refuses the record: one of its rules fires, or a field its logic makes
+ * mandatory is empty. With `write`, only the rules that write is judged by.
+ */
+export function refusedByModel(
+  tableName: string,
+  record: Record<string, unknown>,
+  write?: Write
+): boolean {
+  return (
+    parsedRefusals.some(
+      (refusal) =>
+        refusal.tableName === tableName &&
+        judgedOn(refusal.operation, write) &&
+        refusal.node !== null &&
+        Boolean(valueOf(refusal.node, record))
+    ) ||
+    (write !== "DELETE" && missingByLogic(tableName, record).length > 0)
   );
 }
 
@@ -590,6 +643,11 @@ function drawAsStored(entity: EntityMeta, options: BuildOptions): Record<string,
   const machine = stateMachines.find((candidate) => candidate.tableName === entity.tableName);
   if (machine?.initial && options.overrides?.[machine.statusField] === undefined) {
     record[machine.statusField] = machine.initial;
+  }
+  // A payload of required fields only also needs the ones the model's logic makes mandatory.
+  for (const field of missingByLogic(entity.tableName, record)) {
+    if (options.overrides && field.name in options.overrides) continue;
+    if (!isReference(entity, field)) record[field.name] = fakeValue(field, options.uniqueSalt);
   }
   return record;
 }

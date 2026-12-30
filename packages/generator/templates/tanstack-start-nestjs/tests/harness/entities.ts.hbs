@@ -63,6 +63,16 @@ export interface FieldMeta {
    * as the column an update edits.
    */
   updatable?: false;
+  /** `%%field … default:`: a create may leave it out. */
+  hasDefault?: true;
+  /** `%%field … min: | max:` as declared; `minValue` and `maxValue` also carry the rules' ceilings. */
+  bounds?: { min?: number; max?: number };
+  /** `%%field … display: | readonly: | mandatory:`, in the model's words. */
+  logic?: { display?: string; readonly?: string; mandatory?: string };
+  /** `%%field … active: false` or `heading: true`: the form has nothing to fill in for it. */
+  noInput?: true;
+  /** What the form checks a text for: the control the dictionary gives it. */
+  format?: "email" | "phone" | "url" | "color";
 }
 
 export interface EntityMeta {
@@ -184,6 +194,21 @@ export const entities: EntityMeta[] = [
 {{#if (eq updatable false)}}
         updatable: false,
 {{/if}}
+{{#if hasDefault}}
+        hasDefault: true,
+{{/if}}
+{{#if bounds}}
+        bounds: {{{jsonInline bounds}}},
+{{/if}}
+{{#if logic}}
+        logic: {{{jsonInline logic}}},
+{{/if}}
+{{#if noInput}}
+        noInput: true,
+{{/if}}
+{{#if format}}
+        format: "{{format}}",
+{{/if}}
       },
 {{/each}}
     ],
@@ -215,6 +240,21 @@ export const relationships: RelationshipMeta[] = [
 {{/each}}
 ];
 
+/** A foreign key the database constrains: a relationship the model draws, on a column the child has. */
+export interface ForeignKeyMeta {
+  childTable: string;
+  column: string;
+  parentTable: string;
+  /** RESTRICT keeps a parent while a child needs it; SET NULL lets it go and clears the column. */
+  onDelete: "RESTRICT" | "SET NULL";
+}
+
+export const foreignKeys: ForeignKeyMeta[] = [
+{{#each foreignKeys}}
+  {{{jsonInline this}}},
+{{/each}}
+];
+
 /**
  * The state field of every entity with a state machine, as `table.column`.
  * System-managed: only the application's workflows write it, so no client does.
@@ -243,7 +283,7 @@ export function writableFields(entity: EntityMeta): FieldMeta[] {
  */
 export function isReference(entity: EntityMeta, field: FieldMeta): boolean {
   if (field.isForeignKey) return true;
-  const parent = field.name.endsWith("_id") ? parentEntityForColumn(field.name) : null;
+  const parent = field.name.endsWith("_id") ? parentEntityForColumn(entity, field.name) : null;
   return parent !== null && parent.name !== entity.name;
 }
 
@@ -413,13 +453,15 @@ export function getEntity(name: string): EntityMeta {
   return found;
 }
 
-const FK_COLUMN_TABLE_MAP: Record<string, string> = {
-{{#each fkOverrides}}
-  '{{column}}': '{{table}}',
+/** The table a reference points at where its name does not say, by the table it is on. */
+const REFERENCE_TARGETS: Record<string, string> = {
+{{#each fkTargets}}
+  '{{table}}.{{column}}': '{{target}}',
 {{/each}}
 };
 
-export function parentEntityForColumn(columnName: string): EntityMeta | null {
+/** The entity a reference column of `entity` points at; null when the model has none. */
+export function parentEntityForColumn(entity: EntityMeta, columnName: string): EntityMeta | null {
   const findByTable = (table: string): EntityMeta | null =>
     entities.find((e) => e.tableName === table) ?? null;
 
@@ -431,9 +473,8 @@ export function parentEntityForColumn(columnName: string): EntityMeta | null {
         e.name.toLowerCase() === stem.toLowerCase()
     ) ?? null;
 
-  if (FK_COLUMN_TABLE_MAP[columnName]) {
-    return findByTable(FK_COLUMN_TABLE_MAP[columnName]);
-  }
+  const target = REFERENCE_TARGETS[`${entity.tableName}.${columnName}`];
+  if (target) return findByTable(target);
 
   if (columnName.endsWith("_by_id") || columnName.endsWith("_by")) {
     for (const suffix of ["_by_id", "_by"]) {
@@ -468,7 +509,7 @@ export function topologicalEntities(): EntityMeta[] {
   }
   for (const entity of entities) {
     for (const fk of foreignKeyFields(entity)) {
-      const parent = parentEntityForColumn(fk.name);
+      const parent = parentEntityForColumn(entity, fk.name);
       if (parent && parent.name !== entity.name) {
         dependencies.get(entity.name)?.add(parent.name);
       }

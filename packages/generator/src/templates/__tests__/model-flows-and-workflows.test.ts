@@ -220,7 +220,7 @@ describe("the generated backend", () => {
 
 describe("the generated suites", () => {
   it("are handed every workflow, rule action and hook of the model", () => {
-    for (const suite of ["35-status-flows-complete", "36-model-workflows"]) {
+    for (const suite of ["35-status-flow.paper", "36-workflows.paper"]) {
       expect(existsSync(join(out, `tests/suites/${suite}.test.ts`)), suite).toBe(true);
     }
     const harness = read("tests/harness/model.ts");

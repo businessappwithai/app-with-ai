@@ -650,11 +650,6 @@ Prefer fixing these yourself. The repair is mechanical and cannot know that the
 primary key should have been a composite, or that the document's name is the
 customer's brand rather than its first entity.
 
-`EML114` is the one repair that can leave a new diagnostic behind: renaming
-`assigned_to` to `assigned_to_id` clears the warning and takes the column off the
-list of names that resolve to `User` (§3.5), so an `EML502` info appears in its
-place. Re-read the report after a repair; do not assume the count only falls.
-
 ### 8.4 Running the checker where you are
 
 The modules are ES modules on a public URL. Loading them is one line on some

@@ -32,6 +32,7 @@
  * Pure, like the manual: no filesystem, no clock. The browser bundle reaches it.
  */
 
+import { entityTargets } from "../generators/foreign-key-targets";
 import type { Entity } from "@appwithai/core/types";
 import { identifierColumnNames } from "@appwithai/core/types";
 import { LIFECYCLE_DRAFT, moveLabel, REOPEN_EVENT } from "../../../../common/language/state-field";
@@ -39,14 +40,7 @@ import { referenceIdFor, tableNameFor } from "../generators/wasm/model-bundle";
 import type { ParsedModel } from "../pipeline/generate-application";
 import { deriveAccess } from "../rbac/roles";
 import { buildReportingPack, type ReportingPack } from "../reporting/pack";
-import {
-  computedSentence,
-  controlFor,
-  declaredNames,
-  manualDictionary,
-  referenceTargets,
-  title,
-} from "./index";
+import { computedSentence, controlFor, manualDictionary, title } from "./index";
 
 export interface SkillsOptions {
   /** The name the application was generated under (`-n`), as the manual takes it. */
@@ -126,7 +120,7 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     entities: model.entities.map((entity) => entity.name),
   });
   const dictionary = manualDictionary(model);
-  const declared = declaredNames(model);
+  const references = entityTargets(model.entities, model.relationships);
 
   const categoryOf = new Map<string, string>();
   for (const category of model.categories) {
@@ -167,7 +161,7 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     const byColumn = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
     const labelOf = new Map((layout?.fields ?? []).map((field) => [field.column, field.label]));
     const fieldLabel = (column: string) => labelOf.get(column) ?? title(column);
-    const targets = referenceTargets(model, entity, declared);
+    const targets = references.get(entity.name) ?? new Map<string, string>();
     const lines: string[] = [];
 
     lines.push(

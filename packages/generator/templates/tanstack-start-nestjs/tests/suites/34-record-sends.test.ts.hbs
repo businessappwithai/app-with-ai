@@ -33,6 +33,7 @@ import {
   sameRole,
   scopedSalt,
   stateMachines,
+  skipped,
 } from "../harness/index.ts";
 
 const FLOWS = Number(process.env.E2E_SEND_FLOWS ?? 4);
@@ -94,7 +95,7 @@ describe("sending a record to somebody", () => {
       });
 
       it("offers exactly the people whose roles can open it", async () => {
-        if (!id) return; // an unsatisfiable parent chain: 03 reports it
+        if (!id) throw new Error(`${entity.name}: no record to send`);
         for (const account of roles) {
           const offered = (await peopleFor(entity, id, account.email)).some(
             (person) => person.email === account.email
@@ -106,7 +107,7 @@ describe("sending a record to somebody", () => {
       });
 
       it("refuses oneself, nobody, and somebody who cannot open it", async () => {
-        if (!id) return;
+        if (!id) throw new Error(`${entity.name}: no record to send`);
         const me = await harness.client.get<Array<{ sys_user_id: string; email: string }> | { data: Array<{ sys_user_id: string; email: string }> }>(
           "/sys/users"
         );
@@ -130,10 +131,10 @@ describe("sending a record to somebody", () => {
       });
 
       it("puts it in that person's Pending list with the note, and in nobody else's, until it is done", async () => {
-        if (!id) return;
+        if (!id) throw new Error(`${entity.name}: no record to send`);
         const [reader, other] = readers(entity);
         const client = await sessionFor((reader as RoleAccount).email);
-        if (!client) return;
+        if (!client) throw new Error(`${entity.name}: the account could not sign in`);
         const [person] = await peopleFor(entity, id, (reader as RoleAccount).email);
         const note = `Please look at this ${scopedSalt("send")}\n<b>second line</b>`;
         const sent = await harness.client.post<{ sentTo: { id: string } }>(path(id, "/send"), {
@@ -161,7 +162,7 @@ describe("sending a record to somebody", () => {
       });
 
       it("sends to a role: everybody who holds it, nobody else, until one of them is done", async () => {
-        if (!id) return;
+        if (!id) throw new Error(`${entity.name}: no record to send`);
         const { data } = await harness.client.get<{ roles: Array<{ key: string; name: string; people: number }> }>(
           `/bus/${entity.route}/${id}/recipients`
         );
@@ -173,7 +174,7 @@ describe("sending a record to somebody", () => {
         const reader = readers(entity)[0] as RoleAccount;
         const role = data.roles.find((offered) => sameRole(offered.name, reader.roleName))!;
         const client = await sessionFor(reader.email);
-        if (!client) return;
+        if (!client) throw new Error(`${entity.name}: the account could not sign in`);
         const note = `For whoever is on ${scopedSalt("role")}`;
         await harness.client.post(path(id, "/send"), { toRole: role.key, note });
 
@@ -219,12 +220,12 @@ describe("sending a record to somebody", () => {
 
       it("neither sends nor lists a record in its last status", async () => {
         const machine = machineOf(entity);
-        if (!machine) return;
+        if (!machine) return skipped(`${entity.name}: the model draws no status flow`);
         const { data } = await harness.client.get<{ data: Pending[] }>(
           `/bus/${entity.route}?limit=1&filter.${machine.statusField}=in:${machine.terminal.join(",")}`
         );
         const closed = data.data[0];
-        if (!closed) return; // none of the seeded records got that far
+        if (!closed) return skipped(`${entity.name}: no record has reached the last status`);
         const reader = readers(entity)[0] as RoleAccount;
         const [person] = await peopleFor(entity, closed.id, reader.email);
         const response = await harness.client.post(

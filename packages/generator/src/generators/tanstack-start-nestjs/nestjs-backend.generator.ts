@@ -52,6 +52,7 @@ import {
 import { BaseGenerator } from "../base.generator";
 import { DEFAULT_FRONTEND_PORT } from "../ports";
 import { buildFkConstraints } from "./fk-constraints";
+import { foreignKeyTargets } from "../foreign-key-targets";
 import { tableNameFor } from "../../naming/tables";
 import { formLayoutFor } from "../../parsers/section.parser";
 import {
@@ -534,7 +535,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
         ? process.env.USER || process.env.USERNAME || "postgres"
         : "postgres";
 
-    const fkOverrides = this.buildFkOverrides(busEntities, relationships);
+    const fkTargets = foreignKeyTargets(busEntities, relationships);
     const fkConstraints = buildFkConstraints(busEntities, relationships);
 
     return {
@@ -561,7 +562,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       entities: busEntities,
       relationships,
       fkConstraints,
-      fkOverrides,
+      fkTargets,
       sysTables,
       sysColumns,
       modelEnums,
@@ -680,112 +681,6 @@ export class NestJsBackendGenerator extends BaseGenerator {
         .map((entityName) => tableByName.get(entityName.toLowerCase()))
         .filter((tableName): tableName is string => !!tableName),
     }));
-  }
-
-  private buildFkOverrides(
-    busEntities: Array<{
-      tableName: string;
-      originalName?: string;
-      name: string;
-      attributes?: Array<{ name: string; columnName?: string; isForeignKey?: boolean }>;
-    }>,
-    relationships: Relationship[]
-  ): Array<{ column: string; table: string }> {
-    const tableSet = new Set(busEntities.map((e) => e.tableName));
-    const entityToTable = new Map(
-      busEntities.map((e) => [(e.originalName || e.name).toLowerCase(), e.tableName])
-    );
-
-    const overrides: Array<{ column: string; table: string }> = [];
-    const seen = new Set<string>();
-
-    for (const entity of busEntities) {
-      const entityName = (entity.originalName || entity.name).toLowerCase();
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      const parentRels = relationships.filter((r) => r.targetEntity.toLowerCase() === entityName);
-
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col)) continue;
-        const base = col.replace(/_id$/, "");
-        if (tableSet.has(`bus_${base}`)) continue;
-
-        for (const rel of parentRels) {
-          const srcTable = entityToTable.get(rel.sourceEntity.toLowerCase());
-          if (!srcTable) continue;
-          const srcBase = srcTable.replace(/^bus_/, "");
-          if (base === srcBase) continue;
-          const alreadyResolved = fkAttrs.some((a) => {
-            const b = (a.columnName || a.name).replace(/_id$/, "");
-            return b === srcBase;
-          });
-          if (alreadyResolved) continue;
-          overrides.push({ column: col, table: srcTable });
-          seen.add(col);
-          break;
-        }
-      }
-    }
-
-    /*
-     * The table a role-named column points at, or null when the model has no
-     * person entity at all.
-     *
-     * It used to fall back to the literal string "bus_user" when none of the
-     * three existed, which aliased `author_id` to a table that is not in the
-     * schema: the lookup had no table to search, the reference degraded to a
-     * box asking for a uuid, and every create that needed the foreign key was
-     * refused. A model with an `Author` entity and no `User` one — the smallest
-     * blog there is — produced an application whose Post could not be written.
-     */
-    const personTable = tableSet.has("bus_user")
-      ? "bus_user"
-      : tableSet.has("bus_staff")
-        ? "bus_staff"
-        : tableSet.has("bus_employee")
-          ? "bus_employee"
-          : null;
-
-    const personRoleColumns = [
-      "pi_id",
-      "lab_manager_id",
-      "assigned_to",
-      "owner_id",
-      "author_id",
-      "manager_id",
-      "user_id",
-      "created_by_user",
-      "remediation_owner",
-      "remediation_owner_id",
-    ];
-    /*
-     * A role-named column is a *guess* — `owner_id` usually means a person —
-     * and it loses to the naming convention. `author_id` in a model that
-     * declares an `Author` entity resolves to `bus_author` by the ordinary
-     * rule, and overriding that with the guess sends the reference somewhere
-     * the model never pointed it.
-     */
-    for (const col of personRoleColumns) {
-      if (seen.has(col)) continue;
-      if (!personTable) continue;
-      if (tableSet.has(`bus_${col.replace(/_id$/, "")}`)) continue;
-      overrides.push({ column: col, table: personTable });
-      seen.add(col);
-    }
-
-    for (const entity of busEntities) {
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col)) continue;
-        if (personTable && (col.endsWith("_by_id") || col.endsWith("_by"))) {
-          overrides.push({ column: col, table: personTable });
-          seen.add(col);
-        }
-      }
-    }
-
-    return overrides;
   }
 
   private async generateCoreFiles(outputDir: string, context: any): Promise<void> {

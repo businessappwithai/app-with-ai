@@ -12,7 +12,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { harness } from "../harness/index.ts";
+import { harness, skipped } from "../harness/index.ts";
 
 interface Definition {
   id: string;
@@ -102,7 +102,7 @@ describe("rules & workflows API", () => {
   });
 
   it("runs a redrawn flow in place of the model's", async () => {
-    if (!original) return;
+    if (!original) return skipped("the model draws no status flow");
     const made = await harness.client.post<Definition>("/workflow-definitions", {
       kind: "state",
       name: `Lifecycle ${token}`,
@@ -133,7 +133,7 @@ describe("rules & workflows API", () => {
   });
 
   it("refuses a second flow for the same record type", async () => {
-    if (!original) return;
+    if (!original) return skipped("the model draws no status flow");
     const again = await harness.client.post<{ message?: string }>(
       "/workflow-definitions",
       { kind: "state", name: `Second ${token}`, entityName: table, mermaid: diagramOf(original) },
@@ -144,7 +144,7 @@ describe("rules & workflows API", () => {
 
   it("puts the model's flow back when the redrawn one is removed", async () => {
     const id = created[0];
-    if (!id || !original) return;
+    if (!id || !original) return skipped("the model draws no status flow");
     const removed = await harness.client.delete(`/workflow-definitions/${id}`);
     expect(removed.ok).toBe(true);
     created.length = 0;
@@ -170,7 +170,7 @@ describe("rules & workflows API", () => {
       },
       { allowFailure: true }
     );
-    if (!made.ok) return; // the model's own rules may refuse this entity; the title is what is held here
+    if (!made.ok) return skipped("the model's rules refuse the record");
     expect(made.data.title).toBe("A rule with words");
     const renamed = await harness.client.put<{ title?: string }>(`/rules/${made.data.id}`, {
       title: "Another way to say it",

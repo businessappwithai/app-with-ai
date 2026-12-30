@@ -1057,7 +1057,8 @@ export function ADDetailShell({
   return (
     <div className="flex flex-col min-h-full">
       <ADToolbar
-        onSave={() => saveMutation.mutate({ data: formData })}
+        // The form's own save, so that its checks and its refusals are the same from here.
+        onSave={() => document.querySelector<HTMLFormElement>("#record-form")?.requestSubmit()}
         onDelete={() => deleteMutation.mutate()}
         onUndo={() => {
           if (currentRecord) {
@@ -1265,13 +1266,13 @@ export function ADDetailShell({
             <div className="p-6 border-b border-border">
               <DynamicForm
                 key={`${recordId}:${formNonce}`}
+                formId="record-form"
                 tableName={level.id}
                 idField={level.idField}
                 fields={level.formFields}
                 initialData={isEditing && editBase ? editBase : currentRecord}
                 onSubmit={(fd) => {
                   setFormData(fd);
-                  setHasChanges(false);
                   saveMutation.mutate({ data: fd });
                 }}
                 onChange={(fd) => {

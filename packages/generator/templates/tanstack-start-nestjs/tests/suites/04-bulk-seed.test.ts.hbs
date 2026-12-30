@@ -56,7 +56,7 @@ async function seedEntity(
   // Resolve every parent pool once, before the batches start.
   const pools = new Map<string, string[]>();
   for (const fk of fks) {
-    const parent = harness.resolveParentEntity(fk.name);
+    const parent = harness.resolveParentEntity(entity, fk.name);
     if (!parent) continue;
     const seeded = createdIds.get(parent.route);
     const pool = seeded && seeded.length > 0 ? seeded : await borrowParentIds(parent);

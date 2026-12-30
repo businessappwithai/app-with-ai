@@ -1,0 +1,143 @@
+/**
+ * `%%field <E>.<c> display: | readonly: | mandatory: <logic>`, both sides of each condition.
+ *
+ * The form asks the same question while a person types; what is held here is what the API does
+ * whoever is asking: a value sent for a column that is read only at that moment is refused, a
+ * column that is mandatory at that moment may not be empty, and neither happens on a record
+ * for which the logic does not hold. Display logic decides what a form draws, so here it is
+ * held to being served to the form as the model wrote it (the browser suites open the form).
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  asValues,
+  changeFor,
+  entities,
+  type EntityMeta,
+  errorOf,
+  evaluateLogic,
+  type FieldMeta,
+  harness,
+  logicText,
+  newRow,
+  notTested,
+  proved,
+  refusalsOf,
+  refusedByModel,
+  type Row,
+  saveRow,
+  solve,
+} from "../harness/index.ts";
+
+const TIMEOUT_MS = 5 * 60_000;
+
+/** A stored record for which `holds` is true, or null when the model's rules allow none. */
+async function recordWhere(
+  entity: EntityMeta,
+  field: FieldMeta,
+  holds: (record: Row) => boolean
+): Promise<Row | null> {
+  // Logic may read `is_active`, which every record has and no entity declares.
+  const switches = logicText(field).includes("is_active") ? [true, false] : [undefined];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await newRow(entity);
+    for (const is_active of switches) {
+      const standing = (candidate: Row) => (is_active === undefined ? candidate : { ...candidate, is_active });
+      const patch = solve(
+        entity,
+        row,
+        [logicText(field), ...refusalsOf(entity.tableName, "UPDATE")],
+        (candidate) =>
+          holds(standing(candidate)) && !refusedByModel(entity.tableName, standing(candidate), "UPDATE"),
+        new Set([field.name])
+      );
+      if (patch) return saveRow(entity, row, standing(patch));
+    }
+  }
+  return null;
+}
+
+/** Does a refusal name the field, by its column or by the words on the form? */
+const names = (field: FieldMeta, answer: { data: unknown }): boolean =>
+  JSON.stringify(answer.data).toLowerCase().replace(/_/g, " ").includes(field.name.replace(/_/g, " "));
+
+const save = (entity: EntityMeta, row: Row, patch: Row) =>
+  harness.client.patch<Row>(`/bus/${entity.route}/${row.id}`, patch, { allowFailure: true });
+
+const ruled = entities.flatMap((entity) =>
+  entity.fields.filter((field) => field.logic).map((field) => ({ entity, field }))
+);
+
+describe("field logic", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it.skipIf(ruled.length > 0)("the model writes no logic on a field", () => {
+    expect(ruled).toEqual([]);
+  });
+
+  for (const { entity, field } of ruled) {
+    const { display, readonly, mandatory } = field.logic ?? {};
+    const id = (kind: string) => `${entity.name}/logic/${field.name} ${kind}`;
+
+    it.skipIf(!display)(`${entity.name}.${field.name} is shown when ${display}`, async () => {
+      const served = await harness.client.get<Array<{ column_name: string; display_logic?: string }>>(
+        `/bus/${entity.route}/fields/form`
+      );
+      const column = served.data.find((candidate) => candidate.column_name === field.name);
+      expect(column?.display_logic).toBe(display);
+      proved(id("display"));
+    });
+
+    it.skipIf(!readonly)(`${entity.name}.${field.name} cannot be changed when ${readonly}`, async () => {
+      const fixed = await recordWhere(entity, field, (record) => evaluateLogic(readonly, record));
+      if (!fixed) return notTested(id("readonly"), "refused", readonly);
+      const change = changeFor(entity, { ...fixed }, { ...field, logic: undefined })?.[field.name];
+      const refused = await save(entity, fixed, { [field.name]: change });
+      expect(refused.status, `it accepted ${JSON.stringify(change)}`).toBe(400);
+      expect(names(field, refused), JSON.stringify(refused.data)).toBe(true);
+      const same = await save(entity, fixed, { [field.name]: asValues(entity, fixed)[field.name] });
+      expect(same.ok, `sent back unchanged: ${errorOf(same).message}`).toBe(true);
+
+      const open = await recordWhere(entity, field, (record) => !evaluateLogic(readonly, record));
+      if (!open) return notTested(id("readonly"), "refused", `not ${readonly}`);
+      const patch = changeFor(entity, open, field);
+      if (!patch) return notTested(id("readonly"), "oneValue");
+      const saved = await save(entity, open, patch);
+      expect(saved.ok, errorOf(saved).message).toBe(true);
+      proved(id("readonly"));
+    }, TIMEOUT_MS);
+
+    it.skipIf(!mandatory)(`${entity.name}.${field.name} may not be empty when ${mandatory}`, async () => {
+      const needed = (record: Row) =>
+        evaluateLogic(display, record, true) && evaluateLogic(mandatory, record);
+      const filled = await recordWhere(
+        entity,
+        field,
+        (record) => needed(record) && record[field.name] !== null && record[field.name] !== ""
+      );
+      if (!filled) return notTested(id("mandatory"), "refused", mandatory);
+      const refused = await save(entity, filled, { [field.name]: null });
+      expect(refused.status, `${field.name} was emptied`).toBe(400);
+      expect(names(field, refused), JSON.stringify(refused.data)).toBe(true);
+
+      // Mandatory whatever the logic says: there is no other side to try.
+      if (field.required) return proved(id("mandatory"));
+      const free = await recordWhere(entity, field, (record) => !needed(record));
+      if (!free) return notTested(id("mandatory"), "refused", `not ${mandatory}`);
+      if (refusedByModel(entity.tableName, { ...asValues(entity, free), [field.name]: null }, "UPDATE")) {
+        return notTested(id("mandatory"), "refused", `a rule needs ${field.name}`);
+      }
+      const emptied = await save(entity, free, { [field.name]: null });
+      expect(emptied.ok, errorOf(emptied).message).toBe(true);
+      proved(id("mandatory"));
+    }, TIMEOUT_MS);
+  }
+});

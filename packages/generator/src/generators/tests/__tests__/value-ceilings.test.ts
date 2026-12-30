@@ -68,22 +68,28 @@ function refusalsFor(...whens: string[]) {
     ],
   });
   return (
-    generator as unknown as { refusals(): Array<{ tableName: string; when: string }> }
+    generator as unknown as {
+      refusals(): Array<{ tableName: string; operation: string; when: string }>;
+    }
   ).refusals();
 }
 
 describe("refusing conditions handed to the factory", () => {
   it("lists every validation-error condition with its table", () => {
     expect(refusalsFor("amount > balance_before", "amount <= 0")).toEqual([
-      { tableName: "bus_payment", when: "amount > balance_before" },
-      { tableName: "bus_payment", when: "amount <= 0" },
+      { tableName: "bus_payment", operation: "CREATE", when: "amount > balance_before" },
+      { tableName: "bus_payment", operation: "CREATE", when: "amount <= 0" },
     ]);
   });
 
   it("keeps arithmetic and `today` conditions as written, for the factory to evaluate", () => {
     expect(refusalsFor("line_amount != quantity * unit_price", "due_on >= today")).toEqual([
-      { tableName: "bus_payment", when: "line_amount != quantity * unit_price" },
-      { tableName: "bus_payment", when: "due_on >= today" },
+      {
+        tableName: "bus_payment",
+        operation: "CREATE",
+        when: "line_amount != quantity * unit_price",
+      },
+      { tableName: "bus_payment", operation: "CREATE", when: "due_on >= today" },
     ]);
   });
 

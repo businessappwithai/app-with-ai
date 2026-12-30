@@ -58,7 +58,7 @@ describe("users and roles", () => {
 
   it("seeds the system roles", async () => {
     const response = await harness.client.get("/sys/roles", { allowFailure: true });
-    if (!response.ok) return; // route naming differs across generator versions
+    if (!response.ok) throw new Error("the list was refused");
 
     const roles = rows<SysRole>(response.data);
     expect(roles.length).toBeGreaterThan(0);
@@ -69,7 +69,7 @@ describe("users and roles", () => {
 
   it("seeds the administrator user", async () => {
     const response = await harness.client.get("/sys/users", { allowFailure: true });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error("the list was refused");
 
     const users = rows<SysUser>(response.data);
     const emails = users.map((user) => String(user.email).toLowerCase());
@@ -113,7 +113,7 @@ describe("users and roles", () => {
   );
 
   it("signs in as a registered user", async () => {
-    if (createdUsers.length === 0) return;
+    if (createdUsers.length === 0) throw new Error("no account was created");
 
     const candidate = faker.helpers.arrayElement(createdUsers);
     const client = new HttpClient();
@@ -123,7 +123,7 @@ describe("users and roles", () => {
   });
 
   it("gives a fresh user narrower permissions than the administrator", async () => {
-    if (createdUsers.length === 0) return;
+    if (createdUsers.length === 0) throw new Error("no account was created");
 
     const candidate = createdUsers[0]!;
     const client = new HttpClient();
@@ -137,7 +137,7 @@ describe("users and roles", () => {
   });
 
   it("rejects duplicate registration", async () => {
-    if (createdUsers.length === 0) return;
+    if (createdUsers.length === 0) throw new Error("no account was created");
 
     const existing = createdUsers[0]!;
     const result = await register(
@@ -167,7 +167,7 @@ describe("users and roles", () => {
   });
 
   it("refuses to create an account for a signed-in non-administrator", async () => {
-    if (createdUsers.length === 0) return;
+    if (createdUsers.length === 0) throw new Error("no account was created");
 
     const candidate = createdUsers[0]!;
     const client = new HttpClient();
@@ -181,7 +181,7 @@ describe("users and roles", () => {
   });
 
   it("refuses rule creation for a non-admin user", async () => {
-    if (createdUsers.length === 0) return;
+    if (createdUsers.length === 0) throw new Error("no account was created");
 
     const candidate = createdUsers[0]!;
     const client = new HttpClient();

@@ -31,9 +31,10 @@ const ids: Record<string, string[]> = {
   {{/each}}
 };
 
-const FK_COLUMN_TABLE_MAP: Record<string, string> = {
-  {{#each fkOverrides}}
-  '{{column}}': '{{table}}',
+/** The table a reference points at where its name does not say, by the table it is on. */
+const REFERENCE_TARGETS: Record<string, string> = {
+  {{#each fkTargets}}
+  '{{table}}.{{column}}': '{{target}}',
   {{/each}}
 };
 
@@ -49,9 +50,10 @@ const FK_COLUMN_TABLE_MAP: Record<string, string> = {
  */
 const orphanIds: Record<string, string[]> = {};
 
-function fk(column: string, index: number, required = false): string | null {
-  if (FK_COLUMN_TABLE_MAP[column]) {
-    const pool = ids[FK_COLUMN_TABLE_MAP[column]];
+function fk(table: string, column: string, index: number, required = false): string | null {
+  const target = REFERENCE_TARGETS[`${table}.${column}`];
+  if (target) {
+    const pool = ids[target];
     if (pool && pool.length > 0) return pool[index % pool.length];
   }
   if (column.endsWith('_by_id') || column.endsWith('_by')) {
@@ -91,7 +93,7 @@ function fk(column: string, index: number, required = false): string | null {
  */
 function idOrCode(table: string, column: string, index: number, code: string): string {
   if (`bus_${column.replace(/_id$/, '')}` === table) return code;
-  return fk(column, index) ?? code;
+  return fk(table, column, index) ?? code;
 }
 
 export async function seed(db: Kysely<any>): Promise<void> {
@@ -122,18 +124,18 @@ export async function seed(db: Kysely<any>): Promise<void> {
         {{name}}: null,
       {{else}}
       {{#switch (typeToReferenceId type)}}
-        {{#case 10}}{{name}}: {{#if isForeignKey}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{#if (endsWith name '_id')}}idOrCode('{{../../tableName}}', '{{name}}', {{@../index}}, '{{seedValue name @../index ../../displayName enumValues}}'){{else}}'{{#if (eq name "email")}}test{{@../index}}@example.com{{else}}{{seedValue name @../index ../../displayName enumValues}}{{/if}}'{{/if}}{{/if}},{{/case}}
+        {{#case 10}}{{name}}: {{#if isForeignKey}}fk('{{../../tableName}}', '{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{#if (endsWith name '_id')}}idOrCode('{{../../tableName}}', '{{name}}', {{@../index}}, '{{seedValue name @../index ../../displayName enumValues}}'){{else}}'{{#if (eq name "email")}}test{{@../index}}@example.com{{else}}{{seedValue name @../index ../../displayName enumValues}}{{/if}}'{{/if}}{{/if}},{{/case}}
         {{#case 30}}{{name}}: 'test{{@../index}}@example.com',{{/case}}
         {{#case 31}}{{name}}: '555-{{@../index}}101',{{/case}}
         {{!-- A URL column (reference 24) holds an address the form's own type="url" input accepts; a word like "Website 3" there made every seeded record unsavable in the browser until someone retyped it. --}}
         {{#case 24}}{{name}}: 'https://example.com/{{name}}/{{@../index}}',{{/case}}
-        {{#case 11}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{seedNumber name @../index}}{{/if}},{{/case}}
+        {{#case 11}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{../../tableName}}', '{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{seedNumber name @../index}}{{/if}},{{/case}}
         {{#case 12}}{{name}}: {{@../index}}.50,{{/case}}
         {{! Numeric args, not a string: '200X-0X-15' produced month 00 for the first record, which Postgres rejects. Month is 0-based here, so % 12 is always valid. }}
         {{#case 15}}{{name}}: new Date(2000 + {{@../index}}, {{@../index}} % 12, 15),{{/case}}
         {{#case 16}}{{name}}: new Date(Date.now() + {{@../index}} * 3600000),{{/case}}
         {{#case 20}}{{name}}: {{#if (eq @../index 2)}}false{{else}}true{{/if}},{{/case}}
-        {{#case 13}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}uuidv4(){{/if}},{{/case}}
+        {{#case 13}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{../../tableName}}', '{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}uuidv4(){{/if}},{{/case}}
         {{#case 14}}{{name}}: '{{#if enumValues}}{{seedValue name @../index ../../displayName enumValues}}{{else}}Sample {{name}} text {{@../index}}{{/if}}',{{/case}}
         {{#default}}{{name}}: '{{seedValue name @../index ../../displayName enumValues}}',{{/default}}
       {{/switch}}

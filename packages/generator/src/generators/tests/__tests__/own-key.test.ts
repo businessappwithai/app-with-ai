@@ -23,7 +23,7 @@ const isReference = (entity: string, name: string, isForeignKey = false): boolea
   new Function("entity", "field", "parentEntityForColumn", body)(
     { name: entity },
     { name, isForeignKey },
-    (column: string) => parents[column] ?? null
+    (_entity: unknown, column: string) => parents[column] ?? null
   );
 
 describe("which *_id columns point at another record", () => {

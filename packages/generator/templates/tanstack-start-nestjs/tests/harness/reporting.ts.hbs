@@ -168,7 +168,8 @@ export async function reportingReachable(): Promise<boolean> {
   } catch {
     // fall through to the decision below
   }
-  if (process.env.E2E_REPORTING === "required") {
+  const started = (process.env.E2E_PRODUCTS ?? "").split(",").includes("reporting");
+  if (started || process.env.E2E_REPORTING === "required") {
     throw new Error(`The reporting platform did not answer at ${reportConfig.baseUrl}/api/health`);
   }
   console.log(

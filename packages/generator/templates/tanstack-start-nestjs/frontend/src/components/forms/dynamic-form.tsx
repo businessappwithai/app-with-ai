@@ -38,6 +38,8 @@ import { format } from "date-fns";
 
 interface DynamicFormProps {
   tableName: string;
+  /** The form element's id, for a button outside it that saves it. */
+  formId?: string;
   fields?: FieldMetadata[];
   initialData?: Record<string, unknown>;
   onSubmit?: (data: Record<string, unknown>) => void | Promise<void>;
@@ -782,7 +784,7 @@ function FieldRenderer({
                   min={field.value_min ?? undefined}
                   max={field.value_max ?? undefined}
                   value={(currentValue as number) ?? ""}
-                  onChange={(e) => fieldApi.handleChange(e.target.valueAsNumber || null)}
+                  onChange={(e) => fieldApi.handleChange(Number.isNaN(e.target.valueAsNumber) ? null : e.target.valueAsNumber)}
                   onBlur={fieldApi.handleBlur}
                   disabled={isReadOnly}
                   className={cn(inputStyles)}
@@ -920,6 +922,28 @@ function FieldRenderer({
   );
 }
 
+/**
+ * What an edit may send: the form's own columns that can still be changed.
+ *
+ * The form starts from the whole record as it was read, and that carries columns the
+ * application keeps for itself (its version, who created it, its place in its flow). The
+ * API refuses a write that names one, so sending the form's values as they stand fails
+ * every edit.
+ */
+function changeable(
+  fields: FieldMetadata[],
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  const sent = fields.filter(
+    (field) =>
+      isInputField(field) &&
+      field.is_updateable !== false &&
+      !["id", "created_at", "updated_at", "deleted_at"].includes(field.column_name) &&
+      field.column_name in value
+  );
+  return Object.fromEntries(sent.map((field) => [field.column_name, value[field.column_name]]));
+}
+
 /** Subscribes to form value changes and notifies the parent via onChange.
  *  Skips the initial render so the parent isn't notified with the initial data. */
 function FormChangeNotifier({
@@ -1050,7 +1074,7 @@ const COL_SPAN: Record<number, string> = {
 export function DynamicForm({
   tableName,
   fields: externalFields,
-  initialData = {},
+  initialData: givenData = {},
   onSubmit,
   onChange,
   isLoading: externalLoading = false,
@@ -1064,7 +1088,14 @@ export function DynamicForm({
   idField,
   skipGroups,
   rollupRows,
+  formId,
 }: DynamicFormProps) {
+  // The caller usually writes the values in place, a new object on every render. The form reads a
+  // new object as new values and, while nothing was typed yet, throws away what it holds: the
+  // defaults and the "No" of every checkbox below.
+  const heldData = useRef(givenData);
+  if (JSON.stringify(heldData.current) !== JSON.stringify(givenData)) heldData.current = givenData;
+  const initialData = heldData.current;
   const {
     data: fetchedFields,
     isLoading: fieldsLoading,
@@ -1107,26 +1138,7 @@ export function DynamicForm({
         setZodErrors({});
       }
 
-      const filteredValues =
-        mode === "edit" && fields
-          ? Object.entries(value).reduce(
-              (acc, [key, val]) => {
-                if (
-                  key === "id" ||
-                  key === "created_at" ||
-                  key === "updated_at" ||
-                  key === "deleted_at"
-                )
-                  return acc;
-                const field = fields.find((f: FieldMetadata) => f.column_name === key);
-                const isUpdateable = field?.is_updateable !== false;
-                const isVersionField = key === "version";
-                if (isUpdateable || isVersionField) acc[key] = val;
-                return acc;
-              },
-              {} as Record<string, unknown>
-            )
-          : value;
+      const filteredValues = mode === "edit" && fields ? changeable(fields, value) : value;
 
       // A computed field is drawn, never saved (the API drops one as well).
       await onSubmit(dictionaryFields ? stripComputed(dictionaryFields, filteredValues) : filteredValues);
@@ -1329,26 +1341,7 @@ export function DynamicForm({
       setZodErrors({});
     }
 
-    const filteredValues =
-      mode === "edit" && fields
-        ? Object.entries(value).reduce(
-            (acc, [key, val]) => {
-              if (
-                key === "id" ||
-                key === "created_at" ||
-                key === "updated_at" ||
-                key === "deleted_at"
-              )
-                return acc;
-              const field = fields.find((f: FieldMetadata) => f.column_name === key);
-              const isUpdateable = !field?.is_read_only;
-              const isVersionField = key === "version";
-              if (isUpdateable || isVersionField) acc[key] = val;
-              return acc;
-            },
-            {} as Record<string, unknown>
-          )
-        : value;
+    const filteredValues = mode === "edit" && fields ? changeable(fields, value) : value;
 
     // A computed field is drawn, never saved (the API drops one as well).
     await onSubmit(dictionaryFields ? stripComputed(dictionaryFields, filteredValues) : filteredValues);
@@ -1369,8 +1362,17 @@ export function DynamicForm({
 
   return (
     <form.Provider>
-      {onChange && <FormChangeNotifier form={form} onChange={onChange} />}
-      <form role="form" onSubmit={handleFormSubmit} className="space-y-6">
+      {onChange && (
+        <FormChangeNotifier
+          form={form}
+          onChange={(values) =>
+            onChange(
+              mode === "edit" ? stripComputed(fields, changeable(fields, values)) : values
+            )
+          }
+        />
+      )}
+      <form id={formId} role="form" onSubmit={handleFormSubmit} className="space-y-6">
         {/* Form summary bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

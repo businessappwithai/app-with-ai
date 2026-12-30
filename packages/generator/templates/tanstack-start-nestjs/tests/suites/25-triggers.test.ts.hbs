@@ -1,0 +1,172 @@
+/**
+ * `%%trigger`: work the application starts by itself, on a schedule or when another system calls.
+ *
+ *   cron      a past minute the schedule names is run through the administrator's route: the
+ *             handler runs, the run is recorded, and the same minute asked for again is skipped,
+ *             which is what keeps two servers from running one firing twice;
+ *   webhook   a call signed with the webhook's secret runs the handler; one with no signature,
+ *             or a signature of other bytes, is refused and runs nothing.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  config,
+  cronMatches,
+  harness,
+  HttpClient,
+  type ModelTrigger,
+  modelTriggers,
+  notTested,
+  parseCron,
+  proved,
+} from "../harness/index.ts";
+
+interface Outcome {
+  trigger: string;
+  runId: string | null;
+  status: string;
+  error?: string;
+}
+interface Run {
+  id: string;
+  trigger_key: string;
+  status: string;
+  error?: string | null;
+}
+
+const MINUTE = 60_000;
+const lineOf = (trigger: ModelTrigger) => `${trigger.entity}/trigger/${trigger.key}`;
+
+/** The latest minutes before now that the schedule names, newest first. */
+function* pastFirings(spec: string): Generator<Date> {
+  const parsed = parseCron(spec);
+  if (!parsed.ok) throw new Error(`${spec}: ${parsed.error}`);
+  const now = Math.floor(Date.now() / MINUTE) * MINUTE - MINUTE;
+  for (let at = now; at > now - 2 * 366 * 24 * 60 * MINUTE; at -= MINUTE) {
+    if (cronMatches(parsed.schedule, new Date(at))) yield new Date(at);
+  }
+}
+
+/** The secret the application was started with, read where the application reads it. */
+function secretOf(name: string): string {
+  const own = `WEBHOOK_SECRET_${name.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+  const file = new URL("../../backend/.env", import.meta.url);
+  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const written = (key: string) => new RegExp(`^${key}=(.*)$`, "m").exec(text)?.[1]?.trim();
+  for (const key of [own, "WEBHOOK_SECRET"]) {
+    const value = process.env[key] || written(key);
+    if (value) return value;
+  }
+  return "";
+}
+
+const recentRuns = async (): Promise<Run[]> =>
+  (await harness.client.get<{ data: Run[] }>("/hooks/runs?limit=500")).data.data;
+
+describe("triggers", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it.skipIf(modelTriggers.length > 0)("the model declares no trigger", () => {
+    expect(modelTriggers).toEqual([]);
+  });
+
+  for (const trigger of modelTriggers.filter((each) => each.kind === "cron")) {
+    it(`${trigger.handler} runs on ${trigger.spec}, once for each firing`, async () => {
+      const run = async (at: Date) => {
+        const answer = await harness.client.post<{ data: Outcome[] }>("/hooks/schedules/run", {
+          at: at.toISOString(),
+        });
+        return answer.data.data.find((outcome) => outcome.trigger === trigger.key);
+      };
+      // Earlier runs of this suite, or the application itself, may have had the latest ones.
+      let fired: Outcome | undefined;
+      let firedAt: Date | null = null;
+      for (const at of pastFirings(trigger.spec)) {
+        fired = await run(at);
+        firedAt = at;
+        if (fired?.status !== "skipped") break;
+      }
+      if (!firedAt) throw new Error(`${trigger.spec} named no minute of the last two years`);
+      expect(fired?.status, fired?.error).toBe("success");
+      expect((await recentRuns()).find((each) => each.id === fired?.runId)?.status).toBe("success");
+      expect((await run(firedAt))?.status).toBe("skipped");
+
+      // A minute the schedule does not name runs nothing of it.
+      const parsed = parseCron(trigger.spec);
+      let quiet = firedAt.getTime() - MINUTE;
+      const oldest = quiet - 24 * 60 * MINUTE;
+      while (parsed.ok && quiet > oldest && cronMatches(parsed.schedule, new Date(quiet))) quiet -= MINUTE;
+      if (quiet > oldest) expect(await run(new Date(quiet))).toBeUndefined();
+      proved(lineOf(trigger));
+    });
+  }
+
+  it.skipIf(!modelTriggers.some((trigger) => trigger.kind === "cron"))(
+    "runs a schedule for an administrator alone, and never ahead of time",
+    async () => {
+      const anonymous = await new HttpClient().post("/hooks/schedules/run", {}, { allowFailure: true });
+      expect(anonymous.status).toBe(401);
+      const early = await harness.client.post(
+        "/hooks/schedules/run",
+        { at: new Date(Date.now() + 60 * MINUTE).toISOString() },
+        { allowFailure: true }
+      );
+      expect(early.status).toBe(400);
+    }
+  );
+
+  for (const trigger of modelTriggers.filter((each) => each.kind === "webhook")) {
+    it(`${trigger.handler} runs when webhook ${trigger.spec} is called with its signature`, async () => {
+      const call = async (body: string, signature?: string) => {
+        const answer = await fetch(`${config.baseUrl}${config.apiPrefix}/hooks/${trigger.spec}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(signature ? { "X-Hook-Signature": signature } : {}),
+          },
+          body,
+        });
+        return { status: answer.status, text: await answer.text() };
+      };
+      const secret = secretOf(trigger.spec);
+      const sign = (body: string, key = secret) =>
+        `sha256=${createHmac("sha256", key).update(body).digest("hex")}`;
+      const body = JSON.stringify({ sentBy: "the end-to-end suite", at: new Date().toISOString() });
+
+      const unsigned = await call(body);
+      if (unsigned.status === 503) {
+        expect(unsigned.text).toContain("WEBHOOK_NOT_CONFIGURED");
+        return notTested(lineOf(trigger), "noSecret");
+      }
+      const before = (await recentRuns()).filter((run) => run.trigger_key === trigger.key).length;
+      expect(unsigned.status).toBe(401);
+      for (const wrong of [sign(`${body} `), sign(body, "x".repeat(40)), "sha256=no"]) {
+        const refused = await call(body, wrong);
+        expect(refused.status, wrong).toBe(401);
+        expect(refused.text).toContain("WEBHOOK_SIGNATURE_INVALID");
+      }
+      expect((await recentRuns()).filter((run) => run.trigger_key === trigger.key).length).toBe(before);
+
+      const accepted = await call(body, sign(body));
+      expect(accepted.status, accepted.text).toBe(200);
+      const { runId } = JSON.parse(accepted.text) as { runId: string };
+      expect((await recentRuns()).find((run) => run.id === runId)?.status).toBe("success");
+      proved(lineOf(trigger));
+    });
+  }
+
+  it("knows no webhook the model does not declare", async () => {
+    const answer = await new HttpClient().post("/hooks/no-such-webhook", {}, { allowFailure: true });
+    expect(answer.status).toBe(404);
+  });
+});

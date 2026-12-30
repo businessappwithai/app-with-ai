@@ -95,14 +95,15 @@ class TestHarness {
   async createWithParents(
     entity: EntityMeta,
     overrides: Record<string, unknown> = {},
-    depth = 0
+    depth = 0,
+    attempt = 1
   ): Promise<Record<string, unknown> | null> {
     if (depth > 4) return null;
 
     const foreignKeys: Record<string, string> = {};
     const distinct = distinctParentColumns(entity, overrides);
     for (const fk of foreignKeyFields(entity)) {
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) {
         // A required reference whose parent the model never declared (EML502):
         // nothing to look up, and the column is NOT NULL, so give it a uuid.
@@ -124,7 +125,10 @@ class TestHarness {
       const minimal = buildRecord(entity, { foreignKeys, overrides, requiredOnly: true });
       try {
         return await this.create(entity, minimal);
-      } catch {
+      } catch (error) {
+        // Another draw may satisfy what these two did not.
+        if (attempt < 3) return this.createWithParents(entity, overrides, depth, attempt + 1);
+        console.log(`  no ${entity.name} created: ${error instanceof Error ? error.message : error}`);
         return null;
       }
     }
@@ -155,7 +159,7 @@ class TestHarness {
         continue;
       }
       if (!named.has(fk.name) || !named.has(first)) continue;
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) continue;
       const other = await this.parentIdFor(fk, parent, depth, true);
       if (other) foreignKeys[fk.name] = other;
@@ -178,7 +182,7 @@ class TestHarness {
     const distinct = distinctParentColumns(entity, overrides);
 
     for (const fk of foreignKeyFields(entity)) {
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) {
         if (fk.required) foreignKeys[fk.name] = randomUUID();
         continue;
@@ -251,8 +255,8 @@ class TestHarness {
    * derived from the same edges: whatever this maps a column to is the entity
    * that has to exist first.
    */
-  resolveParentEntity(columnName: string): EntityMeta | null {
-    return parentEntityForColumn(columnName);
+  resolveParentEntity(entity: EntityMeta, columnName: string): EntityMeta | null {
+    return parentEntityForColumn(entity, columnName);
   }
 
   /** Entities ordered parents-first — the safe creation order. */

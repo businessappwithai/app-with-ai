@@ -85,9 +85,11 @@ column becomes a Table Direct lookup only when **all four** of these hold:
    with any other ending is `EML114`, which the fixer repairs by appending `_id`.
 3. **Its name resolves to a declared entity, by name.** The prefix before `_id`,
    in snake_case, must be an entity's name: `purchase_order_line_id` finds
-   `PurchaseOrderLine`, and finds nothing if the entity is called `POLine`.
-   `primary_contact_id` does **not** find `Contact`: name a second reference to
-   the same parent by the parent (`contact_id`), or the name will not resolve.
+   `PurchaseOrderLine`, and finds nothing if the entity is called `POLine`. A
+   name that ends in an entity's finds it too, so a second reference to the same
+   parent says which one it is: `contact_id` and `primary_contact_id` are both
+   `Contact`. Any other name takes a line you drew that no column accounts for
+   (§3.5).
    A column that resolves to nothing is stored as a plain string — no lookup, no
    display name, the raw id in every grid (`EML502`).
 4. **A relationship line connects the two entities.** `Account ||--o{ Contact :
@@ -101,7 +103,7 @@ resolves to the model's person entity — `User` if the model declares one, else
 | Column name | Resolves to |
 |---|---|
 | any name ending `_by` or `_by_id` — `approved_by_id`, `reported_by_id`, `signed_by_id` | the person entity |
-| `owner_id`, `manager_id`, `assigned_to`, `author_id`, `user_id`, `pi_id`, `lab_manager_id`, `remediation_owner_id` | the person entity |
+| `owner_id`, `manager_id`, `assigned_to_id`, `author_id`, `user_id`, `pi_id`, `lab_manager_id`, `remediation_owner_id` | the person entity |
 
 So `string owner_id FK` on an Opportunity is a lookup on users, with no
 `owner_id`-shaped entity required — but the person entity must exist, and the

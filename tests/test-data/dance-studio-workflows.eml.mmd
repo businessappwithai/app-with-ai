@@ -250,6 +250,12 @@ erDiagram
     %%field ClassPack.status enum: PackStatus
     %%field Payment.method enum: PaymentMethod
 
+    %% Field logic: an instructor who teaches has a biography, and a room out of use keeps its name.
+    %%field Instructor.bio display: @is_active@=Y
+    %%field Instructor.bio mandatory: @is_active@=Y
+    %%field Room.name readonly: @is_active@=N
+    %%field ClassOffering.credit_cost min: 0 max: 20
+
     %%index ClassSession(starts_at, status)
     %%index Booking(class_session_id, status)
     %%index Booking(member_id, status)
@@ -306,7 +312,7 @@ flowchart TD
     C --> E([End])
     D --> E
 
-    %%action promoteFromWaitlist trigger-workflow when: status == "cancelled" workflow: WaitlistPromotion
+    %% WaitlistPromotion is started by the status itself: it runs when the waitlist entry becomes promoted.
     %%action forfeitLateCancellation transform when: status == "forfeited" field: fee_waived value: false
 
 %% ---- Workflow — the session lifecycle -------------------------------------
@@ -340,7 +346,7 @@ stateDiagram-v2
 %% ---- Workflow — waitlist promotion (saga) ---------------------------------
 %%meta name: Waitlist Promotion
 %%meta kind: workflow
-%%workflow WaitlistPromotion entity: WaitlistEntry kind: saga trigger: rule
+%%workflow WaitlistPromotion entity: WaitlistEntry kind: saga trigger: automatic operation: UPDATE status: promoted
 flowchart TD
     A([Place released]) --> B[Mark the entry promoted]
     B --> C[Create the booking] --> D([Promoted])
@@ -438,20 +444,14 @@ flowchart TD
     %%action requireTransferReference validation-error when: method == "bank_transfer" and reference == null message: A bank transfer needs its bank reference. Without it the statement line cannot be matched.
     %%action stampCashReference transform when: method == "cash" field: reference value: counted-into-till
 
-%% ---- 05 rules — the node-graph form, no %%action directives ----------------
+%% ---- 05 rules — the decision-graph form, no %%action directives ------------
 %%meta name: Waitlist Admission Priority
 %%meta kind: rules
 %%rule waitlistAdmissionPriority on WaitlistEntry event: beforeCreate priority: 10
 flowchart TD
-    A([Start: member asks to wait]) --> B{Member active?}
-    B -->|No| R1[Refuse: lapsed and suspended members do not queue]
-    B -->|Yes| C{Already in this queue?}
-    C -->|Yes| R2[Refuse: one place per member per session]
-    C -->|No| D((Compute the next queue position))
-    D --> F[Join the queue waiting]
-    R1 --> E([End])
-    R2 --> E
-    F --> E
+    A([Start: member asks to wait]) --> B([End: how likely a place is])
+
+    %%jdm-graph {"nodes":[{"id":"input","type":"inputNode","name":"Waitlist entry","position":{"x":80,"y":200}},{"id":"t","type":"decisionTableNode","name":"Near enough the front?","position":{"x":340,"y":200},"content":{"hitPolicy":"first","inputs":[{"id":"in1","name":"queue_position","field":"queue_position"}],"outputs":[{"id":"out1","name":"admitted","field":"admitted"}],"rules":[{"_id":"r1","in1":"<= 50","out1":"\"likely\""},{"_id":"r2","in1":"","out1":"\"unlikely\""}]}},{"id":"output","type":"outputNode","name":"Answer","position":{"x":680,"y":200}}],"edges":[{"id":"input-t","type":"edge","sourceId":"input","targetId":"t"},{"id":"t-output","type":"edge","sourceId":"t","targetId":"output"}]}
 
 %% ---- 06 rules — beforeDelete guard -----------------------------------------
 %%meta name: Booking Deletion Guard
@@ -675,20 +675,19 @@ flowchart TD
 %% ---- 25 workflow — a bounded repeat-while loop ----------------------------
 %%meta name: Pack Credit Reconciliation
 %%meta kind: workflow
-%%workflow PackCreditReconciliation entity: ClassPack kind: saga trigger: automatic operation: UPDATE
+%%workflow PackCreditReconciliation entity: ClassPack kind: saga trigger: automatic operation: UPDATE status: exhausted
 flowchart TD
-    A([Pack changed]) --> L1
+    A([Pack closed]) --> L1
     subgraph L1[Repeat while credits remain]
       B(Take one credit off the running total)
       C[Write the reduced total back]
     end
-    L1 --> D[Close the pack once it is spent]
-    D --> F([Reconciled])
+    L1 --> F([Reconciled])
 
+    %%guard credits_remaining lte 25
     %%loop L1 while: credits_remaining gt 0 max: 25
     %%step B Formula target: nextCredits source: credits_remaining operation: subtract operand: 1 in: L1
     %%step C UpdateEntity field: credits_remaining source: nextCredits in: L1
-    %%step D UpdateEntity field: status value: exhausted
 
 %% ---- When each status was reached: stamped by the application ----
 %% A record moves by an action button, along an edge its state diagram draws,

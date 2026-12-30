@@ -1,0 +1,299 @@
+/**
+ * Every entity, through the screens a person uses: its list, its New form with every column the
+ * model puts there, a record created by filling that form in, opened, changed and deleted.
+ *
+ * What was typed is compared with what the API then holds, so a control that drops a value or
+ * a form that leaves a column out is found here. The values are the ones the API suites use:
+ * the model's own rules decide which are accepted.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import {
+  changeFor,
+  type EntityMeta,
+  entities,
+  errorOf,
+  evaluateLogic,
+  type FieldMeta,
+  harness,
+  isLocked,
+  isReference,
+  lockedEntities,
+  notTested,
+  proved,
+  readRow,
+  type Row,
+  refusedByModel,
+  rowExists,
+  sameStored,
+  type StateMachine,
+  stateMachineFor,
+  writableFields,
+  writtenByModel,
+} from "../harness/index.ts";
+import { describe, expect } from "../harness/testing.ts";
+import { appUrl, byTestId, type Page, signInToApp } from "./page.ts";
+import { onPage, withPage } from "./testing.ts";
+
+const escaped = (name: string) => name.replace(/[^\w-]/g, "\\$&");
+const control = (field: FieldMeta) => `form[role="form"] #${escaped(field.name)}`;
+
+/** The columns a person fills in on this form for a record like this one. */
+function onForm(entity: EntityMeta, record: Row = {}): FieldMeta[] {
+  const status = stateMachineFor(entity.tableName)?.statusField;
+  return writableFields(entity).filter(
+    (field) => !field.noInput && field.name !== status && evaluateLogic(field.logic?.display, record, true)
+  );
+}
+
+/** A value as the control takes it; undefined when there is nothing to put in. */
+function asTyped(field: FieldMeta, value: unknown): string | boolean | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value === "boolean") return value;
+  if (/^(datetime|timestamp)/.test(field.type)) return new Date(String(value)).toISOString().slice(0, 16);
+  if (field.type === "date") return String(value).slice(0, 10);
+  // An amount is entered to the cent.
+  if (typeof value === "number" && !Number.isInteger(value)) return value.toFixed(2);
+  return String(value);
+}
+
+/** A list narrowed by another choice on the form: the cost centres of the facility chosen. */
+interface Narrowed {
+  column: string;
+  by: string;
+  /** The column of the listed records that holds that choice. */
+  through: string;
+}
+
+async function narrowedLists(entity: EntityMeta): Promise<Narrowed[]> {
+  const { data } = await harness.client.get<
+    Array<{ column_name: string; ref_filter_param?: string; ref_filter_source?: string }>
+  >(`/bus/${entity.route}/fields/form`);
+  return data.flatMap(({ column_name: column, ref_filter_param: through, ref_filter_source: by }) =>
+    by && through ? [{ column, by, through: through.replace(/^filter\./, "") }] : []
+  );
+}
+
+/** The fields with what narrows a list before the list: choosing the first empties the second. */
+function inOrder(fields: FieldMeta[], narrowed: Narrowed[]): FieldMeta[] {
+  const depth = (name: string): number => {
+    const by = narrowed.find((list) => list.column === name)?.by;
+    return by ? depth(by) + 1 : 0;
+  };
+  return [...fields].sort((a, b) => depth(a.name) - depth(b.name));
+}
+
+/**
+ * Values that can be chosen together: for each narrowed list, a record that belongs to the
+ * choice it is narrowed by. Where that choice is left empty the list stays closed, and so empty.
+ */
+async function belongingTogether(entity: EntityMeta, values: Row, narrowed: Narrowed[]): Promise<Row> {
+  const together = { ...values };
+  for (const { name } of inOrder(writableFields(entity), narrowed)) {
+    const list = narrowed.find((candidate) => candidate.column === name);
+    if (!list || !together[name]) continue;
+    const listed = harness.resolveParentEntity(entity, name);
+    if (!listed || !together[list.by]) {
+      delete together[name];
+      continue;
+    }
+    const record = await harness.createWithParents(listed, { [list.through]: together[list.by] });
+    if (record) together[name] = record.id;
+    else delete together[name];
+  }
+  return together;
+}
+
+/** Fill in the form, and say what ended up in it. */
+async function fillIn(page: Page, entity: EntityMeta, fields: FieldMeta[], values: Row): Promise<Row> {
+  const entered: Row = {};
+  for (const field of fields) {
+    const typed = asTyped(field, values[field.name]);
+    if (typed === undefined) continue;
+    const at = control(field);
+    await page.see(at, `an input for ${field.name}`);
+    if (await page.evaluate<boolean>(`document.querySelector(${JSON.stringify(at)}).disabled`)) continue;
+    let chosen = typed;
+    const list = await page.evaluate<boolean>(`document.querySelector(${JSON.stringify(at)}).tagName === 'SELECT'`);
+    if (list) {
+      // A list is filled by a request of its own. A long one stops short of the newest record.
+      const options = await page.until<string[]>(
+        `something to choose for ${field.name}`,
+        `(() => { const all = [...(document.querySelector(${JSON.stringify(at)})?.options ?? [])].map((o) => o.value).filter(Boolean); return all.length ? all : null; })()`
+      );
+      if (!options.includes(String(typed))) {
+        expect(isReference(entity, field), `${field.name} offers ${typed}, which the model lists`).toBe(true);
+        chosen = options[0] ?? "";
+      }
+    }
+    await page.fill(at, chosen);
+    const held = await page.evaluate<string | boolean>(
+      `(() => { const at = document.querySelector(${JSON.stringify(at)}); return at.getAttribute('role') === 'checkbox' ? at.getAttribute('aria-checked') === 'true' : at.value; })()`
+    );
+    expect(String(held), `${field.name}, typed ${chosen}`).toBe(String(chosen));
+    entered[field.name] = typeof values[field.name] === "number" ? Number(chosen) : chosen;
+  }
+  return entered;
+}
+
+/** Everything the page says went wrong with a save. */
+const complaint = `[...document.querySelectorAll('${byTestId("create-errors")}, form .text-destructive p, [data-sonner-toast][data-type="error"]')].map((node) => node.textContent).join(' ').trim()`;
+
+/** The columns whose stored value is not what was entered. */
+function differences(entity: EntityMeta, entered: Row, row: Row): string[] {
+  return Object.entries(entered).flatMap(([name, value]) => {
+    const field = entity.fields.find((candidate) => candidate.name === name);
+    if (!field || writtenByModel(entity.tableName, name)) return [];
+    // A time is entered to the minute, in the time zone of the browser.
+    const same = /^(datetime|timestamp)/.test(field.type)
+      ? row[name] !== null
+      : sameStored(field, row[name], value);
+    return same ? [] : [`${name} holds ${JSON.stringify(row[name])}, entered ${JSON.stringify(value)}`];
+  });
+}
+
+/** Fill in New and press Create, with values the model accepts. */
+async function createOnScreen(page: Page, entity: EntityMeta): Promise<Row> {
+  let last = "";
+  const narrowed = await narrowedLists(entity);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const values = await belongingTogether(entity, await harness.buildValidRecord(entity), narrowed);
+    await page.goto(`${appUrl}/${entity.route}`);
+    await page.click(byTestId("toolbar-new"));
+    const entered = await fillIn(page, entity, inOrder(onForm(entity, values), narrowed), values);
+    await page.click('form[role="form"] button[type="submit"]');
+    const outcome = await page.until<{ id?: string; said?: string }>(
+      "the new record, or why not",
+      `(() => { const id = location.pathname.match(/[0-9a-f]{8}-[0-9a-f-]{27}$/)?.[0]; if (id) return { id }; const said = ${complaint}; return said ? { said } : null; })()`
+    );
+    if (outcome.id) {
+      harness.track(entity.route, outcome.id);
+      const row = await readRow(entity, outcome.id);
+      expect(differences(entity, entered, row)).toEqual([]);
+      return row;
+    }
+    last = outcome.said ?? "";
+    // Refused on the screen, and by the API as well for the same values: the draw was wrong.
+    const { ok, data } = await harness.client.post<Row>(`/bus/${entity.route}`, values, { allowFailure: true });
+    if (ok) harness.track(entity.route, String(data.id));
+    expect(ok, `the form refused what the API accepts: ${last}`).toBe(false);
+  }
+  throw new Error(`${entity.name}: the form took no record: ${last}`);
+}
+
+const moving = (machine: StateMachine | undefined, row: Row) =>
+  machine ? `${machine.statusField} is ${row[machine.statusField]}` : "";
+
+describe("every entity, in a browser", () => {
+  withPage(signInToApp);
+
+  for (const { name, route } of lockedEntities) {
+    onPage(`${name}: the list opens, and offers no New`, async (page) => {
+      await page.goto(`${appUrl}/${route}`);
+      await page.see("table thead th", `the list of ${name}`);
+      expect(await page.visible(byTestId("toolbar-new"))).toBe(false);
+      proved(`${name}/screen/list`);
+    });
+  }
+
+  for (const entity of entities) {
+    describe(entity.name, () => {
+      const screen = (what: string) => `${entity.name}/screen/${what}`;
+      const machine = stateMachineFor(entity.tableName);
+
+      onPage(`${entity.name}: the list opens`, async (page) => {
+        await page.goto(`${appUrl}/${entity.route}`);
+        await page.see("table thead th", `the list of ${entity.name}`);
+        expect(await page.text()).not.toContain("Failed to load");
+        proved(screen("list"));
+      });
+
+      onPage(`${entity.name}: New has every column a person fills in`, async (page) => {
+        await page.goto(`${appUrl}/${entity.route}`);
+        await page.click(byTestId("toolbar-new"));
+        await page.see('form[role="form"] [id]', "the form");
+        // The ones with display logic come and go with what is typed; the next case meets them.
+        const wanted = onForm(entity).filter((field) => !field.logic?.display);
+        await page.until("the inputs", `document.querySelectorAll('form[role="form"] input, form[role="form"] select, form[role="form"] textarea, form[role="form"] [role="checkbox"]').length >= ${Math.min(wanted.length, 1)}`);
+        const missing: string[] = [];
+        for (const field of wanted) {
+          await page.see(control(field), `an input for ${field.name}`).catch(() => missing.push(field.name));
+        }
+        expect(missing).toEqual([]);
+        proved(screen("form"));
+      });
+
+      onPage(`${entity.name}: a record is created, opened, changed and deleted`, async (page) => {
+        let row = await createOnScreen(page, entity);
+        proved(screen("create"));
+
+        // Opened again from its address: every column of the form is drawn.
+        await page.goto(`${appUrl}/${entity.route}/${row.id}`);
+        const drawn = onForm(entity, row).map((field) => field.name);
+        await page.until(
+          "every column of the record",
+          `${JSON.stringify(drawn)}.every((name) => document.querySelector('[data-testid="field-value-' + name + '"]'))`
+        );
+        if (machine) await page.see(byTestId("record-lifecycle"));
+        proved(screen("record"));
+
+        if (isLocked(entity, row)) {
+          for (const what of ["edit", "delete"]) notTested(screen(what), "locked", moving(machine, row));
+          return;
+        }
+
+        const field = onForm(entity, row).find(
+          (candidate) =>
+            candidate.updatable !== false &&
+            /^(string|text|integer|decimal)$/.test(candidate.type) &&
+            !candidate.enumValues?.length &&
+            !isReference(entity, candidate) &&
+            !writtenByModel(entity.tableName, candidate.name) &&
+            !evaluateLogic(candidate.logic?.readonly, row)
+        );
+        const patch = field ? changeFor(entity, row, field) : null;
+        if (!field || !patch) {
+          notTested(screen("edit"), field ? "refused" : "noText");
+        } else {
+          await page.click(byTestId("toolbar-edit"));
+          const entered = await fillIn(
+            page,
+            entity,
+            onForm(entity, { ...row, ...patch }).filter((candidate) => candidate.name in patch),
+            patch
+          );
+          await page.click(byTestId("toolbar-save"));
+          const version = Number(row.version);
+          await page.until(
+            "the saved record",
+            `fetch(${JSON.stringify(`/api/bus/${entity.route}/${row.id}`)}).then((answer) => answer.json()).then((record) => Number((record.data ?? record).version) > ${version})`
+          );
+          row = await readRow(entity, String(row.id));
+          expect(differences(entity, entered, row)).toEqual([]);
+          proved(screen("edit"));
+        }
+
+        if (isLocked(entity, row)) return notTested(screen("delete"), "locked", moving(machine, row));
+        if (refusedByModel(entity.tableName, row, "DELETE")) return notTested(screen("delete"), "refused");
+        await page.goto(`${appUrl}/${entity.route}/${row.id}`);
+        await page.click(byTestId("toolbar-edit"));
+        await page.click(byTestId("toolbar-delete"));
+        await page.click(byTestId("toolbar-delete-confirm"));
+        const refusal = await page.until<string>(
+          "the list again, or why not",
+          `!location.pathname.includes(${JSON.stringify(String(row.id))}) ? 'gone' : ${complaint}`
+        );
+        if (refusal !== "gone") {
+          // A workflow of the model may have hung something on the record that needs it.
+          const answer = await harness.client.delete(`/bus/${entity.route}/${row.id}`, { allowFailure: true });
+          expect(answer.ok, `the screen refused what the API accepts: ${refusal}`).toBe(false);
+          return notTested(screen("delete"), "refused", errorOf(answer).message);
+        }
+        expect(await rowExists(entity, String(row.id))).toBe(false);
+        proved(screen("delete"));
+      });
+    });
+  }
+});

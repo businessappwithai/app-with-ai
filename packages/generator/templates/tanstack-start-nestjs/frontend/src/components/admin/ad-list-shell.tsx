@@ -700,7 +700,11 @@ export function ADListShell({
               isSaving={createMutation.isPending}
             />
             {createErrors.length > 0 && (
-              <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 p-3">
+              <div
+                role="alert"
+                data-testid="create-errors"
+                className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 p-3"
+              >
                 <p className="text-sm font-medium text-destructive mb-1">{t("common.validationFailed")}</p>
                 <ul className="text-xs text-destructive/90 space-y-0.5 list-disc list-inside">
                   {createErrors.map((e, i) => (

@@ -105,12 +105,14 @@ export const modelEnums: ModelEnum[] = [
  */
 export interface Refusal {
   tableName: string;
+  /** The write that judges it: CREATE, UPDATE, DELETE or ALL. */
+  operation: string;
   when: string;
 }
 
 export const refusals: Refusal[] = [
 {{#each refusals}}
-  { tableName: "{{tableName}}", when: {{{json when}}} },
+  { tableName: "{{tableName}}", operation: "{{operation}}", when: {{{json when}}} },
 {{/each}}
 ];
 
@@ -170,21 +172,52 @@ export interface ModelWorkflow {
 
 export const modelWorkflows: ModelWorkflow[] = {{{json modelWorkflows}}};
 
-/** A `validation-error` or a `transform` of the model's rules, and the condition that sets it off. */
+/** An action of the model's rules, and the condition that sets it off. */
 export interface ModelAction {
+  /** Its place among the rule's actions, from 1. */
+  number: number;
   rule: string;
   tableName: string;
   /** The write that judges it: CREATE, UPDATE, DELETE or ALL. */
   operation: string;
-  /** "prevent" refuses the write; "transform" writes `value` into `field` after it. */
+  /**
+   * "prevent" refuses the write; "transform" writes `value` into `field` after it;
+   * "trigger-workflow" starts `workflow`.
+   */
   type: string;
   when: string;
   message: string;
   field: string;
   value: string;
+  workflow: string;
 }
 
 export const modelActions: ModelAction[] = {{{json modelActions}}};
+
+/** A rule of the model that is a decision graph rather than a list of actions. */
+export interface ModelGraph {
+  rule: string;
+  tableName: string;
+  operation: string;
+  /** False for a drawn flowchart: its nodes are words, and the engine decides nothing by them. */
+  decides: boolean;
+}
+
+export const modelGraphs: ModelGraph[] = {{{json modelGraphs}}};
+
+/** A `%%trigger` of the model: a schedule, or a webhook another system calls. */
+export interface ModelTrigger {
+  key: string;
+  kind: "cron" | "webhook";
+  /** The schedule, or the webhook's name. */
+  spec: string;
+  handler: string;
+  entity: string;
+  /** The workflow its handler starts, or "" when the model has none of that name. */
+  workflow: string;
+}
+
+export const modelTriggers: ModelTrigger[] = {{{json modelTriggers}}};
 
 /** A `%%hook` of the model: its handler, and the write (or the status) that runs it. */
 export interface ModelHook {

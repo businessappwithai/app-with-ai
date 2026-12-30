@@ -40,10 +40,11 @@ step languages languages.log bun "$root/scripts/qa/published-apps/verify-languag
 cat "$logs/languages.log"
 step "API suites, first run" api1.log env -C "$app/tests" bun run.ts --no-server
 step "API suites, second run" api2.log env -C "$app/tests" bun run.ts --no-server
-# The generated tests pin their own Playwright; give it its browser unless one is named.
-if [ -z "${PLAYWRIGHT_CHROMIUM_PATH:-}" ]; then
-  step "browser for the specs" browser.log env -C "$app/tests" bunx --bun playwright install chromium
+# The generated tests drive a Chromium that is already here: this repository's own.
+if [ -z "${BUN_CHROME_PATH:-}" ]; then
+  BUN_CHROME_PATH="$(cd "$root" && bun -e 'console.log(require("playwright").chromium.executablePath())')"
+  export BUN_CHROME_PATH
 fi
-step "browser specs" ui.log env -C "$app/tests" bun run test:ui
+step "browser suites" ui.log env -C "$app/tests" bun run test:ui
 cp "$app"/.*.log "$logs"/ 2>/dev/null
 exit $failed

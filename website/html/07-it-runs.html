@@ -308,8 +308,8 @@ select status from bus_lead where email = <span class="c-str">'dana.whitfield@no
 <div class="note tip">
   <div class="note-title">Prove it in a test, not by clicking</div>
   <p>
-    The generator emits an end-to-end suite alongside the app. <code>bun run test:e2e:fast</code> exercises
-    the API, the rules and the workflows without the bulk-seed volume tests — the fastest way to know a
+    The generator emits an end-to-end suite alongside the app. <code>./start.sh --test-fast</code> starts
+    everything and tests every entity, rule, workflow and status flow, in the API and in a browser — the surest way to know a
     model change did not break a process you already had working.
   </p>
 </div>

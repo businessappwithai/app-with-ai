@@ -20,7 +20,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, harness } from "../harness/index.ts";
+import { entities, harness, skipped } from "../harness/index.ts";
 
 interface Page {
   data?: Array<Record<string, unknown>>;
@@ -98,7 +98,7 @@ describe("window list defaults", () => {
   });
 
   it("orders a list by the window's clause, and flips when the clause flips", async () => {
-    if (!subject) return; // No entity with two rows to compare — nothing to assert.
+    if (!subject) return skipped("no entity has two records to compare");
     const id = subject.window.sys_window_id;
 
     const stamps = async (): Promise<string[]> => {
@@ -127,7 +127,7 @@ describe("window list defaults", () => {
   });
 
   it("narrows a list by the window's filter, and restores it when cleared", async () => {
-    if (!subject) return;
+    if (!subject) return skipped("no entity has two records to compare");
     const id = subject.window.sys_window_id;
 
     const total = async (): Promise<number> => {
@@ -161,7 +161,7 @@ describe("window list defaults", () => {
 
   for (const clause of HOSTILE_FILTERS) {
     it(`survives ${JSON.stringify(clause)} in where_clause with the list intact`, async () => {
-      if (!subject) return;
+      if (!subject) return skipped("no entity has two records to compare");
       const id = subject.window.sys_window_id;
       const before = await harness.client.get<Page>(`/bus/${subject.route}?limit=1`);
       const expected = Number(before.data.meta?.total ?? 0);
@@ -194,7 +194,7 @@ describe("window list defaults", () => {
 
   for (const clause of HOSTILE_ORDERS) {
     it(`survives ${JSON.stringify(clause)} in order_by_clause with the list intact`, async () => {
-      if (!subject) return;
+      if (!subject) return skipped("no entity has two records to compare");
       const id = subject.window.sys_window_id;
 
       try {
@@ -212,7 +212,7 @@ describe("window list defaults", () => {
   }
 
   it("still lets the caller sort, so a column heading is not overruled", async () => {
-    if (!subject) return;
+    if (!subject) return skipped("no entity has two records to compare");
     const id = subject.window.sys_window_id;
     await harness.client.patch(`/sys/windows/${id}`, { order_by_clause: "updated_at DESC" });
 
@@ -225,7 +225,7 @@ describe("window list defaults", () => {
   });
 
   it("serves a CSV-sized page, which is what the grid's download asks for", async () => {
-    if (!subject) return;
+    if (!subject) return skipped("no entity has two records to compare");
     // The export requests exactly this. A server that silently capped the page
     // lower would hand the reader a shorter file than the one they were told
     // they were getting.

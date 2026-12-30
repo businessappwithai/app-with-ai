@@ -20,7 +20,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, foreignKeyFields, harness } from "../harness/index.ts";
+import { entities, foreignKeyFields, harness, skipped } from "../harness/index.ts";
 
 interface FormField {
   column_name: string;
@@ -164,15 +164,19 @@ describe("display value", () => {
     describe(entity.name, () => {
       it("marks at least one column as the display value", () => {
         const fields = formFields.get(entity.route) ?? [];
-        if (fields.length === 0 || !hasLabelSource(entity)) return;
+        if (fields.length === 0 || !hasLabelSource(entity)) {
+          return skipped(`${entity.name}: nothing on the entity could name a record`);
+        }
         expect(identifiersOf(fields).length).toBeGreaterThan(0);
       });
 
       it("names a record from its own columns, or from parents that exist", () => {
         const fields = formFields.get(entity.route) ?? [];
-        if (fields.length === 0 || !hasLabelSource(entity)) return;
+        if (fields.length === 0 || !hasLabelSource(entity)) {
+          return skipped(`${entity.name}: nothing on the entity could name a record`);
+        }
 
-        if (literalIdentifiersOf(fields).length > 0) return;
+        const own = literalIdentifiersOf(fields).length;
 
         // A join entity: every identifier is a reference, so the label has to
         // come from the parents. What is checkable today is that the chain is
@@ -187,7 +191,7 @@ describe("display value", () => {
         const referenced = identifiersOf(fields)
           .map((field) => field.ref_table_name)
           .filter((table): table is string => Boolean(table));
-        expect(referenced.length).toBeGreaterThan(0);
+        expect(own + referenced.length).toBeGreaterThan(0);
 
         const dangling = referenced.filter(
           (table) => !entities.some((item) => item.tableName === table)
@@ -198,15 +202,15 @@ describe("display value", () => {
       it("resolves a record to something other than its uuid", async () => {
         const fields = formFields.get(entity.route) ?? [];
         const identifiers = literalIdentifiersOf(fields);
-        if (identifiers.length === 0) return;
+        if (identifiers.length === 0) return skipped(`${entity.name}: its name comes from other records`);
 
         const listed = await harness.client.get(`/bus/${entity.route}?limit=5`, {
           allowFailure: true,
         });
-        if (!listed.ok) return;
+        if (!listed.ok) throw new Error(`${entity.name}: the list was refused`);
 
         const row = rows<Record<string, unknown>>(listed.data)[0];
-        if (!row) return;
+        if (!row) return skipped(`${entity.name}: no record to look at`);
 
         const label = identifiers
           .map((field) => row[field.column_name])
@@ -221,7 +225,9 @@ describe("display value", () => {
       it("gives every reference to it a label column to show", () => {
         // The other side of the same mechanism: a lookup pointing here has to
         // know what to display instead of the stored id.
-        if (!hasLabelSource(entity)) return;
+        if (!hasLabelSource(entity)) {
+          return skipped(`${entity.name}: nothing on the entity could name a record`);
+        }
         const offenders: string[] = [];
         for (const other of entities) {
           for (const field of formFields.get(other.route) ?? []) {
@@ -236,12 +242,14 @@ describe("display value", () => {
 
       it("serves a label a person can read, never a bare uuid", async () => {
         const fields = formFields.get(entity.route) ?? [];
-        if (fields.length === 0 || identifiersOf(fields).length === 0) return;
+        if (fields.length === 0 || identifiersOf(fields).length === 0) {
+          return skipped(`${entity.name}: no column names a record`);
+        }
         const response = await harness.client.get<{ data: Array<Record<string, unknown>> }>(
           `/bus/${entity.route}?limit=25`,
           { allowFailure: true }
         );
-        if (!response.ok) return;
+        if (!response.ok) throw new Error(`${entity.name}: the list was refused`);
         const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
         const offenders = (response.data.data ?? [])
           .map((row) => row._label)

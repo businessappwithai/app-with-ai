@@ -23,7 +23,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "../harness/testing.ts";
-import { config, HttpClient, login, loginShared, roleAccounts, stateMachines } from "../harness/index.ts";
+import { config, HttpClient, login, loginShared, roleAccounts, stateMachines, skipped } from "../harness/index.ts";
 
 const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
 const ROLE_LIMIT = Number(process.env.E2E_MOBILE_ROLE_LIMIT ?? 4);
@@ -181,7 +181,7 @@ describe("32 · the phone app reads and acts as the person who signed in", () =>
     it("refuses the switch on a window that holds no business records", async () => {
       const all = await admin.get<{ data: Array<Record<string, unknown>> }>("/sys/windows?limit=1000");
       const own = all.data.data.find((w) => !windows.some((b) => b.id === w.sys_window_id));
-      if (!own) return; // every window of this application holds business records
+      if (!own) return skipped("every window holds business records");
       const answer = await admin.patch(`/sys/windows/${own.sys_window_id}`, { is_mobile: true }, { allowFailure: true });
       expect(answer.status).toBe(400);
     });
@@ -280,10 +280,10 @@ describe("32 · the phone app reads and acts as the person who signed in", () =>
   it("refuses an action button with no version, and one at a stale version", async () => {
     const phone = await delegated(config.admin.email);
     const machine = stateMachines[0];
-    if (!machine) return; // a model with no lifecycle has no button to press
+    if (!machine) return skipped("the model draws no status flow");
     const entity = machine.tableName.replace(/^bus_/, "");
     const row = (await phone.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?limit=1`)).data.data[0];
-    if (!row) return;
+    if (!row) return skipped("no record to press a button on");
     const record = await phone.get<{ version: number }>(`/bus/${entity}/${row.id}`);
     const move = { event: "any" };
     const path = `/bus/${entity}/${row.id}/transition`;

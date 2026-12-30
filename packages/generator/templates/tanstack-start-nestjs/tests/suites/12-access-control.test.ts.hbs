@@ -32,13 +32,15 @@ import {
   HttpClient,
   login,
   modelAllows,
+  proved,
   rbacRules,
   readRestrictedRoutes,
   restrictedAccounts,
+  type RoleAccount,
   roleAccounts,
   rolesFor,
   sameRole,
-  type RoleAccount,
+  skipped,
 } from "../harness/index.ts";
 
 /** Nothing to assert on a model that declares no restrictions. */
@@ -146,11 +148,52 @@ describe("access control — %%rbac, as each role", () => {
 
   // ── Writes, per role, per restricted pair ─────────────────────────────────
   //
-  // Only the refusals are asserted. A *permitted* create needs a payload that
-  // satisfies every rule the model declares for that entity, which is the CRUD
-  // suite's job; what belongs here is that the roles the model excludes are
-  // actually excluded, and that the refusal is a 403 rather than a 400 that
-  // happens to look like one.
+  // A role the model leaves out is refused with 403, on a record that exists. A role it names
+  // is let past that question: an empty create or a write of a record that is not there is
+  // answered with whatever is wrong with *it*, and nothing is changed. That a write by somebody
+  // permitted then succeeds is the CRUD suite's to show.
+
+  const absent = "00000000-0000-4000-8000-000000000000";
+  const attempt = (client: HttpClient, operation: string, route: string, id: string) =>
+    operation === "create"
+      ? client.post(`/bus/${route}`, {}, { allowFailure: true })
+      : operation === "update"
+        ? client.patch(`/bus/${route}/${id}`, {}, { allowFailure: true })
+        : client.delete(`/bus/${route}/${id}`, { allowFailure: true });
+
+  describe("the operations the model restricts", () => {
+    const seen = new Set<string>();
+    for (const rule of rbacRules) {
+      const entity = entities.find((candidate) => candidate.route === rule.route);
+      const key = `${rule.route}.${rule.operation}`;
+      if (!entity || seen.has(key)) continue;
+      seen.add(key);
+
+      it(`${rule.operation} ${rule.route} is for ${(rolesFor(rule.route, rule.operation) ?? []).join(", ")}`, async () => {
+        const wrong: string[] = [];
+        for (const account of roleAccounts) {
+          const client = await clientFor(account);
+          expect(client, `${account.email} signs in`).toBeTruthy();
+          const allowed = account.isAdmin || modelAllows(account, rule.route, rule.operation);
+          const answer =
+            rule.operation === "read"
+              ? await client!.get(`/bus/${rule.route}?limit=1`, { allowFailure: true })
+              : await attempt(
+                  client!,
+                  rule.operation,
+                  rule.route,
+                  allowed ? absent : (sampleIds.get(rule.route) ?? absent)
+                );
+          if ((answer.status === 403) === allowed) wrong.push(`${account.roleName}: ${answer.status}`);
+          if (rule.operation === "create" && answer.ok) {
+            harness.track(rule.route, String((answer.data as { id?: string }).id));
+          }
+        }
+        expect(wrong).toEqual([]);
+        proved(`${entity.name}/role/${rule.operation}`);
+      });
+    }
+  });
 
   describe("writes the model forbids", () => {
     for (const account of restrictedAccounts()) {
@@ -327,7 +370,7 @@ describe("access control — %%rbac, as each role", () => {
     const denial = rbacRules.find(
       (rule) => rule.operation === "read" && restrictedAccounts().some((a) => !modelAllows(a, rule.route, "read"))
     );
-    if (!denial) return;
+    if (!denial) return skipped("every role may read everything");
 
     const account = restrictedAccounts().find((a) => !modelAllows(a, denial.route, "read"));
     const client = await clientFor(account!);

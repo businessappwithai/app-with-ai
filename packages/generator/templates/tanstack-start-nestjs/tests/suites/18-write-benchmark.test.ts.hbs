@@ -21,7 +21,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness, record, timed } from "../harness/index.ts";
+import { entities, firstTextField, harness, record, timed, skipped } from "../harness/index.ts";
 
 /** Writes per entity per phase. Small: this runs for every entity in the model. */
 const REPS = Number(process.env.E2E_WRITE_REPS ?? 5);
@@ -61,7 +61,9 @@ describe("write benchmark", () => {
   for (const entity of entities) {
     describe(entity.name, () => {
       it("insert", async () => {
-        if (!writable.includes(entity)) return;
+        if (!writable.includes(entity)) {
+          return skipped(`${entity.name}: no record could be written while warming up`);
+        }
 
         let created = 0;
         for (let index = 0; index < REPS; index++) {
@@ -84,13 +86,15 @@ describe("write benchmark", () => {
       });
 
       it("update", async () => {
-        if (!writable.includes(entity)) return;
+        if (!writable.includes(entity)) {
+          return skipped(`${entity.name}: no record could be written while warming up`);
+        }
         const text = firstTextField(entity);
-        if (!text) return;
+        if (!text) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
         const seed = await harness.createWithParents(entity);
         const id = seed?.id as string | undefined;
-        if (!id) return;
+        if (!id) return skipped(`${entity.name}: no record to read`);
 
         let updated = 0;
         for (let index = 0; index < REPS; index++) {
@@ -110,7 +114,9 @@ describe("write benchmark", () => {
       });
 
       it("delete", async () => {
-        if (!writable.includes(entity)) return;
+        if (!writable.includes(entity)) {
+          return skipped(`${entity.name}: no record could be written while warming up`);
+        }
 
         const ids: string[] = [];
         for (let index = 0; index < REPS; index++) {
@@ -118,7 +124,7 @@ describe("write benchmark", () => {
           const id = created?.id as string | undefined;
           if (id) ids.push(id);
         }
-        if (ids.length === 0) return;
+        if (ids.length === 0) throw new Error(`${entity.name}: no record was created to delete`);
 
         let removed = 0;
         let refused = 0;
@@ -144,7 +150,7 @@ describe("write benchmark", () => {
   describe("under concurrency", () => {
     it(`sustains ${CONCURRENCY} parallel writers`, async () => {
       const entity = writable[0];
-      if (!entity) return;
+      if (!entity) return skipped("the application has no entity");
 
       const payloads = await Promise.all(
         Array.from({ length: CONCURRENCY }, () => harness.buildValidRecord(entity))
@@ -181,7 +187,7 @@ describe("write benchmark", () => {
 
     it("keeps every concurrent write distinct", async () => {
       const entity = writable[0];
-      if (!entity) return;
+      if (!entity) return skipped("the application has no entity");
 
       const payloads = await Promise.all(
         Array.from({ length: CONCURRENCY }, () => harness.buildValidRecord(entity))
@@ -206,13 +212,13 @@ describe("write benchmark", () => {
 
     it("serialises concurrent updates to one record", async () => {
       const entity = writable[0];
-      if (!entity) return;
+      if (!entity) return skipped("the application has no entity");
       const text = firstTextField(entity);
-      if (!text) return;
+      if (!text) return skipped("no text column a rule leaves alone");
 
       const created = await harness.createWithParents(entity);
       const id = created?.id as string | undefined;
-      if (!id) return;
+      if (!id) return skipped("no record to read");
 
       const responses = await Promise.all(
         Array.from({ length: CONCURRENCY }, (_, index) =>
@@ -231,7 +237,7 @@ describe("write benchmark", () => {
       const after = await harness.client.get<Row>(`/bus/${entity.route}/${id}`, {
         allowFailure: true,
       });
-      if (!after.ok) return;
+      if (!after.ok) throw new Error("the record could not be read back");
 
       // Whoever won, the row is one of the values written — not a blend.
       const value = String(after.data[text.name] ?? "");

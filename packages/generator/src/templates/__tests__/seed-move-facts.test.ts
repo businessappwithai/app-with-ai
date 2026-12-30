@@ -28,7 +28,7 @@ new TemplateLoader(templates);
 
 const context = {
   now: "test",
-  fkOverrides: [],
+  fkTargets: [],
   entities: [
     {
       name: "Opportunity",
@@ -100,7 +100,7 @@ describe("a required <state>_at is the model's own fact", () => {
         { name: "closed_at", columnName: "closed_at", type: "datetime" },
       ],
     };
-    const marked = markMoveFacts({ now: "test", fkOverrides: [], entities: [concern] }, [
+    const marked = markMoveFacts({ now: "test", fkTargets: [], entities: [concern] }, [
       {
         entity: "Concern",
         states: [{ name: "reported" }, { name: "closed" }],

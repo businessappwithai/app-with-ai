@@ -2,9 +2,9 @@
  * Bun E2E Test Generator
  *
  * Emits a self-contained `tests/` project alongside the generated backend and
- * frontend. Everything it writes runs on `bun:test` — the suites drive the
- * application through its HTTP API, which is the surface a Bun test runner can
- * actually reach (there is no browser here).
+ * frontend. Everything it writes runs on `bun:test`: the suites drive the
+ * application through its HTTP API, and `ui/` drives it in a browser with
+ * `Bun.WebView`.
  *
  * Layout produced under <outputDir>/tests:
  *
@@ -13,6 +13,10 @@
  *   suites/00-health…08-users    one file per functional area
  *   suites/03-crud.<entity>      one per entity
  *   suites/05-rules.<entity>     one per entity
+ *   suites/35-status-flow.<entity>  one per entity with a status flow
+ *   suites/36-workflows.<entity>    one per entity with workflows or hooks
+ *   suites/99-coverage           everything the model declares was tested, or why not
+ *   ui/                          the same application in a browser
  */
 
 import { existsSync, promises as fs } from "node:fs";
@@ -24,7 +28,12 @@ import type {
   EntityEnum,
   Relationship,
 } from "@appwithai/core/types";
-import { declaredEntityNames, entityToBusEntity } from "@appwithai/core/types";
+import {
+  attributeReferenceId,
+  declaredEntityNames,
+  entityToBusEntity,
+  ReferenceType,
+} from "@appwithai/core/types";
 import type { CompiledHook } from "../../hooks";
 import type { CompiledRbac } from "../../rbac";
 import { deriveAccess } from "../../rbac/roles";
@@ -34,7 +43,11 @@ import { normalizeEvent, stateFieldOf } from "../../../../../common/language/sta
 import type { CompiledRule } from "../../rules";
 import type { CompiledWorkflow } from "../../workflows";
 import type { CompiledSaga } from "../../workflows/steps";
+import type { CompiledTrigger } from "../../triggers";
 import { BaseGenerator } from "../base.generator";
+import { foreignKeyTargets } from "../foreign-key-targets";
+import { buildFkConstraints } from "../tanstack-start-nestjs/fk-constraints";
+import { type CoverageField, coveragePlan } from "./coverage-plan";
 
 function resolveTemplateDir(subpath: string): string {
   const cwd = process.cwd();
@@ -83,6 +96,8 @@ export interface BunE2ETestGeneratorOptions {
   compiledSagas?: CompiledSaga[];
   /** The `%%hook` handlers: suite 36 makes the write each is bound to and looks for its run. */
   compiledHooks?: CompiledHook[];
+  /** The `%%trigger` schedules and webhooks: suite 25 fires each one. */
+  compiledTriggers?: CompiledTrigger[];
   /**
    * What `%%rbac` compiled to, and — through `deriveAccess` — the accounts the
    * application seeds for the roles it names.
@@ -125,6 +140,8 @@ export interface BunE2ETestGeneratorOptions {
   headless?: boolean;
   /** Generated with the phone app: suite 32 signs in as its server does. */
   mobile?: boolean;
+  /** Generated with the chat assistant: suite 01b signs in to it. */
+  chat?: boolean;
   /** The administrator address the bootstrap creates. */
   adminEmail?: string;
 }
@@ -146,9 +163,18 @@ const HARNESS_FILES = [
   // The Enterprise Reporting platform: its sign-in, its envelopes, and the pack
   // the seeder loaded into it, read off disk.
   "reporting.ts",
+  "products.ts",
   "factory.ts",
   "rules.ts",
   "workflows.ts",
+  // The checklist of what the model declares, and what the suites report against it.
+  "plan.ts",
+  "coverage.ts",
+  // The bodies of the per-entity suites: 03 (every column), 05 (the model's own rules), 35, 36.
+  "columns.ts",
+  "model-rules.ts",
+  "status-flow.ts",
+  "model-workflow.ts",
   // Walking a record through its status flow, and finding values the model's conditions accept.
   "flows.ts",
   "manifest.ts",
@@ -167,10 +193,17 @@ const HARNESS_FILES = [
  */
 const STATIC_HARNESS_FILES = ["testing.ts", "runtime.ts", "sleep.ts"];
 
+/** What `writePerEntitySuites` writes, and the two suites it replaced. */
+const PER_ENTITY_SUITE =
+  /^(03-crud|05-rules|35-status-flow|36-workflows)\..+\.test\.ts$|^(35-status-flows-complete|36-model-workflows)\.test\.ts$/;
+
 /** Suites that are generated once, not per entity. Order matters. */
 const SHARED_SUITES = [
   "00-health.test.ts",
   "01-auth.test.ts",
+  // Every product of this project answers and takes a sign-in: the application through its
+  // front end, the reports, the chat assistant and the phone app.
+  "01b-applications.test.ts",
   "02-dictionary.test.ts",
   // The window/tab/field layout every screen is drawn from, and the references
   // every lookup and dropdown is fed by. Split from 02 because a broken layout
@@ -232,14 +265,16 @@ const SHARED_SUITES = [
   "33-i18n.test.ts",
   // Send to another person with a note, and the Pending list it lands in.
   "34-record-sends.test.ts",
-  // Every arrow of every status flow pressed, by every role, and every arrow that is not drawn.
-  "35-status-flows-complete.test.ts",
-  // Every workflow and hook of the model, started on its own entity, and what it did.
-  "36-model-workflows.test.ts",
+  // %%field … display: | readonly: | mandatory:, both sides of each condition.
+  "24-field-logic.test.ts",
+  // Every %%trigger: a signed webhook runs its handler, a schedule fires once.
+  "25-triggers.test.ts",
   // Last, so they measure the fullest the tables will be this run.
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts",
+  // Everything the model declares was proved by a suite above, or the run says why not.
+  "99-coverage.test.ts",
 ];
 
 /** Written only with `--with-headless` and a reporting pack: the platform's MCP server. */
@@ -260,13 +295,19 @@ const ROOT_FILES = [
   "cleanup.ts",
   // The `e2e` compose service builds this: `docker compose run --rm e2e`.
   "Dockerfile",
-  // The browser layer's image: Chromium + Playwright. `docker compose run --rm e2e-ui`.
+  // The browser layer's image: Bun and Chromium. `docker compose run --rm e2e-ui`.
   "Dockerfile.ui",
   ".dockerignore",
 ];
 
-/** The browser layer: Playwright specs and the helpers they share. */
-const UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
+/** The browser layer: `bun test` files that drive Chromium through Bun.WebView. */
+const UI_FILES = [
+  "page.ts",
+  "testing.ts",
+  "application.test.ts",
+  "entities.test.ts",
+  "reporting.test.ts",
+];
 
 /**
  * The limits that have to grow with the model.
@@ -299,6 +340,40 @@ function decisionRows(rule: CompiledRule): Array<Record<string, string>> {
   }
 }
 
+/** An action of a model's rule, as the suites set it off. */
+type ModelAction = {
+  /** Its place among the rule's actions, from 1. */
+  number: number;
+  rule: string;
+  tableName: string;
+  operation: string;
+  type: string;
+  when: string;
+  message: string;
+  field: string;
+  value: string;
+  workflow: string;
+};
+
+/** What the runtime does something with: the rows of a table made of `%%action` lines. */
+function actionRows(rule: CompiledRule): Array<Record<string, string>> {
+  return decisionRows(rule).filter((row) =>
+    ["'prevent'", "'transform'", "'trigger-workflow'"].includes(row.o1 ?? "")
+  );
+}
+
+/** Columns the application fills. Mirrors SERVER_MANAGED_FIELDS in `harness/entities.ts`. */
+const SERVER_MANAGED = new Set([
+  "id",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "created_by",
+  "updated_by",
+  "version",
+  "doc_status",
+]);
+
 /** The text inside a cell's quotes, as `zenLiteral` wrote it. */
 function literal(cell: string | undefined): string {
   const text = (cell ?? "").trim();
@@ -307,6 +382,23 @@ function literal(cell: string | undefined): string {
 
 /** Files made executable after writing. */
 const EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
+
+/** Is there anything in the graph to run? A drawn flowchart compiles to nodes that hold only their labels. */
+function graphDecides(jdmContent: string): boolean {
+  const { nodes } = JSON.parse(jdmContent) as {
+    nodes: Array<{ type: string; content?: Record<string, unknown> | string }>;
+  };
+  return nodes.some(({ content }) => {
+    if (!content || typeof content === "string") return Boolean(content);
+    const { source, rules, expressions, statements } = content;
+    return (
+      Boolean(source) ||
+      [rules, expressions].some((list) => Array.isArray(list) && list.length > 0) ||
+      (Array.isArray(statements) &&
+        statements.some((each: { condition?: string }) => each.condition))
+    );
+  });
+}
 
 export class BunE2ETestGenerator extends BaseGenerator {
   private readonly options: BunE2ETestGeneratorOptions;
@@ -337,9 +429,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
     await this.writeSharedSuites(testsDir, context);
     await this.writePerEntitySuites(testsDir, busEntities, context);
 
-    const perEntity = busEntities.length * 2;
+    const suites = (await fs.readdir(path.join(testsDir, "suites"))).length;
     console.log(
-      `   ✓ tests/ — ${SHARED_SUITES.length + perEntity} suites, ` +
+      `   ✓ tests/ — ${suites} suites, ` +
         `${HARNESS_FILES.length + STATIC_HARNESS_FILES.length} harness modules`
     );
   }
@@ -451,31 +543,55 @@ export class BunE2ETestGenerator extends BaseGenerator {
    * invent. Rows that are not a refusal, and rules whose JSON cannot be read,
    * contribute nothing.
    */
-  private refusals(): Array<{ tableName: string; when: string }> {
+  private refusals(): Array<{ tableName: string; operation: string; when: string }> {
     return (this.options.compiledRules ?? []).flatMap((rule) =>
       decisionRows(rule)
         .filter((row) => row.o1 === "'prevent'")
-        .map((row) => ({ tableName: rule.tableName, when: (row.i1 ?? "").trim() }))
+        .map((row) => ({
+          tableName: rule.tableName,
+          operation: rule.operation,
+          when: (row.i1 ?? "").trim(),
+        }))
         .filter(({ when }) => when && when !== "true")
     );
   }
 
-  /** Every `validation-error` and `transform` of the model's rules, for suite 36 to set off. */
-  private modelActions(): Array<Record<string, string>> {
+  /** Every action of the model's rules, for the rules and workflow suites to set off. */
+  private modelActions(): ModelAction[] {
     return (this.options.compiledRules ?? []).flatMap((rule) =>
-      decisionRows(rule)
-        .filter((row) => row.o1 === "'prevent'" || row.o1 === "'transform'")
-        .map((row) => ({
-          rule: rule.name,
-          tableName: rule.tableName,
-          operation: rule.operation,
-          type: literal(row.o1),
-          when: (row.i1 ?? "").trim() || "true",
-          message: literal(row.o2),
-          field: literal(row.o5),
-          value: literal(row.o6),
-        }))
+      actionRows(rule).map((row, index) => ({
+        number: index + 1,
+        rule: rule.name,
+        tableName: rule.tableName,
+        operation: rule.operation,
+        type: literal(row.o1),
+        when: (row.i1 ?? "").trim() || "true",
+        message: literal(row.o2),
+        field: literal(row.o5),
+        value: literal(row.o6),
+        workflow: literal(row.o4),
+      }))
     );
+  }
+
+  /**
+   * The rules that are a graph rather than a list of actions: a `%%jdm-graph`, or a
+   * flowchart with no `%%action`, which compiles to a graph that decides nothing.
+   */
+  private modelGraphs(): Array<{
+    rule: string;
+    tableName: string;
+    operation: string;
+    decides: boolean;
+  }> {
+    return (this.options.compiledRules ?? [])
+      .filter((rule) => actionRows(rule).length === 0)
+      .map((rule) => ({
+        rule: rule.name,
+        tableName: rule.tableName,
+        operation: rule.operation,
+        decides: graphDecides(rule.jdmContent),
+      }));
   }
 
   /**
@@ -504,7 +620,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
     entities = this.withCopiedIntoUnique(
       this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities)))
     );
-    return {
+    const context = {
       project: {
         name: this.options.projectName,
         version: this.options.projectVersion,
@@ -522,7 +638,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
       },
       entities,
       relationships,
-      fkOverrides: this.buildFkOverrides(entities, relationships),
+      fkTargets: foreignKeyTargets(entities, relationships),
       modelEnums: this.options.modelEnums ?? [],
       modelReports: (this.options.compiledReports ?? []).map((report) => ({
         name: report.name,
@@ -535,15 +651,74 @@ export class BunE2ETestGenerator extends BaseGenerator {
       refusals: this.refusals(),
       transforms: this.transforms(),
       modelActions: this.modelActions(),
+      modelGraphs: this.modelGraphs(),
+      modelTriggers: this.modelTriggers(entities),
+      foreignKeys: buildFkConstraints(entities, relationships).map(
+        ({ childTable, column, parentTable, onDelete }) => ({
+          childTable,
+          column,
+          parentTable,
+          onDelete,
+        })
+      ),
       stateMachines: this.stateMachines(entities),
       modelWorkflows: this.modelWorkflows(entities),
       modelHooks: this.modelHooks(entities),
       moveGrants: this.moveGrants(entities),
       hasReporting: this.options.reportingPack !== undefined,
+      hasChat: this.options.chat === true,
+      hasMobile: this.options.mobile === true,
       hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
       now: new Date().toISOString(),
     };
+    return { ...context, coveragePlan: this.coveragePlan(context) };
+  }
+
+  /** The checklist suite 99 holds the run to, from the same facts the suites read. */
+  private coveragePlan(context: {
+    entities: BusEntity[];
+    modelReports: Array<{ name: string; entity: string }>;
+    stateMachines: Array<Record<string, unknown>>;
+    [key: string]: unknown;
+  }) {
+    const stateFields = new Set(
+      context.stateMachines.map((machine) => `${machine.tableName}.${machine.statusField}`)
+    );
+    return coveragePlan({
+      entities: context.entities.map((entity) => {
+        const { tab, computedFields, uniqueTogether } = entity as BusEntity & {
+          tab?: { readOnly?: boolean; insert?: boolean };
+          computedFields?: Array<{ name: string }>;
+          uniqueTogether?: string[][];
+        };
+        return {
+          name: entity.name,
+          tableName: entity.tableName,
+          locked: Boolean(tab?.readOnly) || tab?.insert === false,
+          fields: (
+            (entity.attributes ?? []) as unknown as Array<CoverageField & { columnName?: string }>
+          )
+            .map((attribute) => ({ ...attribute, name: attribute.columnName ?? attribute.name }))
+            .filter(
+              ({ name }) =>
+                !SERVER_MANAGED.has(name) && !stateFields.has(`${entity.tableName}.${name}`)
+            ),
+          computed: (computedFields ?? []).map((field) => field.name),
+          uniqueTogether: uniqueTogether ?? [],
+        };
+      }),
+      foreignKeys: context.foreignKeys as Parameters<typeof coveragePlan>[0]["foreignKeys"],
+      actions: context.modelActions as ModelAction[],
+      graphs: context.modelGraphs as Parameters<typeof coveragePlan>[0]["graphs"],
+      workflows: context.modelWorkflows as Parameters<typeof coveragePlan>[0]["workflows"],
+      hooks: context.modelHooks as Parameters<typeof coveragePlan>[0]["hooks"],
+      machines: context.stateMachines as unknown as Parameters<typeof coveragePlan>[0]["machines"],
+      access: context.rbacRules as Parameters<typeof coveragePlan>[0]["access"],
+      moves: context.moveGrants as Parameters<typeof coveragePlan>[0]["moves"],
+      triggers: context.modelTriggers as Parameters<typeof coveragePlan>[0]["triggers"],
+      reports: context.modelReports,
+    });
   }
 
   /**
@@ -599,107 +774,6 @@ export class BunE2ETestGenerator extends BaseGenerator {
     }));
 
     return { rbacRules, roleAccounts };
-  }
-
-  private buildFkOverrides(
-    busEntities: BusEntity[],
-    relationships: Relationship[]
-  ): Array<{ column: string; table: string }> {
-    const tableSet = new Set(busEntities.map((e) => e.tableName));
-    const entityToTable = new Map(
-      busEntities.map((e) => [(e.originalName || e.name).toLowerCase(), e.tableName])
-    );
-
-    const overrides: Array<{ column: string; table: string }> = [];
-    const seen = new Set<string>();
-
-    for (const entity of busEntities) {
-      const entityName = (entity.originalName || entity.name).toLowerCase();
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      const parentRels = relationships.filter((r) => r.targetEntity.toLowerCase() === entityName);
-
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col)) continue;
-        const base = col.replace(/_id$/, "");
-        if (tableSet.has(`bus_${base}`)) continue;
-
-        for (const rel of parentRels) {
-          const srcTable = entityToTable.get(rel.sourceEntity.toLowerCase());
-          if (!srcTable) continue;
-          const srcBase = srcTable.replace(/^bus_/, "");
-          if (base === srcBase) continue;
-          const alreadyResolved = fkAttrs.some((a) => {
-            const b = (a.columnName || a.name).replace(/_id$/, "");
-            return b === srcBase;
-          });
-          if (alreadyResolved) continue;
-          overrides.push({ column: col, table: srcTable });
-          seen.add(col);
-          break;
-        }
-      }
-    }
-
-    /*
-     * The table a role-named column points at, or null when the model has no
-     * person entity at all.
-     *
-     * It used to fall back to the literal string "bus_user" when none of the
-     * three existed, which aliased `author_id` to a table that is not in the
-     * schema: the lookup had no table to search, the reference degraded to a
-     * box asking for a uuid, and every create that needed the foreign key was
-     * refused. A model with an `Author` entity and no `User` one — the smallest
-     * blog there is — produced an application whose Post could not be written.
-     */
-    const personTable = tableSet.has("bus_user")
-      ? "bus_user"
-      : tableSet.has("bus_staff")
-        ? "bus_staff"
-        : tableSet.has("bus_employee")
-          ? "bus_employee"
-          : null;
-
-    const personRoleColumns = [
-      "pi_id",
-      "lab_manager_id",
-      "assigned_to",
-      "owner_id",
-      "author_id",
-      "manager_id",
-      "user_id",
-      "created_by_user",
-      "remediation_owner",
-      "remediation_owner_id",
-    ];
-    /*
-     * A role-named column is a *guess* — `owner_id` usually means a person —
-     * and it loses to the naming convention. `author_id` in a model that
-     * declares an `Author` entity resolves to `bus_author` by the ordinary
-     * rule, and overriding that with the guess sends the reference somewhere
-     * the model never pointed it.
-     */
-    for (const col of personRoleColumns) {
-      if (seen.has(col)) continue;
-      if (!personTable) continue;
-      if (tableSet.has(`bus_${col.replace(/_id$/, "")}`)) continue;
-      overrides.push({ column: col, table: personTable });
-      seen.add(col);
-    }
-
-    for (const entity of busEntities) {
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col)) continue;
-        if (personTable && (col.endsWith("_by_id") || col.endsWith("_by"))) {
-          overrides.push({ column: col, table: personTable });
-          seen.add(col);
-        }
-      }
-    }
-
-    return overrides;
   }
 
   /**
@@ -863,6 +937,24 @@ export class BunE2ETestGenerator extends BaseGenerator {
     });
   }
 
+  /** Every `%%trigger`, under the entity as the ERD spells it. */
+  private modelTriggers(entities: BusEntity[]): Array<Record<string, string>> {
+    const tableOf = this.tableResolver(entities);
+    const sagas = this.options.compiledSagas ?? [];
+    return (this.options.compiledTriggers ?? []).map((trigger) => {
+      const tableName = tableOf(trigger.entity) ?? "";
+      return {
+        key: trigger.key,
+        kind: trigger.kind,
+        spec: trigger.spec,
+        handler: trigger.handler,
+        entity: entities.find((entity) => entity.tableName === tableName)?.name ?? trigger.entity,
+        // The handler's stub starts the workflow of its own name, when the model has one.
+        workflow: sagas.some((saga) => saga.name === trigger.handler) ? trigger.handler : "",
+      };
+    });
+  }
+
   /** The moves `%%rbac role:… on <Entity>.<event>` gives to roles, one row per drawn edge. */
   private moveGrants(entities: BusEntity[]): Array<Record<string, unknown>> {
     const tables = new Set(entities.map((entity) => entity.tableName));
@@ -905,6 +997,12 @@ export class BunE2ETestGenerator extends BaseGenerator {
     for (const file of HARNESS_FILES) {
       const content = await this.renderTemplate(`harness/${file}.hbs`, context);
       await fs.writeFile(path.join(testsDir, "harness", file), content);
+    }
+
+    // The language's own reading of a schedule and of a field's logic, as the application carries it.
+    for (const file of ["cron.ts", "field-logic.ts"]) {
+      const source = path.join(this.templateDir, "../../common", file);
+      await fs.copyFile(source, path.join(testsDir, "harness", file));
     }
 
     for (const file of STATIC_HARNESS_FILES) {
@@ -963,6 +1061,18 @@ export class BunE2ETestGenerator extends BaseGenerator {
     entities: BusEntity[],
     context: Record<string, unknown>
   ): Promise<void> {
+    // An entity, a flow or a workflow that has left the model takes its suites with it, and so
+    // do the two suites that held every flow and every workflow before these were per entity.
+    const suitesDir = path.join(testsDir, "suites");
+    for (const name of await fs.readdir(suitesDir)) {
+      if (PER_ENTITY_SUITE.test(name)) await fs.rm(path.join(suitesDir, name));
+    }
+
+    const tables = (list: unknown) =>
+      new Set((list as Array<{ tableName: string }>).map((item) => item.tableName));
+    const flows = tables(context.stateMachines);
+    const workflows = new Set([...tables(context.modelWorkflows), ...tables(context.modelHooks)]);
+
     for (const entity of entities) {
       const slug = entity.tableName.replace(/^bus_/, "").replace(/[^a-z0-9]+/gi, "-");
       const entityContext = { ...context, entity };
@@ -981,6 +1091,15 @@ export class BunE2ETestGenerator extends BaseGenerator {
 
       const rules = await this.renderTemplate("suites/rules-entity.test.ts.hbs", entityContext);
       await fs.writeFile(path.join(testsDir, "suites", `05-rules.${slug}.test.ts`), rules);
+
+      for (const [name, template, wanted] of [
+        ["35-status-flow", "status-flow-entity", flows],
+        ["36-workflows", "workflows-entity", workflows],
+      ] as const) {
+        if (!wanted.has(entity.tableName)) continue;
+        const text = await this.renderTemplate(`suites/${template}.test.ts.hbs`, entityContext);
+        await fs.writeFile(path.join(suitesDir, `${name}.${slug}.test.ts`), text);
+      }
     }
   }
 }
@@ -1008,20 +1127,39 @@ function createdFields(fields: string | undefined): Record<string, unknown> {
  * a suite that edits `PATIENT.medical_record_number` failed every update of a
  * patient. Rule ceilings are merged on top in `withValueCeilings`.
  */
+const FORMATS: Record<number, string> = {
+  [ReferenceType.EMAIL]: "email",
+  [ReferenceType.PHONE]: "phone",
+  [ReferenceType.URL]: "url",
+  [ReferenceType.COLOR]: "color",
+};
+
 function withDeclaredBounds(busEntity: BusEntity, entity: Entity): BusEntity {
-  const bounds = new Map<string, { minValue?: number; maxValue?: number; updatable?: false }>();
+  const bounds = new Map<string, Record<string, unknown>>();
   for (const attribute of entity.attributes ?? []) {
-    const props = attribute.fieldProperties;
-    if (!props) continue;
+    const props = attribute.fieldProperties ?? {};
+    const logic = {
+      ...(attribute.displayLogic ? { display: attribute.displayLogic } : {}),
+      ...(attribute.readOnlyLogic ? { readonly: attribute.readOnlyLogic } : {}),
+      ...(attribute.mandatoryLogic ? { mandatory: attribute.mandatoryLogic } : {}),
+    };
     const min = typeof props.min === "number" ? props.min : undefined;
     const max = typeof props.max === "number" ? props.max : undefined;
     const fixed = props.updatable === false;
-    if (min === undefined && max === undefined && !fixed) continue;
-    bounds.set(attribute.name, {
+    const ruled = Object.keys(logic).length > 0;
+    const noInput = props.active === false || props.heading === true;
+    const format = FORMATS[attributeReferenceId(attribute, entity.primaryKey)];
+    const found = {
       ...(min === undefined ? {} : { minValue: min }),
       ...(max === undefined ? {} : { maxValue: max }),
+      ...(min === undefined && max === undefined ? {} : { bounds: { min, max } }),
       ...(fixed ? { updatable: false as const } : {}),
-    });
+      ...(ruled ? { logic } : {}),
+      ...(noInput ? { noInput: true as const } : {}),
+      ...(props.default === undefined ? {} : { hasDefault: true as const }),
+      ...(format ? { format } : {}),
+    };
+    if (Object.keys(found).length > 0) bounds.set(attribute.name, found);
   }
   if (bounds.size === 0) return busEntity;
   return {

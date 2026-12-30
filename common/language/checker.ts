@@ -39,6 +39,7 @@ import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
 import { parseCron } from "./cron";
+import { foreignKeyTargets, isPersonRoleColumn } from "./foreign-keys";
 import { iconId, iconLabel, isKnownIcon, nearestIcon, suggestIcon } from "./icons";
 import { parseLogic } from "./field-logic";
 import {
@@ -288,10 +289,6 @@ class SourceIndex {
 // ---------------------------------------------------------------------------
 
 /**
- * FK column names that carry no suffix but still name a person by role.
- * Mirrors `foreignKeys.personRoleColumns.names` in appwithai-language.json.
- */
-/**
  * Column names the generator and the state machines both treat as the record's
  * lifecycle. A `kind: state` workflow tracks one of these (EML500), and the
  * Application Dictionary gives it a List reference only when a %%field binds it
@@ -399,32 +396,6 @@ function sagaPropsFromAutomation(
 
 /** Pages the generated frontend owns, by route name. An entity may not take one. */
 const RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
-
-const PERSON_ROLE_COLUMN_NAMES = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id",
-]);
-
-/**
- * Whether an FK column names a person by the role they played rather than by
- * entity — `reported_by_id`, `pi_id`, `assigned_to`. These resolve to the user
- * entity, not to a table derived from the column name: there is no
- * `bus_reported_by`.
- */
-export function isPersonRoleColumn(columnName: string): boolean {
-  return (
-    columnName.endsWith("_by") ||
-    columnName.endsWith("_by_id") ||
-    PERSON_ROLE_COLUMN_NAMES.has(columnName)
-  );
-}
 
 /** A literal for use inside a constructed RegExp. */
 function escapeRe(literal: string): string {
@@ -692,6 +663,17 @@ class CheckEngine {
     const base = fkAttr.slice(0, -3); // strip _id
     return base.replace(/(^|_)([a-z])/g, (_, _sep, ch) => ch.toUpperCase());
   }
+
+  /** The entity a foreign key points at, by its name or by the lines the model draws. */
+  private targetOf(entity: EmlEntity, column: string): string {
+    this.targets ??= foreignKeyTargets(
+      this.model.entities,
+      this.model.relationships.map((line) => ({ parent: line.source, child: line.target }))
+    );
+    return this.targets.get(entity.name)?.get(column) ?? this.fkToEntityName(column);
+  }
+
+  private targets?: Map<string, Map<string, string>>;
 
   private personEntity(): string {
     const names = new Set(this.model.entities.map((e) => e.name));
@@ -2024,7 +2006,7 @@ class CheckEngine {
     const pointsAt = (entity: EmlEntity | undefined, column: string): string | undefined => {
       const attribute = entity?.attributes.find((candidate) => candidate.name === column);
       if (!attribute?.isForeignKey || !column.endsWith("_id")) return undefined;
-      return declared.get(key(this.fkToEntityName(column)))?.name;
+      return declared.get(key(this.targetOf(entity as EmlEntity, column)))?.name;
     };
     for (const { what, line, trigger, entity, column, value } of this.fixedWrites) {
       const target = declared.get(key(entity));
@@ -6321,44 +6303,16 @@ class CheckEngine {
     }
 
     // EML502: FK attributes — verify a relationship exists between this entity and the referenced entity
-    const declaredNames = new Set(this.model.entities.map((candidate) => candidate.name));
     for (const entity of this.model.entities) {
-      /*
-       * Parents this entity declares an edge to, minus the ones another foreign
-       * key already accounts for by name. The generator resolves an unnamed
-       * key through exactly this list — see `buildFkOverrides` — so a column
-       * the compiler resolves must not be reported here as resolving to
-       * nothing. `ImagingReport.radiologist_id` derives a `Radiologist` nobody
-       * declared, and the model plainly says `Doctor ||--o{ ImagingReport`;
-       * the compiler wins, and the definition is the bug.
-       */
-      const claimed = new Set(
-        entity.attributes
-          .filter((candidate) => candidate.isForeignKey && candidate.name.endsWith("_id"))
-          .map((candidate) => this.fkToEntityName(candidate.name))
-          .filter((name) => declaredNames.has(name))
-      );
-      const spareParents = this.model.relationships
-        .filter((r) => r.target === entity.name && r.source !== entity.name)
-        .map((r) => r.source)
-        .filter((name) => declaredNames.has(name) && !claimed.has(name));
-
       for (const attr of entity.attributes) {
         if (attr.isForeignKey && attr.name.endsWith("_id")) {
-          // Derive the expected parent entity name from the FK attribute name
-          const parentEntityName = this.fkToEntityName(attr.name);
+          const parentEntityName = this.targetOf(entity, attr.name);
           const hasRelationship = this.model.relationships.some(
             (r) =>
               (r.source === entity.name || r.target === entity.name) &&
               (r.source === parentEntityName || r.target === parentEntityName)
           );
-          // A name that resolves to nothing, on an entity with a spare declared
-          // parent, is the case the generator overrides rather than drops.
-          const resolvedByRelationship =
-            !declaredNames.has(parentEntityName) && spareParents.length > 0;
-          if (resolvedByRelationship) spareParents.shift();
-
-          if (!hasRelationship && !resolvedByRelationship) {
+          if (!hasRelationship) {
             this.info(
               "EML502",
               `FK attribute "${entity.name}.${attr.name}" has no relationship to "${parentEntityName}".`,

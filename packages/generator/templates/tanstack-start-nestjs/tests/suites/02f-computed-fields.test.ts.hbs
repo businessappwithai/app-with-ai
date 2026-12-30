@@ -22,7 +22,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, harness } from "../harness/index.ts";
+import { entities, harness, proved, skipped } from "../harness/index.ts";
 
 interface MetaColumn {
   column_name: string;
@@ -80,7 +80,7 @@ describe("computed fields", () => {
 
       it("saves a write that carries computed values, without them", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return; // the model's own rules may refuse a create here
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
         for (const field of computed) {
           expect(created[field.name], `${field.name} is not in a created record`).toBeUndefined();
         }
@@ -95,11 +95,12 @@ describe("computed fields", () => {
         // never happen is a failure naming a column that does not exist.
         if (!saved.ok) {
           expect(JSON.stringify(saved.data)).not.toMatch(/column .* does not exist/);
-          return;
+          return skipped(`${entity.name}: the model's rules refuse the edit`);
         }
         const stored = await harness.client.get<Row>(`/bus/${entity.route}/${created.id}`);
         for (const field of computed) {
           expect(stored.data[field.name], `${field.name} is not stored`).toBeUndefined();
+          proved(`${entity.name}/column/${field.name} computed`);
         }
       });
 

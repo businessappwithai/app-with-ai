@@ -24,7 +24,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { harness, HttpClient, modelReports } from "../harness/index.ts";
+import { harness, HttpClient, modelReports, proved } from "../harness/index.ts";
 
 /** A row of `sys_report` as the list endpoint serves it — no SQL. */
 interface ServedReport {
@@ -69,23 +69,20 @@ describe("reports", () => {
     await harness.teardown();
   });
 
-  it("offers every report the model declares", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("offers every report the model declares", async () => {
     const missing = modelReports
       .map((report) => report.name)
       .filter((name) => !byName.has(name));
     expect(missing).toEqual([]);
   });
 
-  it("offers no report the model does not declare", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("offers no report the model does not declare", async () => {
     const declared = new Set(modelReports.map((report) => report.name));
     const extra = served.map((report) => report.name).filter((name) => !declared.has(name));
     expect(extra).toEqual([]);
   });
 
-  it("keeps each report's title and entity", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("keeps each report's title and entity", async () => {
     const drifted: string[] = [];
     for (const report of modelReports) {
       const row = byName.get(report.name);
@@ -105,8 +102,7 @@ describe("reports", () => {
    * refuses that at authoring time (`EML295`); this asserts the pair survived
    * compilation and seeding, which is the half the checker cannot see.
    */
-  it("carries both axes for every report drawn as a chart", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("carries both axes for every report drawn as a chart", async () => {
     const broken: string[] = [];
     for (const report of modelReports) {
       if (!report.chart) continue;
@@ -133,8 +129,7 @@ describe("reports", () => {
    * database), and asserting on row counts would make the suite depend on
    * which sample rows the faker seed happened to write.
    */
-  it("runs every declared report against the real schema", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("runs every declared report against the real schema", async () => {
     const failures: string[] = [];
 
     for (const report of modelReports) {
@@ -160,7 +155,9 @@ describe("reports", () => {
       // otherwise would fail on a question this data has no answer to.
       if (result.rowCount > 0 && (!Array.isArray(result.columns) || result.columns.length === 0)) {
         failures.push(`${report.name}: returned ${result.rowCount} rows and no columns`);
+        continue;
       }
+      proved(`${report.entity || "Reports"}/report/${report.name}`);
     }
 
     expect(failures).toEqual([]);
@@ -176,8 +173,7 @@ describe("reports", () => {
    * row, so an empty result names no columns and a missing axis cannot be
    * distinguished from no data.
    */
-  it("returns the columns each chart says it plots", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("returns the columns each chart says it plots", async () => {
     const missing: string[] = [];
     let checked = 0;
     let empty = 0;
@@ -211,8 +207,7 @@ describe("reports", () => {
     expect(missing).toEqual([]);
   });
 
-  it("refuses a report nobody declared", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("refuses a report nobody declared", async () => {
     const response = await harness.client.get(
       "/sys/reports/no-such-report-{{project.id}}/run",
       { allowFailure: true }
@@ -221,10 +216,9 @@ describe("reports", () => {
     expect(response.status).toBeLessThan(500);
   });
 
-  it("does not serve a report's SQL to a caller", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("does not serve a report's SQL to a caller", async () => {
     const first = modelReports[0];
-    if (!first || !byName.has(first.name)) return;
+    if (!first || !byName.has(first.name)) throw new Error("the first report is not served");
     const response = await harness.client.get<Record<string, unknown>>(
       `/sys/reports/${encodeURIComponent(first.name)}`
     );
@@ -233,8 +227,7 @@ describe("reports", () => {
     expect(response.data.sql).toBeUndefined();
   });
 
-  it("needs a session", async () => {
-    if (!hasReports) return;
+  it.skipIf(!hasReports)("needs a session", async () => {
     // A fresh client rather than a header on the authenticated one: the cookie
     // jar lives on the client, so clearing a header would not remove it.
     const anonymous = new HttpClient();

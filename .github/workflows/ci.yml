@@ -769,3 +769,67 @@ jobs:
           echo "::group::backend.log (last 200 lines)"
           tail -n 200 "$LOG"
           echo "::endgroup::"
+
+  generated-app-tests:
+    name: Generate every behaviour and test it
+    # What a person gets from `generate --run-tests`: the generator writes the application, starts
+    # all of it (API, web, reports, chat, phone) and runs the tests it wrote from the model. The
+    # fixture is the model that uses every directive with behaviour, so nothing the language can
+    # say goes untested. The job above builds a larger model and tests its API.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: generated
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      APP_DIR: generated-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install
+        run: |
+          bun install --frozen-lockfile
+          bun run build:core
+          bun run build:generator
+
+      - name: The browser the tests drive
+        run: |
+          bunx --bun playwright install --with-deps chromium
+          echo "BUN_CHROME_PATH=$(bun -e 'console.log(require("playwright").chromium.executablePath())')" >> "$GITHUB_ENV"
+
+      - name: Generate it, start all of it and test it
+        run: |
+          bun packages/generator/src/cli/generate.ts generate \
+            --input tests/test-data/dance-studio-workflows.eml.mmd \
+            --output "$APP_DIR" --name ci-behaviour --force --with-chat \
+            --database-url postgresql://app:app@127.0.0.1:5432/generated \
+            --records-per-entity 25 --run-tests
+
+      - name: The reports and logs, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-app-tests
+          path: |
+            generated-app/test-results
+            generated-app/.*.log
+          include-hidden-files: true
+          if-no-files-found: ignore

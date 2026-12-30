@@ -1,15 +1,16 @@
-# The browser layer of the end-to-end suite: Chromium, Playwright and the specs.
+# The browser layer of the end-to-end suite: `bun test`, and a Chromium for Bun.WebView to drive.
 #
-# `docker compose run --rm e2e-ui` builds this and drives the front end and the
-# reporting platform in a real browser over the compose network. The Debian
-# image, not -alpine: Playwright's Chromium needs glibc.
+# `docker compose run --rm e2e-ui` builds this and uses the front end and the reporting platform
+# the way a person does, over the compose network. The Debian image, not -alpine: its Chromium is
+# the one Bun's WebView is tested with.
 FROM oven/bun:1.5.0
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium fonts-liberation \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/tests
 COPY package.json ./
-# Playwright installs the Chromium its own version was tested with, and the
-# system libraries that needs.
-RUN bun install && bunx --bun playwright install --with-deps chromium
+RUN bun install
 COPY . .
-ENV E2E_ATTACH=1
+ENV E2E_ATTACH=1 BUN_CHROME_PATH=/usr/bin/chromium
 ENTRYPOINT ["bun", "run"]
 CMD ["test:ui"]

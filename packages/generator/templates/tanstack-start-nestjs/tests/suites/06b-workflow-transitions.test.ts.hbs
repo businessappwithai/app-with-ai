@@ -38,10 +38,11 @@ import {
   getEntity,
   harness,
   illegalTargetFrom,
+  skipped,
+  type StateMachine,
   stateMachines,
   statesOf,
   successorsOf,
-  type StateMachine,
 } from "../harness/index.ts";
 
 interface TransitionRow {
@@ -117,10 +118,7 @@ describe("state machines", () => {
   // A model with no state diagrams is legitimate; the suite then has nothing
   // to assert and says so rather than passing silently on an empty loop.
   it("has a state machine to drive, or declares none", () => {
-    if (stateMachines.length === 0) {
-      console.log("  the model declares no state machines — nothing to drive");
-      return;
-    }
+    if (stateMachines.length === 0) return skipped("the model draws no status flow");
     expect(served.length).toBeGreaterThan(0);
   });
 
@@ -147,17 +145,19 @@ describe("state machines", () => {
       });
 
       it("starts a new record in its initial state, whatever the request names", async () => {
-        if (!machine.initial) return;
+        if (!machine.initial) return skipped(`${machine.entity}: the flow has no first status`);
         // Ask for a state the record could not start in. The request is not
         // refused — a create is not a move — but the state it names is ignored.
         const asked = illegalTargetFrom(machine, machine.initial) ?? machine.terminal[0];
-        if (!asked || asked === machine.initial) return;
+        if (!asked || asked === machine.initial) {
+          return skipped(`${machine.entity}: every status can follow the first one`);
+        }
 
         const record = await harness.createWithParents(entity, {
           [machine.statusField]: asked,
         });
         expect(record?.id).toBeTruthy();
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
 
         const settled =
           stateOf(record, machine.statusField) ??
@@ -169,15 +169,15 @@ describe("state machines", () => {
 
       it("refuses a person's change to the state, the administrator included", async () => {
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const at =
           stateOf(record, machine.statusField) ??
           (await currentState(entity.route, String(record.id), machine.statusField));
-        if (!at) return;
+        if (!at) return skipped(`${machine.entity}: the record has no status`);
         // A move the model draws, so the only reason to refuse it is who is
         // asking: the harness signs in as the administrator.
         const target = successorsOf(machine, at)[0] ?? statesOf(machine).find((s) => s !== at);
-        if (!target) return;
+        if (!target) return skipped(`${machine.entity}: the flow has one status`);
 
         const response = await harness.client.patch(
           `/bus/${entity.route}/${record.id}`,
@@ -195,9 +195,9 @@ describe("state machines", () => {
 
       it("accepts the state sent back unchanged", async () => {
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const at = await currentState(entity.route, String(record.id), machine.statusField);
-        if (!at) return;
+        if (!at) return skipped(`${machine.entity}: the record has no status`);
         // A form or a client that sends the whole record back still saves: an
         // unchanged state is not a change.
         const response = await harness.client.patch(
@@ -229,7 +229,7 @@ describe("state machines", () => {
 
       it("offers no way out of a terminal state", async () => {
         const terminal = machine.terminal[0];
-        if (!terminal) return; // a machine that never ends
+        if (!terminal) return skipped(`${machine.entity}: the flow never ends`);
 
         const response = await harness.client.get<TransitionsResponse>(
           `/workflows/transitions?table=${machine.tableName}&from=${encodeURIComponent(terminal)}`,
@@ -246,7 +246,7 @@ describe("state machines", () => {
 
       it("answers which moves are legal from a given state", async () => {
         const from = machine.initial || machine.edges[0]?.from;
-        if (!from) return;
+        if (!from) return skipped(`${machine.entity}: the flow draws no move`);
 
         const response = await harness.client.get<TransitionsResponse>(
           `/workflows/transitions?table=${machine.tableName}&from=${encodeURIComponent(from)}`,
@@ -265,7 +265,7 @@ describe("state machines", () => {
 
       it("starts a new record in Draft and moves an accepted save into the flow", async () => {
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const settled =
           stateOf(record, machine.statusField) ??
           (await currentState(entity.route, String(record.id), machine.statusField));
@@ -278,9 +278,11 @@ describe("state machines", () => {
 
       it("offers exactly the drawn moves out of where the record is", async () => {
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const at = await currentState(entity.route, String(record.id), machine.statusField);
-        if (!at || at === "error") return;
+        if (!at || at === "error") {
+          return skipped(`${machine.entity}: the model's rules hold a new record back`);
+        }
         const actions = await harness.client.get<Array<{ to: string; kind: string }>>(
           `/bus/${entity.route}/${record.id}/actions`,
           { allowFailure: true }
@@ -292,13 +294,15 @@ describe("state machines", () => {
 
       it("moves along a drawn edge, refuses an undrawn one, and needs If-Match", async () => {
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const read = await harness.client.get<Record<string, unknown>>(
           `/bus/${entity.route}/${record.id}`
         );
         const at = stateOf(read.data, machine.statusField);
         const etag = read.headers.get("etag") ?? "";
-        if (!at || at === "error") return;
+        if (!at || at === "error") {
+          return skipped(`${machine.entity}: the model's rules hold a new record back`);
+        }
         const path = `/bus/${entity.route}/${record.id}/transition`;
 
         const bare = await harness.client.post(path, { to: successorsOf(machine, at)[0] ?? at }, {
@@ -319,14 +323,16 @@ describe("state machines", () => {
         }
 
         const next = successorsOf(machine, at)[0];
-        if (!next) return;
+        if (!next) return skipped(`${machine.entity}: no move leads out of the first status`);
         const moved = await harness.client.post<Record<string, unknown>>(path, { to: next }, {
           allowFailure: true,
           headers: { "If-Match": etag },
         });
         // A rule of the model may refuse the move (422) — "a resolved case needs
         // its notes" — which is the model working. Anything else must be a move.
-        if (moved.status === 422) return;
+        if (moved.status === 422) {
+          return skipped(`${machine.entity}: a rule of the model refuses the first move`);
+        }
         expect(moved.status).toBe(200);
         expect(stateOf(moved.data, machine.statusField)).toBe(next);
 
@@ -341,10 +347,12 @@ describe("state machines", () => {
       it("locks a Final record and reopens it to Draft", async () => {
         // Walk from where a new record lands to an end state, breadth-first.
         const record = await harness.createWithParents(entity);
-        if (!record?.id) return;
+        if (!record?.id) throw new Error(`no ${entity.name} could be created`);
         const id = String(record.id);
         let at = await currentState(entity.route, id, machine.statusField);
-        if (!at || at === "error") return;
+        if (!at || at === "error") {
+          return skipped(`${machine.entity}: the model's rules hold a new record back`);
+        }
         const path = (from: string): string[] => {
           const seen = new Map<string, string[]>([[from, []]]);
           const queue = [from];
@@ -365,10 +373,12 @@ describe("state machines", () => {
             allowFailure: true,
             headers: { "If-Match": read.headers.get("etag") ?? "" },
           });
-          if (moved.status !== 200) return; // a rule of the model stopped the walk
+          if (moved.status !== 200) {
+            return skipped(`${machine.entity}: a rule of the model stopped the walk to an end status`);
+          }
           at = next;
         }
-        if (!machine.terminal.includes(at)) return;
+        if (!machine.terminal.includes(at)) return skipped(`${machine.entity}: no end status can be reached`);
 
         const read = await harness.client.get(`/bus/${entity.route}/${id}`);
         const etag = read.headers.get("etag") ?? "";
@@ -385,7 +395,9 @@ describe("state machines", () => {
           { allowFailure: true, headers: { "If-Match": etag } }
         );
         // A model may draw its own way out of an end state; reopen is the lifecycle's.
-        if (reopened.status === 409) return;
+        if (reopened.status === 409) {
+          return skipped(`${machine.entity}: the model draws its own way out of the end status`);
+        }
         expect(reopened.status).toBe(200);
         expect(stateOf(reopened.data, machine.statusField)?.toLowerCase()).toBe("draft");
       });

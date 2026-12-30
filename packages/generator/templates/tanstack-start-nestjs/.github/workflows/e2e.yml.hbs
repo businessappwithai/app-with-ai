@@ -1,0 +1,58 @@
+# Start the whole application and run every end-to-end test in tests/, on each pull request.
+name: End-to-end tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        # With pgvector: the assistant's search keeps its index in the database.
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: e2e
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://app:app@127.0.0.1:5432/e2e
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - run: bun install
+
+      # The project's .env files are not in git, so this run makes its own secrets.
+      - name: Secrets for this run
+        run: |
+          for name in BETTER_AUTH_SECRET SESSION_SECRET JWT_SECRET MCP_STATE_SECRET CHAT_BRIDGE_SECRET MOBILE_BRIDGE_SECRET; do
+            echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          done
+          echo "APPWITHAI_TENANT_ID=$(cat /proc/sys/kernel/random/uuid)" >> "$GITHUB_ENV"
+
+      - run: ./start.sh --test-fast
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            test-results
+            .*.log
+          include-hidden-files: true
+          if-no-files-found: ignore

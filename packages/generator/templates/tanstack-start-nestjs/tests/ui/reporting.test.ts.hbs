@@ -1,0 +1,87 @@
+/**
+ * The reporting platform in a browser: its administrator, every dashboard the model declares
+ * drawn without a failure, its lists of reports and charts, and a role signing in as itself.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { products, answers, reportAccount, reportConfig, reportingPack } from "../harness/index.ts";
+import { describe, expect } from "../harness/testing.ts";
+import type { Page } from "./page.ts";
+import { onPage, withPage } from "./testing.ts";
+
+const platform = products.find((product) => product.key === "reporting");
+const pack = reportingPack;
+const there = platform !== undefined && pack !== null && (await answers(platform));
+const at = (path: string) => `${reportConfig.baseUrl}${path}`;
+
+/** What the platform draws in place of a chart or a report it could not make. */
+const FAILURES = [
+  "Error rendering chart",
+  "Error rendering report",
+  "No chart data available",
+  "No report data available",
+];
+/** Dashboards opened. The API suite runs every report and chart; these are drawn. */
+const DASHBOARDS = Number(process.env.E2E_UI_DASHBOARDS ?? 5);
+
+async function signIn(page: Page, { email, password }: { email: string; password: string }): Promise<void> {
+  await page.forget();
+  await page.goto(at("/login"));
+  await page.until(
+    "the sign-in form to be ready",
+    `(() => { const field = document.querySelector('input[type="password"]'); return field && Object.keys(field).some((key) => key.startsWith('__reactProps')); })()`
+  );
+  await page.fill('input[type="email"], input[placeholder="name@example.com"]', email);
+  await page.fill('input[type="password"]', password);
+  await page.click('button[type="submit"]');
+  await page.until("the platform after signing in", "location.pathname.includes('/dashboard')");
+}
+
+describe.skipIf(!there)("the reporting platform, in a browser", () => {
+  const admin = pack?.access.roles.find((role) => role.isAdmin);
+  const scoped = pack?.access.roles.find((role) => !role.isAdmin && role.tables.length > 0);
+  withPage(async (page) => {
+    if (!admin) throw new Error("the pack has no administrator");
+    await signIn(page, reportAccount(admin));
+  });
+
+  onPage("lists its reports and its charts", async (page) => {
+    for (const [path, heading] of [["/reports", "Reports"], ["/charts", "Charts"], ["/dashboards", "Dashboards"]]) {
+      await page.goto(at(path ?? ""));
+      await page.until(`the heading ${heading}`, `[...document.querySelectorAll('h1, h2')].some((node) => node.textContent.trim() === '${heading}')`);
+    }
+  });
+
+  for (const dashboard of pack?.dashboards.slice(0, DASHBOARDS) ?? []) {
+    onPage(`draws "${dashboard.name}"`, async (page) => {
+      await page.goto(at("/dashboards"));
+      const id = await page.until<string>(
+        `the dashboard ${dashboard.name}`,
+        `(async () => {
+          for (let number = 0; number < 100; number++) {
+            const answer = await fetch(${JSON.stringify(at("/api/dashboards"))} + '?page=' + number + '&pageSize=200');
+            const items = (await answer.json()).data?.items ?? [];
+            const found = items.find((item) => item.name === ${JSON.stringify(dashboard.name)});
+            if (found) return found.id;
+            if (items.length < 200) return null;
+          }
+        })()`
+      );
+      await page.goto(at(`/dashboards/${id}`));
+      await page.says(dashboard.name);
+      // A chart is drawn on a canvas, a report as a table.
+      await page.until("its widgets", `document.querySelectorAll('canvas, table').length >= ${Math.min(dashboard.widgets.length, 3)}`, 180_000);
+      const text = await page.text();
+      expect(FAILURES.filter((failure) => text.includes(failure))).toEqual([]);
+    });
+  }
+
+  onPage("lets a role of the model in as itself", async (page) => {
+    if (!scoped) throw new Error("the model declares no such role");
+    await signIn(page, reportAccount(scoped));
+    await page.goto(at("/dashboards"));
+    await page.says("Dashboards");
+  }, !scoped);
+});

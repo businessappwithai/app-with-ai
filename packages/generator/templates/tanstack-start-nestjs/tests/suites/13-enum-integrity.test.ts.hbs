@@ -18,7 +18,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, harness, lockedEntities, modelEnums, stateMachines, writableFields } from "../harness/index.ts";
+import { entities, harness, lockedEntities, modelEnums, stateMachines, writableFields, skipped } from "../harness/index.ts";
 
 interface FormField {
   column_name: string;
@@ -136,7 +136,7 @@ describe("enum integrity", () => {
           const columns = bound.filter((item) => item.referenceId === declared.referenceId);
           // Nothing bound to it — the "reaches a column" test above owns that
           // failure; reporting it twice would name one fault as two.
-          if (columns.length === 0) return;
+          if (columns.length === 0) return skipped(`${declared.name}: nothing is bound to the list`);
 
           const allowed = new Set(declared.values);
           const offenders: string[] = [];
@@ -179,13 +179,13 @@ describe("enum integrity", () => {
     for (const declared of modelEnums) {
       it.skipIf(!hasEnums)(`${declared.name} rejects a value it never named`, async () => {
         const column = bound.find((item) => item.referenceId === declared.referenceId);
-        if (!column) return;
+        if (!column) return skipped(`${declared.name}: nothing is bound to the list`);
 
         const entity = entities.find((item) => item.route === column.route);
-        if (!entity) return;
+        if (!entity) return skipped(`${declared.name}: the application has no entity`);
 
         const writable = writableFields(entity).some((field) => field.name === column.column);
-        if (!writable) return;
+        if (!writable) return skipped(`${declared.name}: no person writes the column that holds the list`);
 
         const payload = await harness.buildValidRecord(entity, {
           [column.column]: `not-a-${declared.name.toLowerCase()}-value`,
@@ -215,7 +215,7 @@ describe("enum integrity", () => {
           `/sys/ref-list?sys_reference_id=${declared.referenceId}`,
           { allowFailure: true }
         );
-        if (!response.ok) return;
+        if (!response.ok) throw new Error(`${declared.name}: the list was refused`);
 
         // Order is not asserted — `/sys/ref-list` sorts by value — but the set
         // is, and a missing value is a control that cannot select a state the

@@ -14,7 +14,7 @@ Opened in the **Quote** window, on the **Quote** tab.
 - **Name**, Text, required — A short title for this quote, so several versions can be told apart. It is required. For example, say which option or term it covers, so that the customer and the approver can tell the offers apart at a glance.
 - **Opportunity**, Lookup, required, points at Opportunity — The deal this quote prices. The quote is judged and reported as part of that deal. It is required. Raise the quote against the live deal it prices. It cannot be left empty, so open the deal first.
 - **Account**, Lookup, required, points at Account — The company the quote is addressed to. It should be the same company as on the opportunity being priced. It is required, and it is not copied from the opportunity, so choose it yourself and check the two agree.
-- **Owner**, Lookup, required, points at another record (see Related records) — The user who raised this quote. That person follows the customer until the quote is accepted or lapses. It is required. Any task raised to approve the discount is assigned to them.
+- **Owner**, Lookup, required, points at User — The user who raised this quote. That person follows the customer until the quote is accepted or lapses. It is required. Any task raised to approve the discount is assigned to them.
 - **Valid Until**, Date — The day this offer expires. After it a presented quote can be marked as expired. A date. Nothing expires the quote automatically; sales operations presses Expired when it has passed.
 
 ### Totals — What the customer is asked to pay — the lines' subtotal, the discount, tax, and the grand total.

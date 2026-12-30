@@ -30,6 +30,7 @@ import {
   stateMachines,
   successorsOf,
   type StateMachine,
+  skipped,
 } from "../harness/index.ts";
 
 interface Action { event?: string; to: string; kind?: string }
@@ -108,7 +109,7 @@ describe("status flows by role", () => {
       });
 
       it("offers the administrator exactly the drawn moves from where the record is", async () => {
-        if (!recordId || !state) return; // an unsatisfiable parent chain: 03 reports it
+        if (!recordId || !state) throw new Error(`${machine.entity}: no record to press a button on`);
         const response = await harness.client.get<unknown>(
           `/bus/${entity.route}/${recordId}/actions`,
           { allowFailure: true }
@@ -124,7 +125,7 @@ describe("status flows by role", () => {
       });
 
       it("never offers another role a move the administrator is not offered", async () => {
-        if (!recordId || !state) return;
+        if (!recordId || !state) throw new Error(`${machine.entity}: no record to press a button on`);
         const admin = await harness.client.get<unknown>(`/bus/${entity.route}/${recordId}/actions`, {
           allowFailure: true,
         });
@@ -143,15 +144,15 @@ describe("status flows by role", () => {
       });
 
       it("refuses a move the diagram never drew", async () => {
-        if (!recordId || !state) return;
+        if (!recordId || !state) throw new Error(`${machine.entity}: no record to press a button on`);
         const target = illegalTargetFrom(machine, state);
-        if (!target) return; // every state is reachable from here: nothing undrawn to try
+        if (!target) return skipped(`${machine.entity}: no entity holds a record`);
         const read = await harness.client.get<Record<string, unknown>>(
           `/bus/${entity.route}/${recordId}`,
           { allowFailure: true }
         );
         const etag = read.headers.get("etag");
-        if (!etag) return;
+        if (!etag) throw new Error(`${machine.entity}: the record was served without an ETag`);
         const response = await harness.client.post<{ error?: { details?: { code?: string } } }>(
           `/bus/${entity.route}/${recordId}/transition`,
           { to: target },
