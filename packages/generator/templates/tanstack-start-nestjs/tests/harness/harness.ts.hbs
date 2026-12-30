@@ -205,7 +205,7 @@ class TestHarness {
    * second record on the same parent writes the same pair and is refused too.
    */
   async parentIdFor(
-    owner: EntityMeta,
+    entity: EntityMeta,
     fk: FieldMeta,
     parent: EntityMeta,
     depth: number,
@@ -213,8 +213,8 @@ class TestHarness {
   ): Promise<string | null> {
     if (fk.unique || distinct) {
       // An optional column that points at its own table (`bed_id PK FK` on BED) would need a chain
-      // of records without end: it is left empty.
-      if (parent.name === owner.name && !fk.required) return null;
+      // of records without end: the record it names leaves its own empty.
+      if (depth > 0 && parent.name === entity.name && !fk.required) return null;
       const created = await this.createWithParents(parent, {}, depth);
       const id = created?.id as string | undefined;
       return id ?? null;
