@@ -124,7 +124,11 @@ async function belongingTogether(entity: EntityMeta, values: Row, narrowed: Narr
     const list = narrowed.find((candidate) => candidate.column === name);
     if (!list || !together[name]) continue;
     const listed = harness.resolveParentEntity(entity, name);
-    if (!listed || !together[list.by]) {
+    // A list of this entity's own records, narrowed by a column no two of them share, holds none
+    // for a new one: an employee has one payroll profile, and it is the one being made.
+    const alone =
+      listed?.name === entity.name && entity.fields.some((field) => field.name === list.through && field.unique);
+    if (!listed || alone || !together[list.by]) {
       delete together[name];
       continue;
     }
