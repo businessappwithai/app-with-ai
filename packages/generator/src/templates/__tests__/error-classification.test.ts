@@ -105,6 +105,8 @@ describe("a database error", () => {
   it("reads a foreign key as a conflict on delete and a bad request otherwise", () => {
     expect(classify(driver({ code: "23503" }), "DELETE").status).toBe(409);
     expect(classify(driver({ code: "23503" }), "POST").status).toBe(400);
+    // PostgreSQL 18 names a parent held by ON DELETE RESTRICT apart.
+    expect(classify(driver({ code: "23001" }), "DELETE").code).toBe("REFERENCE_VIOLATION");
   });
 
   it("reads a missing required field as validation", () => {

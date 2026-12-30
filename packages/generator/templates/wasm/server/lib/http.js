@@ -102,6 +102,7 @@ function databaseError(error, method) {
   switch (code) {
     case "23505":
       return saying(409, "database.duplicate");
+    case "23001": // a parent held by ON DELETE RESTRICT, from PostgreSQL 18
     case "23503":
       return method === "DELETE"
         ? new HttpError(409, say("database.stillReferenced"))

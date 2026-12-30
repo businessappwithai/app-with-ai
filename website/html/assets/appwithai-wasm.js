@@ -20587,6 +20587,7 @@ function databaseError(error, method) {
   switch (code) {
     case "23505":
       return saying(409, "database.duplicate");
+    case "23001": // a parent held by ON DELETE RESTRICT, from PostgreSQL 18
     case "23503":
       return method === "DELETE"
         ? new HttpError(409, say("database.stillReferenced"))
@@ -37331,7 +37332,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 847591;
+var RUNTIME_BYTES = 847668;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

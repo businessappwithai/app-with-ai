@@ -5,18 +5,23 @@
  * each entity form as an agent-callable tool. The registration uses the
  * JSON Schema from `/api/bus/:entity/schema`. When the API is unavailable
  * or the browser doesn't support WebMCP, nothing happens — zero runtime cost.
+ *
+ * A tool is `execute`d, and is withdrawn by aborting the signal it was registered with: the
+ * earlier draft's `handler` and `unregisterTool` are refused by Chrome, or gone from it.
  */
 
 declare global {
   interface Document {
     modelContext?: {
-      registerTool(tool: {
-        name: string;
-        description: string;
-        inputSchema: Record<string, unknown>;
-        handler: (args: Record<string, unknown>) => Promise<unknown>;
-      }): void;
-      unregisterTool(name: string): void;
+      registerTool(
+        tool: {
+          name: string;
+          description: string;
+          inputSchema: Record<string, unknown>;
+          execute: (args: Record<string, unknown>) => Promise<unknown>;
+        },
+        options?: { signal?: AbortSignal }
+      ): Promise<void> | void;
     };
   }
 }
@@ -28,52 +33,42 @@ interface WebMcpOptions {
   onSubmit: () => Promise<void>;
 }
 
-let registeredTools = new Set<string>();
-
 export function supportsWebMcp(): boolean {
   return typeof document !== "undefined" && document.modelContext != null;
 }
 
-export async function registerFormTool(options: WebMcpOptions): Promise<string | null> {
-  if (!supportsWebMcp()) return null;
+/** Offer the form as a tool until the returned function is called. */
+export function registerFormTool(options: WebMcpOptions): () => void {
+  const context = supportsWebMcp() ? document.modelContext : undefined;
+  if (!context) return () => {};
 
   const { entity, apiBase = "/api/bus", onFill, onSubmit } = options;
-  const toolName = `fill_${entity}_form`;
-
-  try {
-    const res = await fetch(`${apiBase}/${entity}/schema`);
-    if (!res.ok) return null;
-    const schema = await res.json();
-
-    document.modelContext!.registerTool({
-      name: toolName,
-      description: `Fill and submit the ${entity} form`,
-      inputSchema: schema,
-      handler: async (args) => {
-        for (const [field, value] of Object.entries(args)) {
-          onFill(field, value);
-        }
-        await onSubmit();
-        return { success: true };
-      },
-    });
-
-    registeredTools.add(toolName);
-    return toolName;
-  } catch {
-    return null;
-  }
-}
-
-export function unregisterFormTool(entity: string): void {
-  if (!supportsWebMcp()) return;
-  const toolName = `fill_${entity}_form`;
-  if (registeredTools.has(toolName)) {
+  const offered = new AbortController();
+  void (async () => {
     try {
-      document.modelContext!.unregisterTool(toolName);
+      const res = await fetch(`${apiBase}/${entity}/schema`, { signal: offered.signal });
+      if (!res.ok) return;
+      const inputSchema = await res.json();
+      // The form may have closed while the schema was on its way.
+      if (offered.signal.aborted) return;
+      await context.registerTool(
+        {
+          name: `fill_${entity}_form`,
+          description: `Fill and submit the ${entity} form`,
+          inputSchema,
+          execute: async (args) => {
+            for (const [field, value] of Object.entries(args)) {
+              onFill(field, value);
+            }
+            await onSubmit();
+            return { success: true };
+          },
+        },
+        { signal: offered.signal }
+      );
     } catch {
-      // Browser may have already cleaned up
+      // An extra for the browser's agent: the form works without it.
     }
-    registeredTools.delete(toolName);
-  }
+  })();
+  return () => offered.abort();
 }
