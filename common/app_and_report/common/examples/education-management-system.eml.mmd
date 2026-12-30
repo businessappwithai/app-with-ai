@@ -1334,9 +1334,20 @@ flowchart TD
     %%action bandOnAttainment transform when: has_sibling_enrolled == false and prior_attainment_score >= 70 field: admission_band value: priority
     %%action bandStandard transform when: has_sibling_enrolled == false and prior_attainment_score < 70 field: admission_band value: standard
     %%action bandForReview transform when: prior_attainment_score == null field: admission_band value: review
+
+%%meta name: Admission Decision
+%%meta kind: rules
+%%rule admissionDecision on AdmissionApplication event: beforeUpdate priority: 11
+flowchart TD
+    A([Application saved or moved]) --> B{Rejected without a note?}
+    B -->|Yes| R[Refuse: the appeal is answered from it]
+    B -->|No| P[Accept]
+    R --> E([End])
+    P --> E
+
     %%action requireDecisionNotesOnRejection validation-error when: status == "rejected" and decision_notes == null message: A rejected application needs a note — it is what the appeal is answered from.
     %%action requireDecisionNotesOnRejectionOnMove validation-error when: rejected_at != null and decision_notes == null message: A rejected application needs a note — it is what the appeal is answered from.
-    %%action enrolOnAcceptance trigger-workflow when: status == "accepted" workflow: AdmissionToEnrolment
+    %% AdmissionToEnrolment is started by the status itself: it runs when the record becomes accepted.
 
 %% ---- Business rules — the student record ----------------------------------
 %%meta name: Student Record Control
@@ -1675,7 +1686,6 @@ stateDiagram-v2
     draft  --> active    : activate
     active --> withdrawn : withdraw
     active --> expired   : expire
-    draft     --> [*]
     withdrawn --> [*]
     expired   --> [*]
 
@@ -1690,7 +1700,6 @@ stateDiagram-v2
     under_review --> active       : renew
     active       --> closed       : close
     under_review --> closed       : close
-    draft  --> [*]
     closed --> [*]
 
 %% ---- Workflow — safeguarding lifecycle -----------------------------------
@@ -1739,16 +1748,16 @@ stateDiagram-v2
 %% ---- Workflow — admission to enrolment (saga) -----------------------------
 %%meta name: Admission To Enrolment
 %%meta kind: workflow
-%%workflow AdmissionToEnrolment entity: AdmissionApplication kind: saga trigger: rule
+%%workflow AdmissionToEnrolment entity: AdmissionApplication kind: saga trigger: automatic operation: UPDATE status: accepted
 flowchart TD
     A([Offer accepted]) --> B[Create the student record]
     B --> C[Link the student to the application]
     C --> D[Raise the term's fee invoice]
     D --> F([Enrolled and billed])
 
-    %%step B CreateEntity entity: Student as: newStudentId fields: {"first_name":"applicant_first_name","last_name":"applicant_last_name","date_of_birth":"applicant_date_of_birth","year_group":"year_group_applied_for","status":"enrolled","has_support_plan":false}
+    %%step B CreateEntity entity: Student as: newStudentId fields: {"student_number":"S-{{reference}}","enrolled_on":"accepted_at","first_name":"applicant_first_name","last_name":"applicant_last_name","date_of_birth":"applicant_date_of_birth","year_group":"year_group_applied_for","status":"enrolled","has_support_plan":false}
     %%step C UpdateEntity field: student_id source: newStudentId
-    %%step D CreateEntity entity: FeeInvoice as: newInvoiceId fields: {"student_id":"newStudentId","academic_term_id":"academic_term_id","status":"draft","total_amount":0,"amount_paid":0,"balance_due":0}
+    %%step D CreateEntity entity: FeeInvoice as: newInvoiceId fields: {"invoice_number":"INV-{{reference}}","student_id":"newStudentId","academic_term_id":"academic_term_id","status":"draft","total_amount":0,"amount_paid":0,"balance_due":0}
 
 %% ---- Workflow — settling an invoice (saga) --------------------------------
 %%meta name: Invoice Settlement

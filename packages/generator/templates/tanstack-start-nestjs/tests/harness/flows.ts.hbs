@@ -21,6 +21,7 @@ import {
   type FieldMeta,
   foreignKeys,
   isReference,
+  parentEntityForColumn,
   SERVER_MANAGED_FIELDS,
   writableFields,
 } from "./entities.ts";
@@ -149,8 +150,21 @@ export function valuesFor(entity: EntityMeta, field: FieldMeta, conditions: stri
   const text = conditions.join("\n");
   const list: unknown[] = [];
   if (isReference(entity, field)) {
-    // A reference is only ever emptied here; pointing one somewhere needs a real record.
-    return field.required || field.isForeignKey === false ? [] : [null];
+    // Pointing a reference somewhere needs a real record: the one another column of the condition
+    // names, if it is of the same entity ("nobody approves their own request"), or none.
+    const parent = parentEntityForColumn(entity, field.name);
+    const same = entity.fields
+      .filter(
+        (other) =>
+          parent !== null &&
+          other.name !== field.name &&
+          new RegExp(`\\b${other.name}\\b`).test(text) &&
+          isReference(entity, other) &&
+          parentEntityForColumn(entity, other.name)?.name === parent.name
+      )
+      .map((other) => record[other.name])
+      .filter((id) => typeof id === "string" && id !== "");
+    return field.required || field.isForeignKey === false ? same : [...same, null];
   }
   if (field.enumValues?.length) list.push(...field.enumValues);
   else if (field.type === "boolean") list.push(true, false);
