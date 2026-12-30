@@ -7010,14 +7010,22 @@ class CheckEngine {
     if (!section)
       return;
     const steps = new Map;
+    const loops = new Set;
     const nodes = new Map;
     const edges = [];
     for (const [index, raw] of section.lines.entries()) {
       const text = raw.trim();
       const line = section.start + index;
       const step = /^%%step\s+(\w+)\s/.exec(text);
-      if (step)
+      if (step) {
         steps.set(step[1], line);
+        const repeat = /\sin:\s*(\w+)/.exec(text);
+        if (repeat)
+          edges.push([repeat[1], step[1]]);
+      }
+      const loop = /^%%loop\s+(\w+)\s/.exec(text);
+      if (loop)
+        loops.add(loop[1]);
       if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text))
         continue;
       for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
@@ -7034,7 +7042,7 @@ class CheckEngine {
     const targets = new Set(edges.map((edge) => edge[1]));
     for (const [id, node] of nodes) {
       const terminal = node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
-      if (terminal || steps.has(id))
+      if (terminal || steps.has(id) || loops.has(id))
         continue;
       this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
         line: node.line,
@@ -8488,7 +8496,7 @@ var appwithai_language_default = {
       description: "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
       declare: {
         display: "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
-        readonly: "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
+        readonly: "%%field <Entity>.<column> readonly: <logic> - the field of a saved record cannot be changed while the logic is true; a new record is filled in freely. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
         mandatory: "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
       },
       syntax: {
@@ -8976,7 +8984,7 @@ var appwithai_language_default = {
     actions: {
       description: "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act — the action vocabulary existed solely in the app's decision-table editor.",
       directive: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
+      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. `today` and `now` are the day and the moment of the write: `due_on < today`. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
       types: [
         {
           name: "trigger-workflow",
@@ -21739,8 +21747,11 @@ async function evaluateComputedGraph(graph, record) {
  * split is what makes "the rule decided" and "the rule acted" two visible
  * things rather than one opaque outcome.
  */
-export async function evaluateRules(rules, record, options = {}) {
-  const columns = options.columns || Object.keys(record || {});
+export async function evaluateRules(rules, saved, options = {}) {
+  const columns = options.columns || Object.keys(saved || {});
+  // Two words a condition may use, as on the NestJS stack: \`due_on < today\`.
+  const now = new Date().toISOString();
+  const record = { today: now.slice(0, 10), now, ...saved };
   const violations = [];
   const mutations = {};
   const notifications = [];
@@ -31795,10 +31806,13 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     let required = 0;
     for (const [field, node] of controls) {
       const state = fieldLogicState(field, values);
+      /* Read-only logic protects what is stored: a new record has nothing stored, and the
+         API judges it on an update only. */
+      const locked = Boolean(record.id) && state.readOnly;
       const input = inputs.get(field.column_name);
       node.hidden = !state.displayed;
       if (input) {
-        input.disabled = input.dataset.baseDisabled === "true" || state.readOnly;
+        input.disabled = input.dataset.baseDisabled === "true" || locked;
         // \`required\` only on a field that is shown: a hidden required input
         // stops the browser submitting a form nobody can see the fault in.
         if (input.type !== "checkbox") input.required = state.mandatory && !input.disabled;
@@ -31812,7 +31826,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       } else if (!state.mandatory && marker) {
         marker.remove();
       }
-      node.classList.toggle("field--logic-locked", state.readOnly && !field.is_read_only);
+      node.classList.toggle("field--logic-locked", locked && !field.is_read_only);
       if (state.mandatory) required += 1;
     }
     requiredLabel.textContent = required ? t("record.required", { count: required }) : "";
@@ -37317,7 +37331,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 847235;
+var RUNTIME_BYTES = 847591;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
