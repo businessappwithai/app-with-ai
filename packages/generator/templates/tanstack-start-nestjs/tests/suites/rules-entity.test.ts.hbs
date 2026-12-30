@@ -184,7 +184,8 @@ describe("{{entity.displayName}} business rules", () => {
  * enforcing, rather than only that it left the listing.
  */
 describe("{{entity.displayName}} rule scope", () => {
-  const marker = `e2e-forbidden-${Date.now().toString(36)}`;
+  // A word no model has a rule about: one refused "forbidden" itself.
+  const marker = `e2e-marked-${Date.now().toString(36)}`;
   /**
    * A second forbidden value, for the update case.
    *
