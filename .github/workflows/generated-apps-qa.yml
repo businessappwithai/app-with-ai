@@ -1,5 +1,5 @@
-# Every published model, generated and tested at once: one runner per .mmd file, each with
-# its own database. See scripts/qa/published-apps/run.sh for what one job does.
+# Every published model, the other examples and the test fixtures, generated and tested at once:
+# one runner per .mmd file, each with its own database. See scripts/qa/published-apps/run.sh for what one job does.
 name: Generated applications QA
 
 on:
@@ -48,6 +48,14 @@ jobs:
           - manufacturing-cloud-management
           - shipping-management-system
           - unified-education-management-system
+          - common/language/examples/ecommerce.eml.mmd
+          - common/language/examples/global-hospital-management-system.eml.mmd
+          - common/language/examples/helpdesk.eml.mmd
+          - common/language/examples/minimal.eml.mmd
+          - packages/yamltecture/test/fixtures/field-service.eml.mmd
+          - scripts/e2e-rules-workflows/models/rule-kinds.eml.mmd
+          - tests/test-data/computed-fields.eml.mmd
+          - tests/test-data/hospital-computed-fields.eml.mmd
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -82,11 +90,16 @@ jobs:
           DATABASE_URL: postgresql://app:app@127.0.0.1:5432/generated
         run: scripts/qa/published-apps/run.sh "${{ matrix.model }}" "$RUNNER_TEMP/qa"
 
+      # An artifact's name takes no slash.
+      - name: Name the artifact
+        if: always()
+        run: echo "ARTIFACT=qa-$(basename '${{ matrix.model }}' .eml.mmd)" >> "$GITHUB_ENV"
+
       - name: Keep the screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-${{ matrix.model }}
+          name: ${{ env.ARTIFACT }}
           path: |
             ${{ runner.temp }}/qa/screenshots
             ${{ runner.temp }}/qa/logs
