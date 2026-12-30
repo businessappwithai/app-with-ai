@@ -88,19 +88,15 @@ async function editing(entity: EntityMeta, action: ModelAction, others: boolean)
   const row = await newRow(entity);
   for (const at of editableStates(machine, row)) {
     const standing = machine ? { ...row, [machine.statusField]: at } : row;
-    const patch = solve(
-      entity,
-      standing,
-      [action.when, ...(others ? refusalsOf(entity.tableName) : [])],
-      (candidate) =>
-        evaluateWhen(action.when, candidate) === true &&
-        (!others || !refusedByModel(entity.tableName, candidate, "UPDATE"))
-    );
-    if (!patch) continue;
+    const conditions = [action.when, ...(others ? refusalsOf(entity.tableName) : [])];
+    const accept = (candidate: Row) =>
+      evaluateWhen(action.when, candidate) === true &&
+      (!others || !refusedByModel(entity.tableName, candidate, "UPDATE"));
+    if (!solve(entity, standing, conditions, accept)) continue;
     try {
       const there = machine ? await walkTo(entity, row, at) : row;
       // Any walk may have changed columns: what the edit has to say is worked out again.
-      const again = solve(entity, there, [action.when], (candidate) => evaluateWhen(action.when, candidate) === true);
+      const again = solve(entity, there, conditions, accept);
       if (again) return { row: there, patch: Object.keys(again).length > 0 ? again : touch(entity, there) };
     } catch {
       return null;

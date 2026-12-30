@@ -174,10 +174,12 @@ export function valuesFor(entity: EntityMeta, field: FieldMeta, conditions: stri
     list.push(...quoted, "filled in", `e2e-${Date.now()}`);
   }
   if (!field.required) list.push(null);
+  // What the column may hold, not what a rule lets by: breaking that rule may be the point, and
+  // whoever wants a record the rules accept weighs them all.
+  const { min, max } = field.bounds ?? {};
   const inBounds = (value: unknown) =>
     typeof value !== "number" ||
-    ((field.minValue === undefined || value >= field.minValue) &&
-      (field.maxValue === undefined || value <= field.maxValue));
+    ((min === undefined || value >= min) && (max === undefined || value <= max));
   const fits = (value: unknown) =>
     typeof value !== "string" || !field.maxLength || value.length <= field.maxLength;
   return [...new Set(list)].filter((value) => inBounds(value) && fits(value));
