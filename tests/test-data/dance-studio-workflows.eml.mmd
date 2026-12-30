@@ -254,7 +254,8 @@ erDiagram
     %%field Instructor.bio display: @is_active@=Y
     %%field Instructor.bio mandatory: @is_active@=Y
     %%field Room.name readonly: @is_active@=N
-    %%field ClassOffering.credit_cost min: 0 max: 20
+    %%field ClassOffering.credit_cost min: 0
+    %%field ClassOffering.credit_cost max: 20
 
     %%index ClassSession(starts_at, status)
     %%index Booking(class_session_id, status)

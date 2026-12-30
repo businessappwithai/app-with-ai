@@ -6032,13 +6032,21 @@ class CheckEngine {
     const section = this.workflowSection(wf.name);
     if (!section) return;
     const steps = new Map<string, number>();
+    const loops = new Set<string>();
     const nodes = new Map<string, { shape: string; line: number }>();
     const edges: Array<[string, string]> = [];
     for (const [index, raw] of section.lines.entries()) {
       const text = raw.trim();
       const line = section.start + index;
       const step = /^%%step\s+(\w+)\s/.exec(text);
-      if (step) steps.set(step[1]!, line);
+      if (step) {
+        steps.set(step[1]!, line);
+        // A step inside a repeat is reached by reaching the repeat.
+        const repeat = /\sin:\s*(\w+)/.exec(text);
+        if (repeat) edges.push([repeat[1]!, step[1]!]);
+      }
+      const loop = /^%%loop\s+(\w+)\s/.exec(text);
+      if (loop) loops.add(loop[1]!);
       if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text)) continue;
       for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
         if (!nodes.has(found[1]!)) nodes.set(found[1]!, { shape: found[2]!, line });
@@ -6056,7 +6064,7 @@ class CheckEngine {
     for (const [id, node] of nodes) {
       const terminal =
         node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
-      if (terminal || steps.has(id)) continue;
+      if (terminal || steps.has(id) || loops.has(id)) continue;
       this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
         line: node.line,
         hint: `Add  %%step ${id} <type> …  saying what the box does, or take the box out of the chart.`,

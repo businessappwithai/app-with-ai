@@ -116,6 +116,23 @@ flowchart TD
     expect(found(source)).toEqual(["EML431", "EML432"]);
   });
 
+  it("follows a repeat drawn as a subgraph into the steps it repeats", () => {
+    const saga = `
+%%workflow ClaimPaid entity: Claim kind: saga trigger: automatic operation: UPDATE status: paid
+flowchart TD
+    A([Paid]) --> R
+    subgraph R[Repeat while something is owed]
+      B(Take one off)
+      C[Write it back]
+    end
+    R --> Z([Done])
+%%loop R while: amount gt 0 max: 5
+%%step B Formula target: left source: amount operation: subtract operand: 1 in: R
+%%step C UpdateEntity field: amount source: left in: R
+`;
+    expect(found(`${SOUND}${saga}`)).toEqual([]);
+  });
+
   it("counts redrawing a faulty machine as a repair, and still says what it now locks", () => {
     const kept = compareWithBase(CHAIN, SOUND)
       .issues.filter((issue) => issue.code !== "EML704")

@@ -30,6 +30,7 @@ import {
   entities,
   harness,
   HttpClient,
+  lockedEntities,
   login,
   modelAllows,
   proved,
@@ -164,17 +165,21 @@ describe("access control — %%rbac, as each role", () => {
   describe("the operations the model restricts", () => {
     const seen = new Set<string>();
     for (const rule of rbacRules) {
-      const entity = entities.find((candidate) => candidate.route === rule.route);
+      const locked = lockedEntities.find((candidate) => candidate.route === rule.route);
+      const entity = locked ?? entities.find((candidate) => candidate.route === rule.route);
+      // `%%tab … readOnly: true` and `insert: false` close a write to everybody, the administrator too.
+      const closed = locked && (rule.operation === "create" || (locked.readOnly && rule.operation !== "read"));
       const key = `${rule.route}.${rule.operation}`;
       if (!entity || seen.has(key)) continue;
       seen.add(key);
 
-      it(`${rule.operation} ${rule.route} is for ${(rolesFor(rule.route, rule.operation) ?? []).join(", ")}`, async () => {
+      const whom = closed ? "nobody" : (rolesFor(rule.route, rule.operation) ?? []).join(", ");
+      it(`${rule.operation} ${rule.route} is for ${whom}`, async () => {
         const wrong: string[] = [];
         for (const account of roleAccounts) {
           const client = await clientFor(account);
           expect(client, `${account.email} signs in`).toBeTruthy();
-          const allowed = account.isAdmin || modelAllows(account, rule.route, rule.operation);
+          const allowed = !closed && modelAllows(account, rule.route, rule.operation);
           const answer =
             rule.operation === "read"
               ? await client!.get(`/bus/${rule.route}?limit=1`, { allowFailure: true })

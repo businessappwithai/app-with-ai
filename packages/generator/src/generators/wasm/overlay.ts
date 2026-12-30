@@ -264,6 +264,12 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
         debunned.push(`root: ${name}`);
       }
     }
+    // ./start.sh starts every product on Bun. Here the suites start the one there is.
+    for (const name of ["test:e2e", "test:e2e:fast"]) {
+      if (root.scripts?.[name]) {
+        root.scripts[name] = `cd tests && npm run ${name === "test:e2e" ? "test" : "test:fast"}`;
+      }
+    }
     if (root.engines?.bun) {
       delete root.engines.bun;
       root.engines.node = root.engines.node ?? ">=20";
