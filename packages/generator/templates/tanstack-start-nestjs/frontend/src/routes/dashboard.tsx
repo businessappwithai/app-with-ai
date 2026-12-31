@@ -513,6 +513,9 @@ function ManualBanner() {
       >
         {t('dashboard.openTheManual')}
       </a>
+      <a href="/api/bus/manual.pdf" download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+        {t('dashboard.downloadTheManual')}
+      </a>
     </section>
   );
 }

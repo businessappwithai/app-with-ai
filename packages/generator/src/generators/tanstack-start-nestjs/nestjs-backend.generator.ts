@@ -1087,6 +1087,12 @@ export class NestJsBackendGenerator extends BaseGenerator {
       sysControllerContent
     );
 
+    // the PDF of the manual anybody may read
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/modules/sys/written-manual.ts"),
+      path.join(outputDir, "src/modules/sys/written-manual.ts")
+    );
+
     // sys service
     const sysServiceContent = await this.renderTemplate(
       "src/modules/sys/sys.service.ts.hbs",
@@ -1654,6 +1660,7 @@ export async function executeCustomValidateHooks(
       "transition.service",
       // …and a record sent from one person to another.
       "record-send.service",
+      "manual.service",
     ]) {
       const content = await this.renderTemplate(`src/modules/bus/${name}.ts.hbs`, context);
       await fs.writeFile(path.join(outputDir, `src/modules/bus/${name}.ts`), content);
@@ -2091,6 +2098,15 @@ export async function executeCustomValidateHooks(
       path.join(this.resolvedTemplateDir, "../../common/field-compute.ts"),
       path.join(outputDir, "src/common/field-compute.ts")
     );
+
+    // The manual: its page, which generation writes too (src/manual/page.ts), its PDF and
+    // the PDF's fonts.
+    for (const file of ["manual-page.ts", "manual-pdf.ts", "manual-fonts.ts"]) {
+      await fs.copyFile(
+        path.join(this.resolvedTemplateDir, "../../common", file),
+        path.join(outputDir, "src/common", file)
+      );
+    }
 
     // Cascading lookups: which reference fields wait for another, with any circular
     // wait broken so a form can always be started (Portfolio: household / risk profile).

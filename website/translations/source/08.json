@@ -1,7 +1,8 @@
 {
+ "c58c8c0807": "Start from an example, break one on purpose, or paste your own.",
  "0a26693eaf": "<g1>The CRM model</g1> <g2>The seventeen-entity model this guide builds. It comes back clean — which is the point of showing it.</g2> <g3>crm.eml.mmd</g3>",
  "9c9328b839": "<g1>The drug-discovery model</g1> <g2>A regulated-lab model — compounds, experiments, deviations, CAPAs.</g2> <g3>drug-discovery.eml.mmd</g3>",
- "a18b9c1eae": "<g1>The hospital model</g1> <g2>88 entities in fifteen areas, a <x3/> and an audit log. Clean, and the widest use of the language published here: 51 state machines, 132 enums, 81 declared indexes and 619 access restrictions.</g2> <g4>hospital-management-system.eml.mmd</g4>",
+ "c3aa37c582": "<g1>The hospital model</g1> <g2>88 entities in fifteen areas, a <x3/> and an audit log. Clean, and the widest use of the language published here: 51 state machines, 132 enums, 81 declared indexes and 623 access restrictions.</g2> <g4>hospital-management-system.eml.mmd</g4>",
  "b43c46e5e2": "<g1>The dance-studio model</g1> <g2>Nine entities: a booking business, and the worked example for the working-session protocol in <x3/> §1. It comes back clean, which is what a model written against that section is supposed to do.</g2> <g4>dance-studio.eml.mmd</g4>",
  "685521aefb": "<g1>The wealth-management model</g1> <g2>103 entities, 9 rules, 61 state machines and 3 sagas — the largest model published here, and the one worth running the checker against if you want to know how it behaves at enterprise size. Clean, with six notes it explains.</g2> <g3>investment-planning-wealth-management-system.eml.mmd</g3>",
  "dbbc4addb5": "<g1>A broken model</g1> <g2>Four faults on purpose: one error the fixer cannot touch, and three warnings it can. Press Check, then Check and repair.</g2> <g3>tiny-shop.mmd</g3>",

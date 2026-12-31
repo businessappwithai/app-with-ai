@@ -359,6 +359,7 @@
         <button type="button" class="btn btn--primary" id="generate">Generate</button>
         <button type="button" class="btn" id="download" disabled>Download as files</button>
         <button type="button" class="btn" id="download-stack" disabled>Download the deployable app (.zip)</button>
+        <button type="button" class="btn" id="download-manual" disabled>Download the manual (PDF)</button>
       </div>
       <p class="hint" id="download-stack-hint">
         <b>Two different applications, from the one model.</b> <i>Download as files</i> writes out the
@@ -565,9 +566,14 @@
   that does not exist or miss one that does.
 </p>
 <p>
-  What it <i>can</i> miss is the prose, and that is the point worth taking away: the &ldquo;what it is
-  for&rdquo; column is your model's <code>%%field &lt;E&gt;.&lt;col&gt; help:</code> text and nothing
-  else. Where a model has none, the manual prints a dash and says so &mdash; a complete, accurate list
+  <b>Download as PDF</b>, at the top of the manual, saves it as a document with a contents list and page
+  numbers. In the deployable application the manual is written afresh each time somebody opens it, and
+  describes only the records their role may see.
+</p>
+<p>
+  What it <i>can</i> miss is the prose, and that is the point worth taking away: the explanation beside
+  each field is your model's <code>%%field &lt;E&gt;.&lt;col&gt; help:</code> text and nothing
+  else. Where a model has none, the manual says that no help was written &mdash; a complete, accurate list
   of fields that explains none of them. The CRM model this chapter loads carries help on every entity
   and every column, which is what makes its manual readable, and is the argument for writing them as
   you model rather than intending to later.

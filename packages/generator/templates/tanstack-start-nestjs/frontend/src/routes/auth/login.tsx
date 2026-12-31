@@ -125,7 +125,12 @@ function LoginPage() {
       // change. A hard window.location.href navigation triggers Vite's dep
       // optimizer mid-load in development, which races with auth loading and
       // leaves the dashboard stuck on the spinner until the user presses Ctrl+R.
-      await refreshSession();
+      if (!(await refreshSession())) {
+        // Signed in, but the session cannot be read: said, or "Signing in..." would stay for good.
+        setError(t('common.unexpectedError'));
+        setIsPending(false);
+        return;
+      }
       setSignedIn(true);
     } catch (err: any) {
       const errorMessage = err?.message || t('common.unexpectedError');
@@ -135,7 +140,9 @@ function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-background via-background to-muted/20 flex items-center justify-center p-4">
+    // Placed from the top, never centred: the seeded accounts arrive after the form is drawn, and a
+    // centred form jumped up as they did, so a press on Sign In at that moment landed on nothing.
+    <div className="relative min-h-screen bg-gradient-to-br from-background via-background to-muted/20 flex items-start justify-center px-4 pb-4 pt-20 sm:pt-[14vh]">
       {/* The theme is switchable before anyone has signed in. The choice is
           stored per browser rather than on the account, so there is nothing to
           wait for a session for — and the first screen of the application is a
@@ -259,6 +266,19 @@ function LoginPage() {
               )}
             </Button>
           </form>
+
+          {/* The manual written at generation: open to everybody, signed in or not. Under the
+              form, where it is seen without scrolling past the accounts and moves nothing. */}
+          <p className="mt-4 text-center">
+            <a
+              href="/manual.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary hover:underline font-medium"
+            >
+              {t('login.readTheManual')}
+            </a>
+          </p>
 
           {/* The seeded accounts, one row each.
               Read at mount from GET /api/sys/demo-accounts which reads

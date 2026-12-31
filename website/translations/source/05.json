@@ -78,7 +78,7 @@
  "bcc9984a00": "Run it",
  "92cb8d3eef": "Sign in with the admin user the backend creates on first start — <x1/> and <x2/> in <x3/>, <x4/> / <x5/> by default.",
  "87c5413123": "Useful flags",
- "74d32538e3": "lists the files it would write without writing them. <x1/> sizes the seeded sample data (1000 by default — use 25 while you are iterating). <x2/> / <x3/> generate one half. <x4/> runs the generated suite afterwards, skipping the bulk-seed volume tests.",
+ "991dbc05e8": "lists the files it would write without writing them. <x1/> sizes the seeded sample data (1000 by default — use 25 while you are iterating). <x2/> / <x3/> generate one half. <x4/> then starts the whole application, runs every generated end-to-end test and stops it again; <x5/> does the same without the volume test.",
  "6a121c0efc": "Path B — the browser",
  "a515220a36": "The generator ships as an application in its own right. Run <x1/> at the repository root and open <x2/>. It walks a project through six steps: define, discover, logic, generate, enhance, deploy.",
  "a9d59b4991": "<g1>Sign in.</g1> The first account you register needs promoting to admin: <x2/>.",

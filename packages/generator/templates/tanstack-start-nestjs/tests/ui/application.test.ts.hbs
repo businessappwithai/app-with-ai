@@ -103,9 +103,54 @@ describe("the application, in a browser", () => {
     await page.until("the Pending tab", `document.querySelector('${byTestId("list-tab-pending")}')?.getAttribute('aria-selected') === 'true'`);
   }, !reader);
 
+  onPage("the manual is searched, on a desktop and on a phone, and offered as a PDF", async (page) => {
+    await page.goto(`${appUrl}/dashboard`);
+    await page.see('a[href="/api/bus/manual"]', "the way to the manual");
+    await page.see('a[href="/api/bus/manual.pdf"]', "the way to its PDF");
+    const first = await (async () => {
+      await page.goto(`${appUrl}/api/bus/manual`);
+      return page.evaluate<{ id: string; name: string }>(
+        `(() => { const at = document.querySelector('section.entity'); return { id: at.id, name: at.querySelector('h4').textContent.trim() } })()`
+      );
+    })();
+    try {
+      for (const [width, height] of [[1440, 1000], [390, 844]] as const) {
+        await page.size(width, height);
+        await page.goto(`${appUrl}/api/bus/manual`);
+        await page.see("h1");
+        expect(await page.evaluate<number>("document.documentElement.scrollWidth - innerWidth"), `sideways at ${width}`).toBeLessThanOrEqual(0);
+        // On a phone the contents are behind a button.
+        if (width < 600) await page.click(".bar button");
+        await page.fill(".toc input", first.name);
+        const link = `.toc a[href="#${first.id}"]`;
+        await page.see(link, `${first.name} in the contents at ${width}`);
+        await page.click(link);
+        await page.until(
+          `${first.name} on the screen`,
+          `Math.abs(document.getElementById('${first.id}').getBoundingClientRect().top) < 200`
+        );
+      }
+    } finally {
+      await page.size(1440, 1000);
+    }
+  });
+
   onPage("signed out, a screen asks who is there", async (page) => {
     await page.forget();
     await page.goto(`${appUrl}/${entities[0]?.route ?? "dashboard"}`);
     await page.see('input[type="password"]', "the sign-in form");
+  });
+
+  onPage("signed out, the sign-in page leads to the manual and its PDF", async (page) => {
+    await page.forget();
+    await page.goto(`${appUrl}/auth/login`);
+    // It opens in a tab of its own, so the address is followed rather than pressed.
+    await page.see('a[href="/manual.html"]', "the way to the manual");
+    await page.goto(`${appUrl}/manual.html`);
+    await page.see("section.entity", "the manual");
+    await page.see('a.button[href="/api/sys/manual.pdf"]', "the way to its PDF");
+    expect(
+      await page.evaluate<string>("fetch('/api/sys/manual.pdf').then((answer) => answer.status + ' ' + answer.headers.get('content-type'))")
+    ).toContain("200 application/pdf");
   });
 });

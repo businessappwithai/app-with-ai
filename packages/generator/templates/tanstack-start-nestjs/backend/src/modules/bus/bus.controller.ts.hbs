@@ -33,6 +33,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { BusService } from './bus.service';
 import { I18nInterceptor } from '../i18n/i18n.interceptor';
+import { ManualService } from './manual.service';
 import { RecordSendService } from './record-send.service';
 import { TransitionService } from './transition.service';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
@@ -79,24 +80,38 @@ export class BusController {
     private readonly busService: BusService,
     private readonly transitions: TransitionService,
     private readonly sends: RecordSendService,
+    private readonly manuals: ManualService,
   ) {
   }
 
   /**
-   * Serve the application manual as a dynamically generated HTML page.
-   * The manual is built from live application dictionary data (sys_table,
-   * sys_column, sys_field, sys_workflow_transitions, sys_rule_definitions,
-   * sys_access_grant) so it always reflects the current state of the DB.
+   * The manual, written from the dictionary as it is now, for the person asking: it holds
+   * the record types their roles may open.
    * GET /bus/manual
    */
   @Get('manual')
   @ApiOperation({ summary: 'Application manual as HTML, built from live dictionary data' })
   @ApiResponse({ status: 200, description: 'Self-contained HTML manual' })
-  async manual(@Res() res: any) {
-    const html = await this.busService.renderManualHtml();
+  async manual(@Req() req: any, @Res() res: any) {
+    const html = await this.manuals.html(req);
     res.header('Content-Type', 'text/html; charset=utf-8');
     res.header('Cache-Control', 'no-store');
     res.send(html);
+  }
+
+  /**
+   * The same manual as a PDF to keep or print.
+   * GET /bus/manual.pdf
+   */
+  @Get('manual.pdf')
+  @ApiOperation({ summary: 'Application manual as a PDF' })
+  @ApiResponse({ status: 200, description: 'PDF file' })
+  async manualPdf(@Req() req: any, @Res() res: any) {
+    const { fileName, pdf } = await this.manuals.pdf(req);
+    res.header('Content-Type', 'application/pdf');
+    res.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.header('Cache-Control', 'no-store');
+    res.send(Buffer.from(pdf));
   }
 
   /**

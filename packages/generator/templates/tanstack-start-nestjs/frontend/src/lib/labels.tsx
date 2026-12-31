@@ -95,13 +95,24 @@ export function reopenKey(tableName: string): string {
   return `action.${tableName.replace(/^bus_/, "")}.reopen`;
 }
 
+/** No screen is drawn before the labels. A large model has megabytes of them, so this is long. */
+const LABELS_PATIENCE_MS = 30_000;
+
 export function LabelProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const language = wantedLanguage();
   const { data, isError, refetch } = useQuery({
     // Per person: the server leaves out what their roles may not see.
     queryKey: ["i18n", user?.id, language],
-    queryFn: () => apiClient.get<Catalogue>(`/i18n/${encodeURIComponent(language)}/dictionary`),
+    queryFn: () =>
+      apiClient.get<Catalogue>(`/i18n/${encodeURIComponent(language)}/dictionary`, undefined, {
+        signal: AbortSignal.timeout(LABELS_PATIENCE_MS),
+      }),
+    // Once more by itself, unless the server refused; after that the page offers "Try again".
+    retry: (failures, error) => {
+      const status = (error as { statusCode?: number }).statusCode ?? 0;
+      return failures < 1 && !(status >= 400 && status < 500);
+    },
     enabled: !!user,
     staleTime: 60 * 1000,
     refetchOnWindowFocus: true,

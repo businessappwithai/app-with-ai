@@ -266,6 +266,8 @@ const SHARED_SUITES = [
   "33-i18n.test.ts",
   // Send to another person with a note, and the Pending list it lands in.
   "34-record-sends.test.ts",
+  // The live manual and its PDF: each role is told about what it may read, and nothing else.
+  "37-manual.test.ts",
   // %%field … display: | readonly: | mandatory:, both sides of each condition.
   "24-field-logic.test.ts",
   // Every %%trigger: a signed webhook runs its handler, a schedule fires once.

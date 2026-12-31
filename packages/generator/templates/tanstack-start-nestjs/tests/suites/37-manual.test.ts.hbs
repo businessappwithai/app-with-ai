@@ -1,0 +1,114 @@
+/**
+ * The manual the running application writes, for whoever opens it.
+ *
+ * Held here:
+ *   - the administrator's describes every entity, and each role's exactly the ones the
+ *     model lets that role read;
+ *   - it is written in the words on the screens: no table name, no column code, no advice
+ *     meant for whoever wrote the model;
+ *   - `/bus/manual.pdf` answers a PDF to download, and a smaller one to a role that may
+ *     read less;
+ *   - neither answers without a session;
+ *   - the manual written at generation does, as a PDF too: it is open to everybody.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  entities,
+  foreignKeyFields,
+  harness,
+  HttpClient,
+  lockedEntities,
+  modelAllows,
+  type RoleAccount,
+  roleAccounts,
+  roleSession,
+} from "../harness/index.ts";
+
+const roles = roleAccounts.filter((account) => !account.isAdmin);
+/** Every record type of the model, the ones on a read-only tab included: they are read too. */
+const tables = [...entities.map((entity) => entity.route), ...lockedEntities.map((entity) => entity.route)];
+const readBy = (account: RoleAccount) => tables.filter((table) => modelAllows(account, table, "read"));
+const described = (html: string) => [...html.matchAll(/id="(entity-[^"]+)"/g)].map((match) => match[1] ?? "").sort();
+const expected = (list: string[]) => list.map((table) => `entity-${table.replace(/^bus_/, "").replace(/_/g, "-")}`).sort();
+
+async function signedIn(account: RoleAccount): Promise<HttpClient> {
+  const client = await roleSession(account.email);
+  if (!client) throw new Error(`${account.email} could not sign in`);
+  return client;
+}
+
+/** The page as somebody reads it: no styles, script or tags. */
+const words = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+
+async function manualFor(client: HttpClient): Promise<string> {
+  const { status, headers, data } = await client.get<string>("/bus/manual");
+  expect(status).toBe(200);
+  expect(headers.get("content-type")).toContain("text/html");
+  return data;
+}
+
+/** How long the PDF is in bytes, once it is known to be one. */
+async function pdfFor(client: HttpClient, path = "/bus/manual.pdf"): Promise<number> {
+  const { status, headers, data } = await client.get<string>(path);
+  expect(status).toBe(200);
+  expect(headers.get("content-type")).toContain("application/pdf");
+  expect(headers.get("content-disposition")).toMatch(/^attachment; filename="[a-z0-9-]+\.pdf"$/);
+  expect(data.slice(0, 5)).toBe("%PDF-");
+  return Number(headers.get("content-length") ?? data.length);
+}
+
+describe("the manual", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it("describes every entity to the administrator", async () => {
+    expect(described(await manualFor(harness.client))).toEqual(expected(tables));
+  });
+
+  it("is written in the words on the screens", async () => {
+    const text = words(await manualFor(harness.client));
+    for (const table of tables) expect(text).not.toContain(table);
+    expect(text).not.toMatch(/%%[a-z]/);
+    // The model's own reference columns, not anything ending in `_id`: a help text may well name
+    // `national_id` as one of the documents to choose from.
+    const codes = new Set(entities.flatMap((e) => foreignKeyFields(e).map((field) => field.name)));
+    const said = text.match(/\b[a-z][a-z0-9_]*_id\b/g) ?? [];
+    expect(said.filter((code) => codes.has(code))).toEqual([]);
+  });
+
+  for (const account of roles) {
+    it(`describes to ${account.roleName} what that role may read, and nothing else`, async () => {
+      expect(described(await manualFor(await signedIn(account)))).toEqual(expected(readBy(account)));
+    });
+  }
+
+  it("is a PDF to download, and a shorter one for a role that reads less", async () => {
+    const whole = await pdfFor(harness.client);
+    const [fewest] = roles
+      .map((account) => ({ account, reads: readBy(account).length }))
+      .sort((a, b) => a.reads - b.reads);
+    // Every role that reads everything gets the administrator's, less who may sign in.
+    if (fewest && fewest.reads < tables.length) {
+      expect(await pdfFor(await signedIn(fewest.account))).toBeLessThan(whole);
+    }
+  });
+
+  it("answers nobody who is not signed in", async () => {
+    const stranger = new HttpClient();
+    for (const path of ["/bus/manual", "/bus/manual.pdf"]) expect((await stranger.get(path, { allowFailure: true })).status).toBe(401);
+  });
+
+  it("written at generation is a PDF for anybody, signed in or not", async () => {
+    // Together, as several readers would ask: one is made, and each gets the whole of it.
+    const sizes = await Promise.all([1, 2, 3].map(() => pdfFor(new HttpClient(), "/sys/manual.pdf")));
+    expect(new Set(sizes).size).toBe(1);
+  });
+});

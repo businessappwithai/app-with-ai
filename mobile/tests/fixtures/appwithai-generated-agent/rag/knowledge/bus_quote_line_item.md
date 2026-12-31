@@ -17,7 +17,7 @@ Opened in the **Quote** window, on the **Quote Line Item** tab.
 - **Quantity**, Amount, required — How many. The customer checks this figure first, so match it to what was discussed. It is required. A decimal is allowed for services sold by the day. Enter seats, days or units.
 - **Unit Price**, Amount, required — The price for one, before any discount on this line. Take it from the catalogue price unless another figure was agreed. It is required, in the currency of the deal being quoted.
 - **Discount Percent**, Amount — The discount applied to this line, as a percentage. The approving manager weighs it, so record any reason in the approval notes. Leave empty for no discount. Enter 10 for ten percent.
-- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it. The screen works it out from the quantity, price and discount, and the quote's subtotal adds these up.
+- **Line Total**, Computed (read only), read only, Worked out on screen, not stored: Quantity × Unit Price × (100 - Discount Percent) ÷ 100, rounded to 2 decimal places. — Quantity times unit price, less the discount. Calculated — do not type into it. The screen works it out from the quantity, price and discount, and the quote's subtotal adds these up.
 
 ## Related records
 - Belongs to one Product.

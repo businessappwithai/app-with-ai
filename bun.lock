@@ -26,6 +26,8 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.5.5",
+        "@fontsource-variable/inter": "6.0.2",
+        "@fontsource-variable/newsreader": "6.0.3",
         "@gorules/zen-engine-darwin-arm64": "0.54.0",
         "@libredb/studio": "^1.3.0",
         "@nestjs/common": "^10",
@@ -42,6 +44,7 @@
         "playwright": "^1.62.0",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
+        "takumi-pdf": "0.26.1",
         "typescript": "^7.0.2",
       },
     },
@@ -681,6 +684,10 @@
     "@floating-ui/react-dom": ["@floating-ui/react-dom@2.1.8", "", { "dependencies": { "@floating-ui/dom": "^1.7.6" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-cC52bHwM/n/CxS87FH0yWdngEZrjdtLW/qVruo68qg+prK7ZQ4YGdut2GyDVpoGeAYe/h899rVeOVm6Oi40k2A=="],
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
+
+    "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.2", "", {}, "sha512-uAlj+iKhhJb1UCISBoaEvsUrZXHK/ku2MP63EB9jTkODXic6Huob0PSAkXhWLuGEN7Ug5lpjDtGF/T56ku3tNA=="],
+
+    "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@6.0.3", "", {}, "sha512-Fnlorab32O2xWW3mfOSOHkgKdWSNQiXZmtFu6gSnStET/n8AdLNe0VV7SJOj84xpqExI7WJj33VZlrgkv3IO9A=="],
 
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 
@@ -1655,6 +1662,26 @@
     "@tailwindcss/typography": ["@tailwindcss/typography@0.5.20", "", { "dependencies": { "postcss-selector-parser": "6.0.10" }, "peerDependencies": { "tailwindcss": ">=3.0.0 || >=4.0.0 || insiders" } }, "sha512-hwbzQuNUfcPvbegQFatVPl/MY/tcM9KLl963hQ5laJKPh81TEZ1+dNG9PirGvcaDBkp+BCshExAyKVPW91dozw=="],
 
     "@tailwindcss/vite": ["@tailwindcss/vite@4.3.3", "", { "dependencies": { "@tailwindcss/node": "4.3.3", "@tailwindcss/oxide": "4.3.3", "tailwindcss": "4.3.3" }, "peerDependencies": { "vite": "^5.2.0 || ^6 || ^7 || ^8" } }, "sha512-yYU8cogLeSh/ms2jh8Fj7jaba/EWa7Ja6GoUqYZaraEuCI5YS6ms6ObZgjjedm+jm6XZjdNRWBpPP6Z86oOxcw=="],
+
+    "@takumi-rs/core": ["@takumi-rs/core@2.26.1", "", { "dependencies": { "@takumi-rs/helpers": "2.26.1" }, "optionalDependencies": { "@takumi-rs/core-darwin-arm64": "2.26.1", "@takumi-rs/core-darwin-x64": "2.26.1", "@takumi-rs/core-linux-arm64-gnu": "2.26.1", "@takumi-rs/core-linux-arm64-musl": "2.26.1", "@takumi-rs/core-linux-x64-gnu": "2.26.1", "@takumi-rs/core-linux-x64-musl": "2.26.1", "@takumi-rs/core-win32-arm64-msvc": "2.26.1", "@takumi-rs/core-win32-x64-msvc": "2.26.1" }, "peerDependencies": { "csstype": "*" }, "optionalPeers": ["csstype"] }, "sha512-CEdEi1okmwf7bXcBYqAxB6s5DuPr/ewBioC5Q1lG3EB7cbtJ+63L574fKpU+A1AqboR4fG0mFGg7dtoUulqjjQ=="],
+
+    "@takumi-rs/core-darwin-arm64": ["@takumi-rs/core-darwin-arm64@2.26.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-osqJ1bQeb5ntjno33uFZzirYYnz+V8rYGizPeycupsIqbi1usetfpug9FbsurGOezVmfjZ+apOuqk3aAnWZPdw=="],
+
+    "@takumi-rs/core-darwin-x64": ["@takumi-rs/core-darwin-x64@2.26.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-Y0TGgQ6YspEJ/I14/aW7+wpXEDkgLCPhN4TO/dk7Ux3+HSmRWrdYOgjrZMIniia2T8croLWtdAxHysotTizcsQ=="],
+
+    "@takumi-rs/core-linux-arm64-gnu": ["@takumi-rs/core-linux-arm64-gnu@2.26.1", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-dPOOJrb3mvwW2TniuK8EwOQaETubPD3sOk3yRE6aX+oGGcyUvvhvFM14ZhnV07jRPgp/87EGo6TzT0Ou6smgUg=="],
+
+    "@takumi-rs/core-linux-arm64-musl": ["@takumi-rs/core-linux-arm64-musl@2.26.1", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-Fypp/ff2T8zMBszO937Reqm9nswdDVyfBcAmqC8h0AQgln63CSNpqc8TKFv3uDBefKCTeQj+bHY4nBl63nzOog=="],
+
+    "@takumi-rs/core-linux-x64-gnu": ["@takumi-rs/core-linux-x64-gnu@2.26.1", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-Wb65rXejCghg4RJRcjYxHIWK1KI5/mvUvyPY7m/Vw6ut1n/eOWq1UX3I9rkLnOONBpeRwQ5ojnQXXDcp+Iojbg=="],
+
+    "@takumi-rs/core-linux-x64-musl": ["@takumi-rs/core-linux-x64-musl@2.26.1", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-RbYDzhv7cIvhmpK4kyGQ9IwILgqxW4Bcorzsy0gM5TLSWFOO/RwiLa2ghbdTsrvxXiBXodpRglUnpnAimtNaag=="],
+
+    "@takumi-rs/core-win32-arm64-msvc": ["@takumi-rs/core-win32-arm64-msvc@2.26.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-yoYVfPAwRzEo17NGweYgkSNAZY7hh3CZzUR+Ln9LfGX/aWjQlvbrtzmkBtzCDceXuvXRutnR0b9psQdimoxQbw=="],
+
+    "@takumi-rs/core-win32-x64-msvc": ["@takumi-rs/core-win32-x64-msvc@2.26.1", "", { "os": "win32", "cpu": "x64" }, "sha512-JeG4YJBWS5ypqIOxOY2PvkrRp4dhe9J+JDV9Ir6GJB2MAqPkFmdZ8HxW87m7pyC+fZt6zdArG7Hpn5p/so90sw=="],
+
+    "@takumi-rs/helpers": ["@takumi-rs/helpers@2.26.1", "", { "peerDependencies": { "preact": "^10.0.0 || ^11.0.0", "react": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["preact", "react"] }, "sha512-Cqt5J8A0Me2LslrjxX/z8q8ygJvy9sf1s/O/++g7WFXkx5b2f//p+NLlTGd7iNPwsLRc8qg5eP8Izb+HO0Mv/w=="],
 
     "@tanstack/devtools": ["@tanstack/devtools@0.12.0", "", { "dependencies": { "@solid-primitives/event-listener": "^2.4.3", "@solid-primitives/keyboard": "^1.3.3", "@solid-primitives/resize-observer": "^2.1.3", "@tanstack/devtools-client": "0.0.6", "@tanstack/devtools-event-bus": "0.4.1", "@tanstack/devtools-ui": "0.5.1", "clsx": "^2.1.1", "goober": "^2.1.16", "solid-js": "^1.9.9" }, "bin": { "intent": "bin/intent.js" } }, "sha512-KiRMl8lFTTpNEOU4kt9mdZqQ8mTVEPwRLE8I1g3IJe5y1WpOhwNUU1E5vCq8VUsWJukszI6QmPbMs4Gw+C3cyQ=="],
 
@@ -4301,6 +4328,8 @@
     "tailwind-merge": ["tailwind-merge@3.6.0", "", {}, "sha512-uxL7qAVQriqRQPAyK3pj66VqskWqoZ37PW94jwOTwNfq/z9oyu1V+eqrZqtR2+fCiXdYOZe/Modt8GtvqNzu+w=="],
 
     "tailwindcss": ["tailwindcss@4.3.3", "", {}, "sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ=="],
+
+    "takumi-pdf": ["takumi-pdf@0.26.1", "", { "dependencies": { "@takumi-rs/core": "2.26.1", "@takumi-rs/helpers": "2.26.1" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-CYueWN9fMXRqScJTHN/5zQpZro3Mujae8raiyk/pWxlmcVyo3MBO5jcBtDQ4MYPcpBVxC9z22vGiYkbN1Agcvg=="],
 
     "tapable": ["tapable@2.3.3", "", {}, "sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A=="],
 

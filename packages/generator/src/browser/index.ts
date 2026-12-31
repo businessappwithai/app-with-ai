@@ -134,6 +134,7 @@ export function generateFromSource(options: BrowserGenerateOptions): BrowserGene
     adminName: options.adminName ?? "admin",
     source,
     pgliteUrl: options.pgliteUrl,
+    manualPdfUrl: options.manualPdfUrl,
     /* Passed through rather than defaulted here. The generator's own default is
        zero, and a page that generates an application for a model someone is
        about to read should not invent records in it unasked — but a page that

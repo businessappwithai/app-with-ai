@@ -25558,7 +25558,9 @@ class TemplateLoader {
     import_handlebars.default.registerHelper("upperCase", (str) => str?.toUpperCase() || "");
     import_handlebars.default.registerHelper("lowerCase", (str) => str?.toLowerCase() || "");
     import_handlebars.default.registerHelper("capitalize", (str) => str ? str.charAt(0).toUpperCase() + str.slice(1) : "");
-    import_handlebars.default.registerHelper("tsString", (value) => JSON.stringify(value == null ? "" : String(value).replace(/\r?\n/g, " ")));
+    import_handlebars.default.registerHelper("tsString", (value) => JSON.stringify(String(value ?? "").split(/(?:[ \t]*\r?\n){2,}/).map((paragraph) => paragraph.replace(/\r?\n/g, " ")).join(`
+
+`)));
     import_handlebars.default.registerHelper("eq", (a, b) => a === b);
     import_handlebars.default.registerHelper("ne", (a, b) => a !== b);
     import_handlebars.default.registerHelper("lt", (a, b) => a < b);
@@ -27188,6 +27190,7 @@ class NestJsBackendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/modules/sys/sys.module.ts"), sysModuleContent);
     const sysControllerContent = await this.renderTemplate("src/modules/sys/sys.controller.ts.hbs", context);
     await writeFile(join(outputDir, "src/modules/sys/sys.controller.ts"), sysControllerContent);
+    await copyFile(join(this.resolvedTemplateDir, "src/modules/sys/written-manual.ts"), join(outputDir, "src/modules/sys/written-manual.ts"));
     const sysServiceContent = await this.renderTemplate("src/modules/sys/sys.service.ts.hbs", context);
     await writeFile(join(outputDir, "src/modules/sys/sys.service.ts"), sysServiceContent);
     await mkdir(join(outputDir, "src/modules/sys/controllers"), { recursive: true });
@@ -27630,7 +27633,8 @@ export async function executeCustomValidateHooks(
       "entity-promotion.service",
       "promotion-dispatcher.service",
       "transition.service",
-      "record-send.service"
+      "record-send.service",
+      "manual.service"
     ]) {
       const content = await this.renderTemplate(`src/modules/bus/${name}.ts.hbs`, context);
       await writeFile(join(outputDir, `src/modules/bus/${name}.ts`), content);
@@ -27849,6 +27853,9 @@ export async function executeCustomValidateHooks(
     await copyFile(join(this.resolvedTemplateDir, "../../common/cron.ts"), join(outputDir, "src/common/cron.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-values.ts"), join(outputDir, "src/common/field-values.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-compute.ts"), join(outputDir, "src/common/field-compute.ts"));
+    for (const file of ["manual-page.ts", "manual-pdf.ts", "manual-fonts.ts"]) {
+      await copyFile(join(this.resolvedTemplateDir, "../../common", file), join(outputDir, "src/common", file));
+    }
     await copyFile(join(this.resolvedTemplateDir, "../../common/cascade-lookups.ts"), join(outputDir, "src/common/cascade-lookups.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/mcp-schema.ts"), join(outputDir, "src/common/mcp-schema.ts"));
     const reportDesignsSeedContent = await this.renderTemplate("../../common/seeds/report-designs.ts.hbs", context);
@@ -30029,6 +30036,7 @@ var SHARED_SUITES = [
   "29-app-and-reports-together.test.ts",
   "33-i18n.test.ts",
   "34-record-sends.test.ts",
+  "37-manual.test.ts",
   "24-field-logic.test.ts",
   "25-triggers.test.ts",
   "10-benchmark.test.ts",
@@ -31456,6 +31464,9 @@ ${source.plural}` : source.name;
   return out;
 }
 
+// packages/generator/src/manual/index.ts
+init_state_field();
+
 // packages/generator/src/reporting/pack.ts
 init_state_field();
 var APP_PASSWORD = "admin123";
@@ -32197,40 +32208,765 @@ var GRID_NOISE = new Set([
   "version"
 ]);
 
-// packages/generator/src/manual/index.ts
-function escapeHtml(value) {
+// packages/generator/src/manual/page.ts
+var STYLES = `
+:root {
+  color-scheme: light dark;
+  --bg: #fafafa; --surface: #ffffff; --muted: #f5f5f5; --border: #e5e5e5;
+  --text: #1a1a1a; --soft: #6b6b6b; --accent: #0d6e6e;
+  --band: #0d6e6e; --ink: #0d6e6e; --tint: #e2f1f0; --warn: #9a4316; --warn-tint: #fcebe1;
+}
+/* One colour for each business area, the same in the contents, its records, processes and reports. */
+.h0 { --band: #0d6e6e; --ink: #0d6e6e; --tint: #e2f1f0; }
+.h1 { --band: #1f5fa8; --ink: #1f5fa8; --tint: #e4eef9; }
+.h2 { --band: #6b47a8; --ink: #6b47a8; --tint: #eee8f8; }
+.h3 { --band: #a9501f; --ink: #a9501f; --tint: #fcebe1; }
+.h4 { --band: #3b7336; --ink: #3b7336; --tint: #e6f2e4; }
+.h5 { --band: #a23a6e; --ink: #a23a6e; --tint: #f9e7f0; }
+.h6 { --band: #85640a; --ink: #85640a; --tint: #f8f0d8; }
+.h7 { --band: #4a5b73; --ink: #4a5b73; --tint: #e8edf3; }
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1a; --surface: #1f1f1f; --muted: #2e2e2e; --border: #333333;
+    --text: #fafafa; --soft: #a3a3a3; --accent: #1ad0d5;
+    --ink: #1ad0d5; --tint: #133a3b; --warn: #f2ac82; --warn-tint: #472f21;
+  }
+  .h0 { --ink: #1ad0d5; --tint: #133a3b; }
+  .h1 { --ink: #8bbaf0; --tint: #1b3049; }
+  .h2 { --ink: #bda6ec; --tint: #332a48; }
+  .h3 { --ink: #f2ac82; --tint: #472f21; }
+  .h4 { --ink: #98cf91; --tint: #25391f; }
+  .h5 { --ink: #ec9ac1; --tint: #44283a; }
+  .h6 { --ink: #dfc065; --tint: #3c3319; }
+  .h7 { --ink: #b0bed1; --tint: #2b3440; }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; accent-color: var(--accent); }
+::selection { background: var(--accent); color: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--ink); text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.page { display: grid; grid-template-columns: 18rem minmax(0, 1fr); grid-template-rows: auto 1fr; max-width: 78rem; margin: 0 auto; }
+.cover { grid-column: 2; margin: 32px 48px 0 56px; padding: 48px; border-radius: 16px; color: #ffffff;
+         background: linear-gradient(135deg, #083f45 0%, #0d6e6e 60%, #1f7f93 100%); }
+.cover p { max-width: 40rem; font-size: 18px; }
+.cover .stamp { color: #cfe6e6; }
+.counts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 28px 0 0; }
+.counts div { display: flex; flex-direction: column-reverse; }
+.counts dt { font-size: 14px; color: #cfe6e6; }
+.counts dd { margin: 0; font: 600 32px/1.2 Newsreader, Georgia, serif; font-variant-numeric: tabular-nums; }
+main { grid-column: 2; padding: 0 48px 96px 56px; min-width: 0; }
+main p, main dd, main ol, main ul { max-width: 44rem; text-wrap: pretty; }
+h1, h2, h3, h4 { font-family: Newsreader, Georgia, "Times New Roman", serif; font-weight: 600;
+                 line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 44px; margin: 0 0 12px; letter-spacing: -0.01em; }
+h2 { font-size: 34px; margin: 0 0 12px; color: var(--ink); }
+h3 { font-size: 26px; margin: 0 0 8px; color: var(--ink); }
+h4 { font-size: 24px; margin: 0 0 16px; padding: 14px 20px; border-radius: 10px; background: var(--tint); color: var(--ink); }
+h5, h6 { font-size: 16px; font-weight: 600; line-height: 1.4; margin: 28px 0 4px; }
+h6 { font-size: 15px; color: var(--ink); }
+p { margin: 0 0 12px; }
+section, [id^="process-"], [id^="reports-"] { scroll-margin-top: 24px; }
+main > section { margin-top: 72px; }
+.area { margin-top: 64px; }
+.area-head { padding: 24px 28px; border-radius: 12px; background: var(--band); color: #ffffff; }
+.area-head h3 { margin: 0; font-size: 30px; color: #ffffff; }
+.area-head p { margin: 6px 0 0; }
+.entity { margin-top: 48px; }
+.area > .area-head + .entity { margin-top: 24px; }
+.stamp, .meta, .section-help, .detail, .marks { color: var(--soft); }
+.stamp, .marks, .meta { font-size: 14px; }
+.detail { font-size: 15px; }
+.section-help { margin-bottom: 8px; }
+.button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 0 18px;
+          border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--bg);
+          font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.cover .button { margin-top: 28px; border-color: #ffffff; background: #ffffff; color: #0a4f55; }
+.cover .button:focus-visible { outline-color: #ffffff; }
+.tag { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 9px; border-radius: 6px; background: var(--tint); color: var(--ink);
+       font-size: 13px; font-weight: 500; line-height: 1.6; }
+.tag.must { background: var(--warn-tint); color: var(--warn); }
+.tag.end { background: var(--band); color: #ffffff; }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 12px; }
+
+.bar { display: none; }
+.toc { grid-column: 1; grid-row: 1 / 3; position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+       padding: 32px 16px 32px 8px; border-right: 1px solid var(--border); font-size: 15px; }
+.toc ul { list-style: none; margin: 0 0 20px; padding: 0; max-width: none; }
+.toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.toc a:hover { background: var(--muted); }
+.toc a[aria-current] { background: var(--tint); color: var(--ink); font-weight: 600; }
+.toc .product { font-weight: 700; margin: 0 10px 12px; }
+.toc .group { margin: 0 10px 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.find { margin: 0 10px 20px; }
+.find label { display: block; margin-bottom: 4px; font-size: 14px; color: var(--soft); }
+.find input { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+              background: var(--surface); color: var(--text); font: inherit; }
+.toc .where { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.none { margin: 0 10px; color: var(--soft); }
+html.js time { white-space: nowrap; }
+html:not(.js) .find, html:not(.js) .bar button { display: none; }
+
+.facts { margin: 20px 0; padding: 12px 20px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; }
+.facts div { display: grid; grid-template-columns: 11rem 1fr; gap: 12px; padding: 4px 0; }
+.facts dt { color: var(--soft); }
+.facts dd, .fields dd { margin: 0; }
+.fields { margin: 8px 0 0; border-top: 1px solid var(--border); }
+.field { display: grid; grid-template-columns: 13rem 1fr; gap: 24px; padding: 14px 0;
+         border-bottom: 1px solid var(--border); }
+.field dt { font-weight: 600; }
+.field .named { color: var(--ink); }
+.marks { display: block; margin-top: 4px; font-weight: 400; }
+.field dd p { margin: 0 0 6px; }
+.field dd p:last-child { margin-bottom: 0; }
+code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.86em;
+       background: var(--muted); border-radius: 4px; padding: 1px 4px; }
+table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+thead th { text-align: left; background: var(--tint); color: var(--ink); font-weight: 600; padding: 9px 14px; }
+td ul.plain { margin: 0; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.titles { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; }
+.layout { margin-top: 28px; }
+.layout summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.layout .wide { overflow-x: auto; }
+.missing { color: var(--soft); font-style: italic; }
+ul.plain { margin: 4px 0 12px; padding-left: 20px; }
+.process, .about-one { margin-top: 32px; }
+.board { margin-top: 16px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.board h3 { font-size: 21px; }
+.steps { list-style: none; margin: 12px 0; padding: 0; }
+.steps li { display: flex; gap: 12px; padding: 6px 0; }
+.steps .n { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--band); color: #ffffff;
+            font-size: 13px; font-weight: 600; line-height: 26px; text-align: center; }
+footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--border);
+         color: var(--soft); font-size: 14px; }
+
+@media screen and (max-width: 60rem) {
+  .page { display: block; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+         gap: 12px; padding: 6px 20px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .bar b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .bar button { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px;
+                background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+  .toc { position: static; height: auto; padding: 20px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .js .toc { display: none; position: fixed; inset: 57px 0 0; align-self: stretch; z-index: 1; height: auto; background: var(--bg); }
+  .js .toc.open { display: block; }
+  .toc .product { display: none; }
+  .toc a { padding: 10px; }
+  .find input { min-height: 44px; font-size: 16px; }
+  .cover { margin: 16px 16px 0; padding: 28px 24px; }
+  main { padding: 0 20px 64px; }
+  section, [id^="process-"], [id^="reports-"] { scroll-margin-top: 76px; }
+  main > section { margin-top: 56px; }
+}
+@media screen and (max-width: 40rem) {
+  h1 { font-size: 34px; }
+  h2 { font-size: 29px; }
+  h3 { font-size: 24px; }
+  h4 { font-size: 21px; padding: 12px 16px; }
+  .area-head { padding: 20px; }
+  .area-head h3 { font-size: 25px; }
+  .counts { gap: 12px 28px; }
+  .field, .facts div { grid-template-columns: 1fr; gap: 4px; }
+  .titles { grid-template-columns: 1fr; gap: 6px; }
+  .stack, .stack tbody, .stack tr, .stack td { display: block; }
+  .stack thead { display: none; }
+  .stack tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .stack td { display: grid; grid-template-columns: 8.75rem 1fr; gap: 12px; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+  .stack td::before { content: attr(data-head); color: var(--soft); }
+}
+
+.targetPageNumber { display: none; }
+@page { size: A4; margin: 20mm 18mm; }
+@page :first { margin: 0; }
+@media print {
+  body { background: #ffffff; font-size: 13px; line-height: 1.5; }
+  .page, .toc { display: block; }
+  .bar, .find, .button, .layout { display: none; }
+  main { padding: 0; }
+  main p, main dd, main ol, main ul { max-width: none; }
+  .cover { margin: 0; padding: 78mm 22mm 0; width: 210mm; height: 297mm; border-radius: 0; break-after: page; }
+  .cover p { font-size: 17px; }
+  h1 { font-size: 52px; }
+  h2 { font-size: 27px; }
+  h3 { font-size: 22px; }
+  h4 { font-size: 21px; padding: 10px 16px; }
+  .area-head { padding: 18px 22px; }
+  .area-head h3 { font-size: 26px; }
+  .tag { font-size: 11px; padding: 0 7px; }
+  .steps .n { width: 20px; height: 20px; border-radius: 10px; font-size: 11px; line-height: 20px; }
+  .board { break-inside: avoid; }
+  h5, h6 { font-size: 13px; margin-top: 20px; }
+  h1, h2, h3, h4, h5, h6, thead { break-after: avoid; }
+  .field, .facts, tr, li { break-inside: avoid; }
+  .field { grid-template-columns: 11rem 1fr; padding: 8px 0; }
+  .stamp, .marks, .meta, .detail, table, .toc .group, footer { font-size: 12px; }
+  a { color: inherit; text-decoration: none; }
+  .toc { position: static; height: auto; padding: 0; border: 0; font-size: 13px; break-after: page; }
+  .toc .product { margin: 0 0 12px; color: var(--ink); font: 600 27px/1.2 Newsreader, Georgia, serif; }
+  .toc .group { margin: 12px 0 2px; }
+  .toc ul { margin: 0 0 8px; }
+  .toc a { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+  .targetPageNumber { display: inline; color: var(--soft); }
+  main > section { margin-top: 0; break-before: page; }
+  #overview { break-before: auto; }
+  #working, #signing-in, #pending, #concurrent-edits, #entities, #processes, #how-it-was-built { break-before: auto; margin-top: 40px; }
+  .area { margin-top: 0; }
+  .entity { break-before: page; margin-top: 0; }
+  .area > .area-head + .entity { break-before: auto; margin-top: 20px; }
+  footer { margin-top: 32px; }
+}
+`;
+var HUES = 8;
+var SCRIPT = `
+(function () {
+  var root = document.documentElement;
+  // The page as it was written, before anything below changes it: what a PDF is made of.
+  var written = root.outerHTML;
+  root.classList.add('js');
+  var toc = document.querySelector('.toc'), input = toc.querySelector('input');
+  var menu = document.querySelector('.bar button'), none = toc.querySelector('.none');
+  var links = [].slice.call(toc.querySelectorAll('li a'));
+  var places = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  var labels = places.map(function (place) {
+    if (!place || !place.classList.contains('entity')) return [];
+    return [].map.call(place.querySelectorAll('.field dt'), function (dt) { return dt.firstChild.textContent.trim(); });
+  });
+
+  function show(open) {
+    toc.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', String(open));
+    menu.textContent = open ? 'Close' : 'Contents';
+  }
+  menu.addEventListener('click', function () { show(!toc.classList.contains('open')); });
+  toc.addEventListener('click', function (event) { if (event.target.closest('a')) show(false); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && toc.classList.contains('open')) { show(false); menu.focus(); }
+  });
+
+  function search() {
+    var wanted = input.value.trim().toLowerCase(), found = 0;
+    links.forEach(function (link, i) {
+      var old = link.querySelector('.where');
+      if (old) old.remove();
+      var fields = wanted ? labels[i].filter(function (label) { return label.toLowerCase().indexOf(wanted) >= 0; }) : [];
+      var hit = !wanted || link.textContent.toLowerCase().indexOf(wanted) >= 0 || fields.length > 0;
+      link.parentNode.hidden = !hit;
+      if (hit) found++;
+      if (fields.length) {
+        var where = document.createElement('span');
+        where.className = 'where';
+        where.textContent = fields.slice(0, 3).join(', ') + (fields.length > 3 ? ' and ' + (fields.length - 3) + ' more' : '');
+        link.appendChild(where);
+      }
+    });
+    [].forEach.call(toc.querySelectorAll('ul'), function (list) {
+      var empty = !list.querySelector('li:not([hidden])');
+      list.hidden = empty;
+      if (list.previousElementSibling.classList.contains('group')) list.previousElementSibling.hidden = empty;
+    });
+    none.hidden = found > 0;
+    none.textContent = 'Nothing here is called "' + input.value.trim() + '".';
+  }
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', function (event) {
+    var first = toc.querySelector('li:not([hidden]) a');
+    if (event.key === 'Enter' && input.value.trim() && first) first.click();
+  });
+
+  var waiting = false;
+  function mark() {
+    waiting = false;
+    var at = -1;
+    places.forEach(function (place, i) { if (place && place.getBoundingClientRect().top <= 120) at = i; });
+    if (innerHeight + scrollY >= document.body.scrollHeight - 2) at = links.length - 1;
+    links.forEach(function (link, i) {
+      if (i !== at) return link.removeAttribute('aria-current');
+      if (link.hasAttribute('aria-current')) return;
+      link.setAttribute('aria-current', 'location');
+      var box = link.getBoundingClientRect(), pane = toc.getBoundingClientRect();
+      if (box.top < pane.top || box.bottom > pane.bottom) toc.scrollTop += box.top - pane.top - pane.height / 2;
+    });
+  }
+  addEventListener('scroll', function () { if (!waiting) { waiting = true; requestAnimationFrame(mark); } }, { passive: true });
+  mark();
+
+  var made = document.querySelector('time');
+  made.textContent = new Date(made.dateTime).toLocaleDateString(undefined, { dateStyle: 'long' });
+
+  // Read from a disk there is no server to ask for the PDF; the browser can still print it.
+  var served = document.querySelector('a.button');
+  if (served && location.protocol === 'file:') {
+    var instead = document.createElement('button');
+    instead.type = 'button';
+    instead.className = 'button';
+    instead.textContent = 'Print or save as PDF';
+    served.replaceWith(instead);
+  }
+  var print = document.querySelector('button.button');
+  if (print) print.addEventListener('click', function () {
+    var from = print.getAttribute('data-module'), label = print.textContent;
+    if (!from) return window.print();
+    print.disabled = true;
+    print.textContent = 'Making the PDF…';
+    import(from)
+      .then(function (maker) { return maker.downloadManual(written); })
+      .catch(function () { window.print(); })
+      .then(function () { print.disabled = false; print.textContent = label; });
+  });
+})();
+`;
+function esc(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-function slug2(value) {
-  return String(value).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function prose(text) {
+  return text.split(/\n{2,}/).map((paragraph) => `<p>${esc(paragraph.trim())}</p>`).join(`
+`);
 }
-var title = (value) => formatDisplayName(String(value));
-var REFERENCE_NAMES = {
-  [ReferenceType.STRING]: "Text",
-  [ReferenceType.INTEGER]: "Whole number",
-  [ReferenceType.AMOUNT]: "Amount",
-  [ReferenceType.ID]: "Identifier",
-  [ReferenceType.TEXT]: "Long text",
-  [ReferenceType.DATE]: "Date",
-  [ReferenceType.DATETIME]: "Date and time",
-  [ReferenceType.LIST]: "List",
-  [ReferenceType.TABLE]: "Table reference",
-  [ReferenceType.TABLE_DIRECT]: "Lookup",
-  [ReferenceType.YES_NO]: "Yes / No",
-  [ReferenceType.URL]: "Web address",
-  [ReferenceType.COLOR]: "Colour",
-  [ReferenceType.JSON]: "JSON",
-  [ReferenceType.PASSWORD]: "Password",
-  [ReferenceType.EMAIL]: "Email address",
-  [ReferenceType.PHONE]: "Telephone"
+var plural3 = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+var anchor = (link) => `<a href="#${esc(link.to)}">${esc(link.text)}</a>`;
+function table2(heads, rows) {
+  return `<table class="stack">
+<thead><tr>${heads.map((head) => `<th>${head}</th>`).join("")}</tr></thead>
+<tbody>
+${rows.map((row) => `<tr>${row.map((cell, i) => `<td data-head="${heads[i]}"><span>${cell}</span></td>`).join("")}</tr>`).join(`
+`)}
+</tbody>
+</table>`;
+}
+var tag = (words, kind = "") => `<span class="tag${kind ? ` ${kind}` : ""}">${esc(words)}</span>`;
+function fieldEntry(field) {
+  const detail = [];
+  if (field.chosenFrom)
+    detail.push(`Chosen from ${anchor(field.chosenFrom)} records.`);
+  for (const note of field.notes ?? [])
+    detail.push(esc(note));
+  return `<div class="field">
+<dt>${esc(field.label)} <span class="marks">${[field.control, ...field.marks ?? []].map((mark) => tag(mark, mark === "Required" ? "must" : "")).join(" ")}</span></dt>
+<dd>${field.help ? prose(field.help) : '<p class="missing">No help was written for this field.</p>'}${field.choices?.length ? `<p class="choices">${field.choices.map((choice) => tag(choice)).join(" ")}</p>` : ""}${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
+</div>`;
+}
+function factsOf(entity, reports) {
+  const facts = [];
+  if (entity.calledBy?.length)
+    facts.push(["A record is called by", entity.calledBy.map(esc).join(", ")]);
+  if (entity.needed?.length)
+    facts.push(["Needed to save", entity.needed.map(esc).join(", ")]);
+  if (entity.keptInside)
+    facts.push(["Kept inside", anchor(entity.keptInside)]);
+  if (entity.lineItems?.length)
+    facts.push(["Line items", entity.lineItems.map(anchor).join(", ")]);
+  if (reports > 0) {
+    facts.push([
+      "Reports about it",
+      anchor({ to: `reports-${entity.id}`, text: plural3(reports, "report") })
+    ]);
+  }
+  if (facts.length === 0)
+    return "";
+  return `<dl class="facts">
+${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join(`
+`)}
+</dl>`;
+}
+function lifecycleOf(entity) {
+  const flow = entity.lifecycle;
+  if (!flow || flow.moves.length === 0)
+    return "";
+  const states = [
+    ...new Set([flow.first ?? "", ...flow.moves.flatMap((move) => [move.from, move.to])])
+  ].filter(Boolean);
+  const path = [...states.filter((state) => !flow.last.includes(state)), ...flow.last];
+  const state = (name) => tag(name, flow.last.includes(name) ? "end" : "");
+  const starts = flow.first ? `A record starts at <b>${esc(flow.first)}</b>` : "";
+  const ends = flow.last.length ? `${starts ? " and finishes" : "A record finishes"} at ${flow.last.map((state) => `<b>${esc(state)}</b>`).join(" or ")}` : "";
+  return `<h5>The statuses it goes through</h5>
+<div class="path">${path.map(state).join(" ")}</div>
+<p>${starts}${ends}${starts || ends ? ". " : ""}Each button is named after the status it moves the record to, and there are no other moves:</p>
+${table2(["When it is", "Button to press", "Who may press it"], flow.moves.map((move) => [state(move.from), state(move.to), esc(move.by)]))}`;
+}
+function rulesTable(rows) {
+  const refuses = rows.some(({ rule }) => rule.refusals?.length);
+  const on = rows.some((row) => row.on);
+  return table2([
+    "Rule",
+    ...on ? ["Applies to"] : [],
+    "Checked when",
+    ...refuses ? ["What it refuses"] : []
+  ], rows.map(({ rule, on: link }) => [
+    esc(rule.name),
+    ...link ? [anchor(link)] : [],
+    esc(rule.when),
+    ...refuses ? [
+      rule.refusals?.length ? `<ul class="plain">${rule.refusals.map((words) => `<li>${esc(words)}</li>`).join("")}</ul>` : "&mdash;"
+    ] : []
+  ]));
+}
+function savingOf(entity) {
+  const parts = [];
+  if (entity.rules?.length) {
+    parts.push(rulesTable(entity.rules.map((rule) => ({ rule }))));
+  }
+  if (entity.processes?.length) {
+    parts.push(`<p>It starts ${entity.processes.map(anchor).join(", ")}.</p>`);
+  }
+  return parts.length ? `<h5>What happens when it is saved</h5>
+${parts.join(`
+`)}` : "";
+}
+function accessOf(entity) {
+  if (!entity.readers && !entity.writes?.length)
+    return "";
+  const readers = entity.readers?.length ? `<p>Seen by ${entity.readers.map((role) => `<b>${esc(role)}</b>`).join(", ")} and the Administrator. Nobody else has it on their menu.</p>` : "<p>Everybody who can sign in may open it.</p>";
+  return `<h5>Who may use it</h5>
+${readers}${entity.writes?.length ? `
+${table2(["Action", "Permitted to"], entity.writes.map((write) => [esc(write.action), write.roles.map(esc).join(", ")]))}` : ""}`;
+}
+function layoutOf(entity) {
+  const layout = entity.layout;
+  if (!layout)
+    return "";
+  const yes = (value) => value ? "Yes" : "No";
+  const sectioned = layout.sections.length > 0;
+  return `<details class="layout">
+<summary>Where it appears</summary>
+<p>The application opens this record in the <b>${esc(layout.window)}</b> window, on the <b>${esc(layout.tab)}</b> tab. These are its ${plural3(layout.fields.length, "field")} &mdash; what the screen draws, in the order it draws them. An administrator can change any of this in Application Dictionary &rarr; Fields without regenerating the application.</p>
+<div class="wide"><table>
+<thead><tr><th>Column</th><th>Label</th>${sectioned ? "<th>Section</th><th>Place</th>" : ""}<th>On the form</th><th>In the list</th><th>Order</th><th>Read only</th></tr></thead>
+<tbody>
+${layout.fields.map((field) => `<tr><td><code>${esc(field.column)}</code></td> <td>${esc(field.label)}</td>${sectioned ? ` <td>${esc(field.section ?? "—")}</td> <td>${esc(field.place ?? "—")}</td>` : ""} <td>${yes(field.onForm)}</td> <td>${yes(field.inGrid)}</td> <td>${field.formSeq}</td> <td>${yes(field.readOnly)}</td> </tr>`).join(`
+`)}
+</tbody>
+</table></div>
+${layout.handlers?.length ? `<p class="detail">Lifecycle handlers: ${layout.handlers.map((name) => `<code>${esc(name)}</code>`).join(", ")}.</p>
+` : ""}</details>`;
+}
+function entitySection(entity, reports) {
+  return `<section id="entity-${esc(entity.id)}" class="entity">
+<h4>${esc(entity.name)}</h4>
+${[
+    entity.help ? prose(entity.help) : '<p class="missing">No help was written for this window.</p>',
+    entity.tabHelp ? `<h5>Working on the ${esc(entity.tab ?? entity.name)} tab</h5>
+${prose(entity.tabHelp)}` : "",
+    factsOf(entity, reports),
+    entity.sections.some((section) => section.fields.length > 0) ? "<h5>What to fill in</h5>" : "",
+    ...entity.sections.filter((section) => section.fields.length > 0).map((section) => `<h6>${esc(section.name)}</h6>
+${section.help ? `<p class="section-help">${esc(section.help)}</p>
+` : ""}<dl class="fields">
+${section.fields.map(fieldEntry).join(`
+`)}
+</dl>`),
+    lifecycleOf(entity),
+    savingOf(entity),
+    accessOf(entity),
+    entity.related?.length ? `<h5>Related records</h5>
+<ul class="plain">
+${entity.related.map((one) => `<li>${esc(one.words.replace("{name}", entity.name))} ${anchor(one.link)}.</li>`).join(`
+`)}
+</ul>` : "",
+    layoutOf(entity)
+  ].filter(Boolean).join(`
+`)}
+</section>`;
+}
+var WORKING = [
+  [
+    "Finding a record",
+    "Open its window from the dashboard. The list searches, sorts and filters; selecting a row opens the record."
+  ],
+  [
+    "Adding and changing",
+    "Press New for an empty form. A field marked with an asterisk has to be filled in before the record saves."
+  ],
+  [
+    "Saving",
+    "A save puts the record in Draft and runs its rules and workflows together. If they accept it the record moves on. If one refuses, the record shows the reason and stays open to correct."
+  ],
+  [
+    "Status buttons",
+    "A record with a lifecycle moves only by the buttons on it, and only the moves your role may make are offered. A record in a finished state is locked."
+  ],
+  [
+    "Help on screen",
+    "The ? button on a window opens its help, its tab help and the help of every field."
+  ]
+];
+function renderManualPage(page) {
+  const entities = page.areas.flatMap((area) => area.entities);
+  const rules = entities.flatMap((entity) => (entity.rules ?? []).map((rule) => ({ entity, rule })));
+  const about = (to) => page.reports.filter((report) => report.entity?.to === to);
+  const linkTo = (entity) => ({
+    to: `entity-${entity.id}`,
+    text: entity.name
+  });
+  const hues = new Map(page.areas.flatMap((area, i) => area.entities.map((entity) => [`entity-${entity.id}`, `h${i % HUES}`])));
+  const hueOf = (to) => hues.get(to ?? "") ?? "h0";
+  const tocEntry = (link) => `<li><a href="#${esc(link.to)}">${esc(link.text)}<span class="targetPageNumber"></span></a></li>`;
+  const tocList = (heading, links, hue = "h0") => links.length ? `<p class="group ${hue}">${esc(heading)}</p>
+<ul class="${hue}">
+${links.map(tocEntry).join(`
+`)}
+</ul>` : "";
+  const contents = `<nav class="toc" id="contents" aria-label="Contents">
+<p class="product">Contents</p>
+<div class="find"><label for="find">Find a record type or a field</label><input id="find" type="search" autocomplete="off"></div>
+<p class="none" role="status" hidden></p>
+${[
+    tocList("Using the application", [
+      { to: "overview", text: "What it is for" },
+      { to: "working", text: "Working in it" },
+      ...page.accounts?.length ? [{ to: "signing-in", text: "Signing in and roles" }] : [],
+      { to: "pending", text: "Sending a record, and Pending" },
+      { to: "concurrent-edits", text: "Two people, one record" }
+    ]),
+    ...page.areas.map((area, i) => tocList(area.name, area.entities.map(linkTo), `h${i % HUES}`)),
+    tocList("Reference", [
+      ...rules.length ? [{ to: "rules", text: "Business rules" }] : [],
+      ...page.processes.length ? [{ to: "processes", text: "Processes" }] : [],
+      ...page.reports.length ? [{ to: "reports", text: "Reports and dashboards" }] : [],
+      { to: "how-it-was-built", text: "How it was built" }
+    ])
+  ].filter(Boolean).join(`
+`)}
+</nav>`;
+  const counts = [
+    ["Kinds of record", entities.length],
+    ["Business areas", page.areas.length],
+    ["Rules", rules.length],
+    ["Processes", page.processes.length],
+    ["Reports", page.reports.length]
+  ].filter(([, many]) => many > 0);
+  const reportEntry = (report) => `<div class="field"><dt>${esc(report.title)}</dt><dd>${report.help ? prose(report.help) : ""}</dd></div>`;
+  const others = page.reports.filter((report) => !entities.some((entity) => `entity-${entity.id}` === report.entity?.to));
+  const reportGroups = [
+    ...entities.map((entity) => ({
+      id: entity.id,
+      name: entity.name,
+      list: about(`entity-${entity.id}`)
+    })),
+    { id: "other", name: "Other reports", list: others }
+  ].filter((group) => group.list.length > 0);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(page.name)} &mdash; Manual</title>
+<style>${STYLES}</style>
+</head>
+<body>
+<div class="bar"><b>${esc(page.name)}</b><button type="button" aria-controls="contents" aria-expanded="false">Contents</button></div>
+<div class="page" id="top">
+<header class="cover">
+<h1>${esc(page.name)}</h1>
+<p>${esc(page.description)}</p>
+<div class="stamp">Manual for version ${esc(page.version)} &middot; <time datetime="${esc(page.generatedAt)}">${esc(page.generatedAt)}</time></div>
+<dl class="counts">
+${counts.map(([what, many]) => `<div><dt>${what}</dt><dd>${many}</dd></div>`).join(`
+`)}
+</dl>
+${page.pdf ? `<a class="button" href="${esc(page.pdf)}" download>Download as PDF</a>` : `<button type="button" class="button"${page.pdfModule ? ` data-module="${esc(page.pdfModule)}">Download as PDF` : ">Print or save as PDF"}</button>`}
+</header>
+${contents}
+<main>
+<section id="overview">
+<h2>What it is for</h2>
+${prose(page.about || page.description)}
+<p>It keeps ${plural3(entities.length, "kind")} of record${page.areas.length > 1 ? ` in ${page.areas.length} areas of the business` : ""}.</p>
+<dl class="fields">
+${page.areas.map((area) => `<div class="field ${hueOf(`entity-${area.entities[0]?.id}`)}"><dt class="named">${esc(area.name)}</dt><dd>${area.help ? prose(area.help) : ""}<p class="detail">${area.entities.map((entity) => anchor(linkTo(entity))).join(", ")}</p></dd></div>`).join(`
+`)}
+</dl>
+</section>
+
+<section id="working">
+<h2>Working in it</h2>
+<dl class="fields">
+${WORKING.map(([what, how]) => `<div class="field"><dt>${what}</dt><dd><p>${how}</p></dd></div>`).join(`
+`)}
+</dl>
+</section>
+
+${page.accounts?.length ? `<section id="signing-in">
+<h2>Signing in, and what each role sees</h2>
+<p>There is one account for each role to start with, so each can be looked at as itself. The Administrator sees everything, which makes it the account to compare the others against.</p>
+${table2(["Role", "Account", "Records it can see"], page.accounts.map((account) => [
+    esc(account.role),
+    `<code>${esc(account.email)}</code>`,
+    esc(account.sees)
+  ]))}
+${page.password ? `<p>Every one of them uses the password <code>${esc(page.password)}</code>. Change it before this application holds anything real.</p>` : ""}
+</section>` : ""}
+
+<section id="pending">
+<h2>Sending a record to somebody, and your Pending list</h2>
+<p><b>Send</b>, beside a record's name, lists the roles that can open that kind of record and the people who hold one. Choose a person or a role, write a note, and the record is in that person's Pending list, or in that of everybody who holds the role. Sending gives nobody access they did not have.</p>
+<p>The <b>Pending</b> tab beside each list holds the records sent to you or your role, with the note, and the records whose status you or your role can move. A record you were sent leaves it when you press <b>Mark as done</b> or move the record on; one sent to a role leaves everybody's list when the first of them does. A record in its last status is closed: it is on nobody's Pending list and cannot be sent.</p>
+</section>
+
+<section id="concurrent-edits">
+<h2>When two people change the same record</h2>
+<p>If somebody saved the record after you opened it, your save is not applied, so neither of you loses a change without seeing it. The ${page.stack === "browser" ? "form shows a panel" : "form opens a dialog"} listing the fields the other person changed, with their value and yours side by side, and marks the fields you both changed. It offers three choices:</p>
+${table2(["Choice", "What happens"], [
+    [
+      "Reload their version",
+      "Your unsaved edits are discarded and the form shows the record as it now stands."
+    ],
+    [
+      "Overwrite with mine",
+      "Your values are saved over theirs. If a third person has saved in the meantime, you are asked again."
+    ],
+    [
+      "Keep editing",
+      "Nothing is saved yet; the form stays open with your edits so you can change them first."
+    ]
+  ])}
+</section>
+
+<section id="entities">
+<h2>The windows</h2>
+<p>One section for each: what its records are, how they are worked, every field on the form, the moves a record may make, and who may use it.</p>
+</section>
+
+${page.areas.map((area, i) => `<section id="area-${i + 1}" class="area h${i % HUES}">
+<div class="area-head"><h3>${esc(area.name)}</h3>${area.help ? `
+<p>${esc(area.help)}</p>` : ""}</div>
+${area.entities.map((entity) => entitySection(entity, about(`entity-${entity.id}`).length)).join(`
+
+`)}
+</section>`).join(`
+
+`)}
+
+${rules.length ? `<section id="rules">
+<h2>Business rules</h2>
+<p>Each is checked when a record is saved. A rule that refuses a save refuses it for everybody, the administrator included: it is about the business, not about permissions.</p>
+${rulesTable(rules.map(({ entity, rule }) => ({ rule, on: linkTo(entity) })))}
+</section>` : ""}
+
+${page.processes.length ? `<section id="processes">
+<h2>Processes</h2>
+<p>A process works on more than one record. Its steps run in order and stop at the first that fails.</p>
+${page.processes.map((process2) => `<div id="process-${esc(process2.id)}" class="process ${hueOf(process2.on.to)}">
+<h3>${esc(process2.name)}</h3>
+<p class="meta">On ${anchor(process2.on)}${process2.when ? `, ${esc(process2.when)}` : ""}.</p>
+${process2.steps.length ? `<ol class="steps">
+${process2.steps.map((step, i) => `<li><span class="n">${i + 1}</span><span>${esc(step.label)}${step.type ? ` ${tag(step.type)}` : ""}</span></li>`).join(`
+`)}
+</ol>` : ""}
+</div>`).join(`
+`)}
+</section>` : ""}
+
+${page.reports.length ? `<section id="reports">
+<h2>Reports and dashboards</h2>
+<p>Each report answers one question about the records described above.</p>
+${(page.dashboards ?? []).map((board) => `<div class="board">
+<h3>${esc(board.title)}</h3>
+${board.role ? `<p class="meta">For ${esc(board.role)}</p>
+` : ""}${board.help ? prose(board.help) : ""}
+<ul class="titles detail">${board.reports.map((title) => `<li>${esc(title)}</li>`).join("")}</ul>
+</div>`).join(`
+`)}
+${reportGroups.map((group) => `<div id="reports-${esc(group.id)}" class="about-one ${hueOf(`entity-${group.id}`)}">
+<h3>${group.id === "other" ? esc(group.name) : `Reports about ${esc(group.name)}`}</h3>
+<dl class="fields">
+${group.list.map(reportEntry).join(`
+`)}
+</dl>
+</div>`).join(`
+`)}
+</section>` : ""}
+
+<section id="how-it-was-built">
+<h2>How this application was built</h2>
+<p>It was generated from a single model file that describes the records, the rules and the processes above. The database, the screens and this manual were all written from it.</p>
+<p>This is the <b>${page.stack === "browser" ? "browser build</b>: it runs in a tab with nothing to install, on PostgreSQL compiled to WebAssembly" : "deployable build</b>: NestJS and TanStack Start source you can read, edit and run on your own server"}.</p>
+</section>
+
+<footer>
+${esc(page.name)} ${esc(page.version)} &middot; ${plural3(entities.length, "record type")} &middot; ${plural3(rules.length, "rule")} &middot; ${plural3(page.processes.length, "process", "processes")}
+</footer>
+</main>
+</div>
+<script>${SCRIPT}<\/script>
+</body>
+</html>
+`;
+}
+function refusalsIn(graph) {
+  let nodes;
+  try {
+    const parsed = typeof graph === "string" ? JSON.parse(graph) : graph;
+    nodes = parsed?.nodes ?? [{ content: parsed }];
+  } catch {
+    return [];
+  }
+  const said = new Set;
+  for (const node of nodes) {
+    const outputs = node?.content?.outputs ?? [];
+    const message = outputs.find((output) => output.field === "message")?.id;
+    const action = outputs.find((output) => output.field === "action")?.id;
+    if (!message || !action)
+      continue;
+    for (const row of node.content?.rules ?? []) {
+      if (!/prevent|validation-error/.test(String(row[action] ?? "")))
+        continue;
+      const words = String(row[message] ?? "").trim().replace(/^(['"])([\s\S]*)\1$/, "$2");
+      if (words)
+        said.add(words);
+    }
+  }
+  return [...said];
+}
+function logicInWords(logic, label) {
+  const SAYS = {
+    "=": "is",
+    "!": "is not",
+    ">": "is more than",
+    "<": "is less than",
+    ">=": "is at least",
+    "<=": "is at most"
+  };
+  return logic.split(/\s*([&|])\s*/).map((part) => {
+    if (part === "&")
+      return "and";
+    if (part === "|")
+      return "or";
+    const match = part.trim().match(/^@(\w+)@\s*(>=|<=|=|!|>|<)\s*(.*)$/);
+    if (!match)
+      return part;
+    const value = match[3].replace(/^(['"])(.*)\1$/, "$2");
+    if (value === "")
+      return `${label(match[1])} ${match[2] === "!" ? "is filled in" : "is empty"}`;
+    const shown = value === "Y" ? "Yes" : value === "N" ? "No" : value.replace(/_/g, " ");
+    return `${label(match[1])} ${SAYS[match[2]]} ${shown}`;
+  }).join(" ");
+}
+var CONTROL_NAMES = {
+  10: "Text",
+  11: "Whole number",
+  12: "Amount",
+  13: "Identifier",
+  14: "Long text",
+  15: "Date",
+  16: "Date and time",
+  17: "List",
+  18: "Table reference",
+  19: "Lookup",
+  20: "Yes / No",
+  24: "Web address",
+  27: "Colour",
+  28: "JSON",
+  29: "Password",
+  30: "Email address",
+  31: "Telephone"
 };
-function controlFor(attribute, referenceId) {
-  if (attribute.computedKind)
-    return "Computed (read only)";
-  if (attribute.enumValues?.length)
-    return "Choice";
-  return REFERENCE_NAMES[referenceId] ?? "Text";
-}
 var ROLLUP_WORDS = {
   sum: "total",
   avg: "average",
@@ -32238,190 +32974,130 @@ var ROLLUP_WORDS = {
   max: "largest",
   count: "number"
 };
-function computedSentence(attribute) {
+function rollupInWords(fn, child, column, where) {
+  return `Worked out on screen, not stored: the ${ROLLUP_WORDS[fn] ?? fn} of ${column ? `${column} over its ` : ""}${child} rows${where ? ` where ${where}` : ""}.`;
+}
+function formulaInWords(formula, label) {
+  const rounded = formula.trim().match(/^round\(([\s\S]*),\s*(\d+)\s*\)$/);
+  const words = (rounded?.[1] ?? formula).replace(/coalesce\(\s*(@\w+@)\s*,\s*0\s*\)/g, "$1").replace(/\s*\*\s*/g, " × ").replace(/\s*\/\s*/g, " ÷ ").replace(/@(\w+)@/g, (_, column) => label(column)).trim();
+  return `Worked out on screen, not stored: ${words}${rounded ? `, rounded to ${rounded[2]} decimal places` : ""}.`;
+}
+
+// packages/generator/src/manual/index.ts
+function slug2(value) {
+  return String(value).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+var title = (value) => formatDisplayName(String(value));
+function controlFor(attribute, referenceId) {
+  if (attribute.computedKind)
+    return "Computed (read only)";
+  if (attribute.enumValues?.length)
+    return "Choice";
+  return CONTROL_NAMES[referenceId] ?? "Text";
+}
+function computedSentence(attribute, label = title) {
   if (attribute.computedKind === "rollup" && attribute.rollup) {
     const { fn, childEntity, childColumn, where } = attribute.rollup;
-    const of = childColumn ? `${title(childColumn)} over its ` : "";
-    return `Computed on screen, not stored: the ${ROLLUP_WORDS[fn] ?? fn} of ${of}` + `${title(childEntity)} rows${where ? ` where ${where}` : ""}.`;
+    return rollupInWords(fn, title(childEntity), childColumn && title(childColumn), where);
   }
   if (attribute.computedKind === "calculated" && attribute.computedExpression) {
-    return `Computed on screen, not stored: = ${attribute.computedExpression}`;
+    return formulaInWords(attribute.computedExpression, label);
   }
   return null;
-}
-function prose(text) {
-  return text.split(/\n{2,}/).map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`).join(`
-      `);
 }
 var LOGIC_WORDS = [
   ["displayLogic", "Shown only when"],
   ["readOnlyLogic", "Read only when"],
   ["mandatoryLogic", "Required when"]
 ];
-function fieldEntry(entity, attribute, label, targets, labels) {
+function fieldOf(model, entity, attribute, targets, names) {
   const isPrimary = attribute.name === (entity.primaryKey || "id");
-  const control = controlFor(attribute, referenceIdFor(attribute, isPrimary));
-  const marks = [control];
+  const labels = model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
+  const marks = [];
   if (attribute.required && !isPrimary)
     marks.push("Required");
   if (attribute.unique)
     marks.push("Unique");
   if (attribute.maxLength)
     marks.push(`Up to ${attribute.maxLength} characters`);
-  const detail = [];
-  if (attribute.enumValues?.length) {
-    detail.push(`Choices: ${attribute.enumValues.map((value) => escapeHtml(labels[value] ?? title(value))).join(", ")}.`);
-  }
-  if (attribute.isForeignKey) {
-    const target = targets.get(attribute.name);
-    if (target) {
-      detail.push(`Chosen from <a href="#entity-${slug2(target)}">${escapeHtml(title(target))}</a> records.`);
-    }
-  }
-  const computed = computedSentence(attribute);
-  if (computed)
-    detail.push(escapeHtml(computed));
-  for (const [key, words] of LOGIC_WORDS) {
-    const logic = attribute[key];
-    if (logic)
-      detail.push(`${words} <code>${escapeHtml(logic)}</code>.`);
-  }
-  return `        <div class="field">
-          <dt>${escapeHtml(label)} <span class="marks">${marks.map(escapeHtml).join(" &middot; ")}</span></dt>
-          <dd>${attribute.description ? prose(attribute.description) : '<p class="missing">The model gives this field no help.</p>'}${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
-        </div>`;
+  const target = attribute.isForeignKey ? targets.get(attribute.name) : undefined;
+  const computed = computedSentence(attribute, names.label);
+  return {
+    label: names.label(attribute.name),
+    control: controlFor(attribute, referenceIdFor(attribute, isPrimary)),
+    marks,
+    help: attribute.description,
+    choices: attribute.enumValues?.map((value) => labels[value] ?? title(value)),
+    chosenFrom: target ? names.link(target) : undefined,
+    notes: [
+      ...computed ? [computed] : [],
+      ...LOGIC_WORDS.flatMap(([key, words]) => attribute[key] ? [`${words} ${logicInWords(attribute[key], names.label)}.`] : [])
+    ]
+  };
 }
-function fieldReference(model, entity, layout, targets) {
+function formOf(model, entity, layout, targets, names) {
   if (!layout)
-    return "";
+    return [];
   const attributes = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
-  const labelsOf = (attribute) => model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
-  const groups = new Map(layout.sections.map((section) => [section.name, []]));
+  const sections = new Map(layout.sections.map((section) => [
+    section.name,
+    { name: section.name, help: section.help, fields: [] }
+  ]));
   for (const field of layout.fields) {
     const attribute = attributes.get(field.column);
     if (!attribute || !field.onForm || GRID_NOISE.has(field.column))
       continue;
     const name = field.section ?? "Fields";
-    const list = groups.get(name) ?? [];
-    list.push(fieldEntry(entity, attribute, field.label, targets, labelsOf(attribute)));
-    groups.set(name, list);
+    const section = sections.get(name) ?? { name, help: undefined, fields: [] };
+    section.fields.push(fieldOf(model, entity, attribute, targets, names));
+    sections.set(name, section);
   }
-  return [...groups].filter(([, fields]) => fields.length > 0).map(([name, fields]) => {
-    const help = layout.sections.find((section) => section.name === name)?.help;
-    return `      <h4>${escapeHtml(name)}</h4>
-${help ? `      <p class="section-help">${escapeHtml(help)}</p>
-` : ""}      <dl class="fields">
-${fields.join(`
-`)}
-      </dl>`;
-  }).join(`
-`);
+  return [...sections.values()];
 }
-function atAGlance(model, entity, layout) {
-  const labelOf = new Map(layout?.fields.map((field) => [field.column, field.label]));
-  const label = (column) => labelOf.get(column) ?? title(column);
-  const required = entity.attributes.filter((a) => a.required && a.name !== (entity.primaryKey || "id") && !GRID_NOISE.has(a.name)).map((a) => label(a.name));
-  const lines = model.entities.filter((other) => other.parentEntity === entity.name);
-  const reports = model.reports.filter((report) => report.entity === entity.name);
-  const facts = [];
-  if (entity.identifierColumns?.length) {
-    facts.push(["A record is called by", entity.identifierColumns.map(label).join(", ")]);
-  }
-  if (required.length)
-    facts.push(["Needed to save", required.join(", ")]);
-  if (entity.parentEntity)
-    facts.push(["Kept inside", title(entity.parentEntity)]);
-  if (lines.length)
-    facts.push(["Line items", lines.map((other) => title(other.name)).join(", ")]);
-  if (reports.length)
-    facts.push(["Reports about it", reports.map((r) => r.title).join(", ")]);
-  if (facts.length === 0)
-    return "";
-  return `      <dl class="facts">
-${facts.map(([term, value]) => `        <div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join(`
-`)}
-      </dl>`;
-}
-function reportsSection(model) {
-  if (model.reports.length === 0)
-    return "";
-  const titles = new Map(model.reports.map((report) => [report.name, report.title]));
-  const dashboards = model.dashboards.map((board) => `    <div class="process">
-      <h3>${escapeHtml(board.title)}</h3>
-      ${board.role ? `<p class="meta">For ${escapeHtml(title(board.role))}</p>` : ""}
-      ${board.help ? prose(board.help) : ""}
-      <p class="detail">${board.reports.map((name) => escapeHtml(titles.get(name) ?? title(name))).join(" &middot; ")}</p>
-    </div>`).join(`
-`);
-  return `  <section id="reports">
-    <h2>Reports and dashboards</h2>
-    <p>Each report answers one question about the records described above.</p>
-${dashboards}
-    <dl class="fields">
-${model.reports.map((report) => `      <div class="field"><dt>${escapeHtml(report.title)}${report.entity ? ` <span class="marks">${escapeHtml(title(report.entity))}</span>` : ""}</dt><dd>${report.help ? prose(report.help) : ""}</dd></div>`).join(`
-`)}
-    </dl>
-  </section>`;
-}
-function relationshipPhrase(relationship, entityName) {
+function relationPhrase(relationship, entityName) {
   const outgoing = relationship.sourceEntity === entityName;
-  const other = outgoing ? relationship.targetEntity : relationship.sourceEntity;
-  const link = `<a href="#entity-${slug2(other)}">${escapeHtml(title(other))}</a>`;
   switch (relationship.cardinality) {
     case "oneToMany":
-      return outgoing ? `has many ${link} records` : `belongs to one ${link}`;
+      return outgoing ? "Each {name} has many" : "Each {name} belongs to one";
     case "manyToOne":
-      return outgoing ? `belongs to one ${link}` : `has many ${link} records`;
+      return outgoing ? "Each {name} belongs to one" : "Each {name} has many";
     case "manyToMany":
-      return `is linked to many ${link} records`;
+      return "Each {name} is linked to many";
     default:
-      return `has one ${link}`;
+      return "Each {name} has one";
   }
 }
-function relationshipsFor(model, entity) {
-  const related = model.relationships.filter((relationship) => relationship.sourceEntity === entity.name || relationship.targetEntity === entity.name);
-  if (related.length === 0)
-    return "";
-  const items = related.map((relationship) => `<li>Each <b>${escapeHtml(title(entity.name))}</b> ${relationshipPhrase(relationship, entity.name)}.</li>`).join(`
-          `);
-  return `      <h4>Related records</h4>
-      <ul class="plain">
-          ${items}
-      </ul>`;
+function relatedTo(model, entity, names) {
+  return model.relationships.filter((one) => one.sourceEntity === entity.name || one.targetEntity === entity.name).map((one) => ({
+    words: relationPhrase(one, entity.name),
+    link: names.link(one.sourceEntity === entity.name ? one.targetEntity : one.sourceEntity)
+  }));
 }
-function screensFor(dictionary, entity) {
-  const layout = dictionary.get(entity.name);
-  if (!layout)
-    return "";
-  const sectioned = layout.sections.length > 0;
-  const rows = layout.fields.map((field) => `          <tr>
-            <td><code>${escapeHtml(field.column)}</code></td>
-            <td>${escapeHtml(field.label)}</td>${sectioned ? `
-            <td>${escapeHtml(field.section ?? "—")}</td>
-            <td>${escapeHtml(field.place ?? "—")}</td>` : ""}
-            <td>${field.onForm ? "Yes" : "No"}</td>
-            <td>${field.inGrid ? "Yes" : "No"}</td>
-            <td>${field.formSeq}</td>
-            <td>${field.readOnly ? "Yes" : "No"}</td>
-          </tr>`).join(`
-`);
-  const sections = sectioned ? `
-      <p>The form is laid out in ${layout.sections.length} section${layout.sections.length === 1 ? "" : "s"}, each a grid of two columns:</p>
-      <ul class="plain">
-          ${layout.sections.map((section) => `<li><b>${escapeHtml(section.name)}</b>${section.help ? ` &mdash; ${escapeHtml(section.help)}` : ""}</li>`).join(`
-          `)}
-      </ul>` : "";
-  return `      <details class="layout">
-      <summary>Where it appears</summary>
-      <p>The application opens this record in the <b>${escapeHtml(layout.window)}</b> window, on the <b>${escapeHtml(layout.tab)}</b> tab. These are its ${layout.fields.length} field${layout.fields.length === 1 ? "" : "s"} &mdash; what the screen draws, in the order it draws them. An administrator can change any of this in Application Dictionary &rarr; Fields without regenerating the application.</p>${sections}
-      <table>
-        <thead><tr><th>Column</th><th>Label</th>${sectioned ? "<th>Section</th><th>Place</th>" : ""}<th>On the form</th><th>In the list</th><th>Order</th><th>Read only</th></tr></thead>
-        <tbody>
-${rows}
-        </tbody>
-      </table>
-      </details>`;
+var stateName = (state) => moveLabel(undefined, state);
+function lifecycleOf2(model, entity) {
+  const workflow = model.workflows.find((one) => one.entity === entity.name);
+  if (!workflow)
+    return;
+  const pressedBy = (from, to, event) => {
+    const roles = model.rbac.transitions.filter((grant) => grant.entity === entity.name && (grant.transition === event || grant.transition === `${from}->${to}`)).flatMap((grant) => grant.roles);
+    return roles.length > 0 ? [...new Set(roles)].map(title).join(", ") : "Anyone who may edit the record";
+  };
+  return {
+    first: workflow.initial ? stateName(workflow.initial) : undefined,
+    last: workflow.terminal.map(stateName),
+    moves: workflow.transitions.map((move) => ({
+      from: stateName(move.from),
+      to: stateName(move.to),
+      by: pressedBy(move.from, move.to, move.trigger)
+    }))
+  };
 }
+var RULE_WHEN = {
+  CREATE: "it is created",
+  UPDATE: "it is changed",
+  DELETE: "it is deleted",
+  ALL: "it is saved or deleted"
+};
 function manualDictionary(model) {
   const context = new DictionaryGenerator({
     databaseType: "postgresql",
@@ -32487,347 +33163,107 @@ function manualDictionary(model) {
   }
   return byEntity;
 }
-function workflowFor(model, entity) {
-  const workflows = model.workflows.filter((workflow) => workflow.entity === entity.name);
-  if (workflows.length === 0)
-    return "";
-  return workflows.map((workflow) => {
-    const pressedBy = (from, to, event) => {
-      const roles = model.rbac.transitions.filter((grant) => grant.entity === entity.name && (grant.transition === event || grant.transition === `${from}->${to}`)).flatMap((grant) => grant.roles);
-      return roles.length > 0 ? [...new Set(roles)].map((role) => escapeHtml(title(role))).join(", ") : "Anyone who may edit the record";
-    };
-    const rows = workflow.transitions.map((transition) => `          <tr><td>${escapeHtml(title(transition.from))}</td><td>${escapeHtml(title(transition.to))}</td><td>${transition.trigger ? escapeHtml(title(transition.trigger)) : "&mdash;"}</td><td>${pressedBy(transition.from, transition.to, transition.trigger)}</td></tr>`).join(`
-`);
-    return `      <h4>Lifecycle &mdash; ${escapeHtml(workflow.name)}</h4>
-      <p>A record starts at <code>${escapeHtml(workflow.initial ?? "—")}</code>${workflow.terminal.length ? ` and finishes at ${workflow.terminal.map((state) => `<code>${escapeHtml(state)}</code>`).join(" or ")}` : ""}. These are the moves it may make, and no others:</p>
-      <table>
-        <thead><tr><th>From</th><th>To</th><th>Button</th><th>Who may press it</th></tr></thead>
-        <tbody>
-${rows}
-        </tbody>
-      </table>`;
-  }).join(`
-`);
-}
-function rulesFor(model, entity) {
-  const rules = model.rules.filter((rule) => rule.entity === entity.name);
-  const hooks = model.hooks.filter((hook) => hook.entity === entity.name);
-  const sagas = model.sagas.filter((saga) => saga.entity === entity.name);
-  if (rules.length === 0 && hooks.length === 0 && sagas.length === 0)
-    return "";
-  const parts = ["      <h4>What happens when it is written</h4>"];
-  if (rules.length > 0) {
-    parts.push(`      <table>
-        <thead><tr><th>Rule</th><th>Runs on</th><th>Order</th></tr></thead>
-        <tbody>
-${rules.map((rule) => `          <tr><td><code>${escapeHtml(rule.name)}</code></td><td>${escapeHtml(rule.event)} (${escapeHtml(rule.operation)})</td><td>${rule.priority}</td></tr>`).join(`
-`)}
-        </tbody>
-      </table>`);
-  }
-  if (hooks.length > 0) {
-    parts.push(`      <p><b>Handlers:</b> ${hooks.map((hook) => `<code>${escapeHtml(hook.type)}</code>${hook.field ? ` on <code>${escapeHtml(hook.field)}</code>` : ""}${hook.status ? ` when it becomes ${escapeHtml(title(hook.status))}` : ""}`).join(", ")}</p>`);
-  }
-  if (sagas.length > 0) {
-    parts.push(`      <p><b>Processes:</b> ${sagas.map((saga) => `<a href="#process-${slug2(saga.name)}">${escapeHtml(saga.name)}</a>`).join(", ")}</p>`);
-  }
-  return parts.join(`
-`);
-}
-function accessFor(model, entity, visibility) {
-  const readers = visibility[entity.name];
-  const rules = model.rbac.operations.filter((rule) => rule.entity === entity.name);
-  if (!readers && rules.length === 0)
-    return "";
-  const parts = ["      <h4>Who may use it</h4>"];
-  parts.push(readers && readers.length > 0 ? `      <p>Visible to ${readers.map((role) => `<b>${escapeHtml(title(role))}</b>`).join(", ")}, and to the Administrator. Nobody else sees it at all &mdash; it is absent from their menu rather than refused when opened.</p>` : "      <p>Visible to every signed-in user; the model places no restriction on reading it.</p>");
-  const writes = rules.filter((rule) => rule.operation !== "read");
-  if (writes.length > 0) {
-    parts.push(`      <table>
-        <thead><tr><th>Action</th><th>Permitted to</th></tr></thead>
-        <tbody>
-${writes.map((rule) => `          <tr><td>${escapeHtml(title(rule.operation))}</td><td>${rule.roles.map((role) => escapeHtml(title(role))).join(", ")}</td></tr>`).join(`
-`)}
-        </tbody>
-      </table>`);
-  }
-  return parts.join(`
-`);
-}
 function renderManual(model, options) {
-  const generatedAt = options.generatedAt ?? new Date().toISOString();
   const access = deriveAccess(model.rbac, {
     projectId: slug2(options.name) || "app",
     adminEmail: options.adminEmail,
     entities: model.entities.map((entity) => entity.name)
   });
-  const categoryOf = new Map;
-  for (const category of model.categories) {
-    for (const name of category.entities)
-      categoryOf.set(name, category.name);
-  }
-  const entities = [...model.entities].sort((a, b) => a.name.localeCompare(b.name));
   const targets = entityTargets(model.entities, model.relationships);
   const dictionary = manualDictionary(model);
-  const headingOf = (entity) => entity.parentEntity ? title(entity.name) : dictionary.get(entity.name)?.window ?? title(entity.name);
-  const grouped = new Map;
-  for (const entity of entities) {
-    const area = categoryOf.get(entity.name) ?? "Records";
-    grouped.set(area, [...grouped.get(area) ?? [], entity]);
-  }
-  const contents = `
-  <nav class="toc" aria-label="Contents">
-    <p class="product">${escapeHtml(options.name)}</p>
-    <ul>
-      <li><a href="#overview">About the application</a></li>
-      <li><a href="#working">Working in it</a></li>
-      <li><a href="#signing-in">Signing in and roles</a></li>
-      <li><a href="#pending">Sending a record, and Pending</a></li>
-      <li><a href="#concurrent-edits">Two people, one record</a></li>
-${model.rules.length ? `      <li><a href="#rules">Business rules</a></li>
-` : ""}${model.sagas.length ? `      <li><a href="#processes">Processes</a></li>
-` : ""}${model.reports.length ? `      <li><a href="#reports">Reports and dashboards</a></li>
-` : ""}    </ul>
-${[...grouped].map(([area, list]) => `    <p class="area">${escapeHtml(area)}</p>
-    <ul>
-${list.map((entity) => `      <li><a href="#entity-${slug2(entity.name)}">${escapeHtml(headingOf(entity))}</a></li>`).join(`
-`)}
-    </ul>`).join(`
-`)}
-  </nav>`;
-  const entitySections = entities.map((entity) => {
-    const category = categoryOf.get(entity.name);
+  const headings = new Map(model.entities.map((entity) => [
+    entity.name,
+    entity.parentEntity ? title(entity.name) : dictionary.get(entity.name)?.window ?? title(entity.name)
+  ]));
+  const linkTo = (name) => ({
+    to: `entity-${slug2(name)}`,
+    text: headings.get(name) ?? title(name)
+  });
+  const entityOf = (entity) => {
     const layout = dictionary.get(entity.name);
-    return `    <section id="entity-${slug2(entity.name)}" class="entity">
-      <h3>${escapeHtml(headingOf(entity))}</h3>
-      ${category ? `<p class="meta">${escapeHtml(category)}</p>` : ""}
-      ${entity.description ? prose(entity.description) : `<p class="missing">The model gives this window no help.</p>`}
-      ${entity.tabHelp ? `<h4>Working on the ${escapeHtml(layout?.tab ?? title(entity.name))} tab</h4>
-      ${prose(entity.tabHelp)}` : ""}
-${[
-      atAGlance(model, entity, layout),
-      fieldReference(model, entity, layout, targets.get(entity.name) ?? new Map),
-      workflowFor(model, entity),
-      rulesFor(model, entity),
-      accessFor(model, entity, access.entityVisibility),
-      relationshipsFor(model, entity),
-      screensFor(dictionary, entity)
-    ].filter(Boolean).join(`
-`)}
-    </section>`;
-  }).join(`
-
-`);
-  const rulesSection = model.rules.length ? `  <section id="rules">
-    <h2>The decisions it makes</h2>
-    <p>Each of these is a decision table the application evaluates when a record is written. A rule that refuses a write refuses it for everyone, including an administrator &mdash; it is a statement about the business, not about permissions.</p>
-    <table>
-      <thead><tr><th>Rule</th><th>Applies to</th><th>Runs on</th></tr></thead>
-      <tbody>
-${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</code></td><td><a href="#entity-${slug2(rule.entity)}">${escapeHtml(title(rule.entity))}</a></td><td>${escapeHtml(rule.event)}</td></tr>`).join(`
-`)}
-      </tbody>
-    </table>
-      </section>` : "";
-  const processSection = model.sagas.length ? `  <section id="processes">
-    <h2>The processes it runs</h2>
-    <p>A process spans more than one record. Its steps run in order and stop at the first failure.</p>
-${model.sagas.map((saga) => `    <div id="process-${slug2(saga.name)}" class="process">
-      <h3>${escapeHtml(saga.name)}</h3>
-      <p class="meta">On <a href="#entity-${slug2(saga.entity)}">${escapeHtml(title(saga.entity))}</a>, ${escapeHtml(sagaStart(saga))}.</p>
-      <ol>
-${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="tag">${escapeHtml(step.type)}</span></li>`).join(`
-`)}
-      </ol>
-    </div>`).join(`
-`)}
-      </section>` : "";
-  const accountRows = access.users.map((user) => `        <tr><td>${escapeHtml(user.roleName)}</td><td><code>${escapeHtml(user.email)}</code></td><td>${user.isAdmin ? `all ${model.entities.length}` : `${access.entityCounts[user.roleName] ?? 0} of ${model.entities.length}`}</td></tr>`).join(`
-`);
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(options.name)} &mdash; Manual</title>
-<style>
-/* Inline, and deliberately: this file is opened from a Service Worker, from a
-   static directory, and by double-clicking it out of a zip. A stylesheet
-   reference survives only the first two. */
-:root {
-  --bg: #fafafa; --surface: #ffffff; --muted: #f5f5f5; --border: #e5e5e5;
-  --text: #1a1a1a; --soft: #5c5c5c; --accent: #0d6e6e;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141416; --surface: #1c1c1f; --muted: #232327; --border: #33333a;
-    --text: #ececee; --soft: #a9aab0; --accent: #5cc2c2;
-  }
-}
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-.page { display: grid; grid-template-columns: 17rem minmax(0, 1fr); max-width: 80rem; margin: 0 auto; }
-.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
-       padding: 24px 16px; border-right: 1px solid var(--border); font-size: 14px; }
-.toc ul { list-style: none; margin: 0 0 16px; padding: 0; }
-.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
-.toc a:hover { background: var(--muted); color: var(--accent); }
-.toc .product { font-weight: 700; margin: 0 8px 12px; }
-.toc .area { margin: 0 8px 4px; font-weight: 600; color: var(--soft); }
-a { color: var(--accent); }
-a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-main { padding: 40px 40px 96px; min-width: 0; }
-main p, main dd { max-width: 46rem; text-wrap: pretty; }
-h1, h2, h3 { font-family: Newsreader, Georgia, "Times New Roman", serif; font-weight: 600;
-             line-height: 1.2; text-wrap: balance; }
-h1 { font-size: 36px; margin: 0 0 12px; }
-h2 { font-size: 28px; margin: 56px 0 12px; }
-h3 { font-size: 26px; margin: 0 0 4px; }
-h4 { font-size: 16px; margin: 32px 0 8px; }
-p { margin: 0 0 12px; }
-.stamp, .meta { font-size: 13px; color: var(--soft); }
-section { scroll-margin-top: 16px; }
-.entity { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 40px; }
-.facts { margin: 20px 0; padding: 12px 16px; background: var(--muted); border-radius: 8px; }
-.facts div { display: grid; grid-template-columns: 12rem 1fr; gap: 12px; padding: 4px 0; }
-.facts dt { color: var(--soft); }
-.facts dd, .fields dd { margin: 0; }
-.fields { margin: 0; border-top: 1px solid var(--border); }
-.field { display: grid; grid-template-columns: 14rem 1fr; gap: 24px; padding: 12px 0;
-         border-bottom: 1px solid var(--border); }
-.field dt { font-weight: 600; }
-.marks { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
-.field dd p { margin: 0 0 6px; }
-.detail, .section-help { font-size: 14px; color: var(--soft); }
-code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.86em;
-       background: var(--muted); border-radius: 4px; padding: 1px 4px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
-thead th { text-align: left; color: var(--soft); font-weight: 600; padding: 8px 12px 8px 0;
-           border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
-.layout { margin-top: 32px; }
-.layout summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
-.missing { color: var(--soft); font-style: italic; }
-ul.plain { margin: 4px 0 12px; padding-left: 20px; }
-.process { margin: 24px 0; }
-footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border);
-         color: var(--soft); font-size: 13px; }
-@media (max-width: 52rem) {
-  .page { display: block; }
-  .toc { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
-  main { padding: 24px 16px 64px; }
-  .field, .facts div { grid-template-columns: 1fr; gap: 4px; }
-}
-@media print {
-  .toc { display: none; }
-  .page { display: block; }
-  .entity { break-before: page; }
-  a { color: inherit; text-decoration: none; }
-}
-</style>
-</head>
-<body>
-<div class="page" id="top">
-${contents}
-<main>
-
-  <header class="title">
-    <h1>${escapeHtml(options.name)}</h1>
-    <p>${escapeHtml(options.description)}</p>
-    <!-- The full ISO instant rather than a friendly date, and deliberately so:
-         CI generates this application twice and diffs the two trees to police
-         the WASM overlay's footprint, blanking ISO timestamps first. A
-         "2026-08-22" would survive that blanking and make the two copies differ
-         whenever the pair of runs straddles midnight. -->
-    <div class="stamp">Manual for version ${escapeHtml(options.version)} &middot; generated <time datetime="${escapeHtml(generatedAt)}">${escapeHtml(generatedAt)}</time></div>
-  </header>
-
-  <section id="overview">
-    <h2>About the application</h2>
-    ${model.applicationHelp ? prose(model.applicationHelp) : `<p>${escapeHtml(options.description)}</p>`}
-    <p>${escapeHtml(options.name)} keeps ${model.entities.length} kinds of record${model.entities.length === 1 ? "" : "s"}${model.categories.length ? ` in ${model.categories.length} areas of the business` : ""}.</p>
-${model.categories.length ? `    <dl class="fields">
-${model.categories.map((category) => `      <div class="field"><dt>${escapeHtml(category.name)}</dt><dd>${category.description ? `<p>${escapeHtml(category.description)}</p>` : ""}<p class="detail">${category.entities.map((name) => `<a href="#entity-${slug2(name)}">${escapeHtml(title(name))}</a>`).join(", ")}</p></dd></div>`).join(`
-`)}
-    </dl>` : ""}
-  </section>
-
-  <section id="working">
-    <h2>Working in it</h2>
-    <dl class="fields">
-      <div class="field"><dt>Finding a record</dt><dd><p>Open its window from the dashboard. The list searches, sorts and filters; selecting a row opens the record.</p></dd></div>
-      <div class="field"><dt>Adding and changing</dt><dd><p>Press New for an empty form. A field marked with an asterisk has to be filled in before the record saves.</p></dd></div>
-      <div class="field"><dt>Saving</dt><dd><p>A save puts the record in Draft and runs its rules and workflows together. If they accept it the record moves on. If one refuses, the record shows the reason and stays open to correct.</p></dd></div>
-      <div class="field"><dt>Status buttons</dt><dd><p>A record with a lifecycle moves only by the buttons on it, and only the moves your role may make are offered. A record in a finished state is locked.</p></dd></div>
-      <div class="field"><dt>Help on screen</dt><dd><p>The ? button on a window opens its help, its tab help and the help of every field.</p></dd></div>
-    </dl>
-  </section>
-
-  <section id="signing-in">
-    <h2>Signing in, and what each role sees</h2>
-    <p>The application is seeded with one account per role the model names, so each can be looked at as itself. The Administrator bypasses every restriction, which is what makes it the account to compare the others against.</p>
-    <table>
-      <thead><tr><th>Role</th><th>Account</th><th>Records it can see</th></tr></thead>
-      <tbody>
-${accountRows}
-      </tbody>
-    </table>
-${options.adminPassword ? `    <p>Every seeded account uses the password <code>${escapeHtml(options.adminPassword)}</code>. It is demonstration data &mdash; change it before this application holds anything real.</p>` : ""}
-      </section>
-
-  <section id="entities">
-    <h2>The windows</h2>
-    <p>One section for each window: what its records are, how they are worked, every field on the form, the moves a record may make, and who may use it.</p>
-
-${entitySections}
-  </section>
-
-  <section id="pending">
-    <h2>Sending a record to somebody, and your Pending list</h2>
-    <p><b>Send</b>, beside a record's name, lists the roles that can open that kind of record and the people who hold one. Choose a person or a role, write a note, and the record is in that person's Pending list, or in that of everybody who holds the role. Sending gives nobody access they did not have.</p>
-    <p>The <b>Pending</b> tab beside each list holds the records sent to you or your role, with the note, and the records whose status you or your role can move. A record you were sent leaves it when you press <b>Mark as done</b> or move the record on; one sent to a role leaves everybody's list when the first of them does. A record in its last status is closed: it is on nobody's Pending list and cannot be sent.</p>
-  </section>
-
-  <section id="concurrent-edits">
-    <h2>When two people change the same record</h2>
-    <p>Every record carries a version number, and every save raises it by one. When you open a record to edit it, the form remembers the version you opened. Saving sends that version back, and the save goes through only if nobody has saved the record since.</p>
-    <p>If somebody has, your save is not applied &mdash; neither of you loses a change without seeing it. The ${options.stack === "browser" ? "form shows a panel" : "form opens a dialog"} listing the fields the other person changed, with their value and yours side by side, and marks the fields you both changed. It offers three choices:</p>
-    <table>
-      <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
-      <tbody>
-        <tr><td>Reload their version</td><td>Your unsaved edits are discarded and the form shows the record as it now stands.</td></tr>
-        <tr><td>Overwrite with mine</td><td>Your values are saved over theirs. It is checked again against the version you have just been shown, so a third person saving in the meantime is caught the same way.</td></tr>
-        <tr><td>Keep editing</td><td>Nothing is saved yet; the form stays open with your edits so you can change them first.</td></tr>
-      </tbody>
-    </table>
-    <p>Two saves of the same version arriving at the same moment cannot both win: exactly one is applied and the other is offered the same three choices.</p>
-      </section>
-
-${rulesSection}
-
-${processSection}
-
-${reportsSection(model)}
-
-  <section id="how-it-was-built">
-    <h2>How this application was built</h2>
-    <p>It was generated from a single model file &mdash; a Mermaid document describing the records, the rules and the processes above. The generator read that file and wrote the database schema, the API, the screens and this manual from it.</p>
-    <p>The same model produces two applications, and this is the <b>${options.stack === "browser" ? "browser build</b>: a runtime that boots in a tab with no install and no build step, with PostgreSQL compiled to WebAssembly underneath it" : "deployable build</b>: NestJS and TanStack Start source you can read, edit and deploy, with a <code>docker-compose.yml</code> that brings up PostgreSQL, the API and the web front end together"}.</p>
-    <p>Regenerating from an amended model rewrites all of it, this manual included. Nothing here is maintained by hand, which is why it cannot fall out of step with the application it describes.</p>
-      </section>
-
-  <footer>
-    ${escapeHtml(options.name)} ${escapeHtml(options.version)} &middot; ${model.entities.length} record types &middot; ${model.rules.length} rules &middot; ${model.workflows.length + model.sagas.length} processes
-  </footer>
-</main>
-</div>
-</body>
-</html>
-`;
+    const labels = new Map(layout?.fields.map((field) => [field.column, field.label]));
+    const label = (column) => labels.get(column) ?? title(column);
+    const readers = access.entityVisibility[entity.name];
+    return {
+      id: slug2(entity.name),
+      name: linkTo(entity.name).text,
+      help: entity.description,
+      tab: layout?.tab,
+      tabHelp: entity.tabHelp,
+      calledBy: identifierColumnNames(entity.attributes, entity.primaryKey || "id", entity.name, entity.identifierColumns).map(label),
+      needed: entity.attributes.filter((one) => one.required && one.name !== (entity.primaryKey || "id") && !GRID_NOISE.has(one.name)).map((one) => label(one.name)),
+      keptInside: entity.parentEntity ? linkTo(entity.parentEntity) : undefined,
+      lineItems: model.entities.filter((other) => other.parentEntity === entity.name).map((other) => linkTo(other.name)),
+      sections: formOf(model, entity, layout, targets.get(entity.name) ?? new Map, {
+        link: linkTo,
+        label
+      }),
+      lifecycle: lifecycleOf2(model, entity),
+      rules: model.rules.filter((rule) => rule.entity === entity.name).map((rule) => ({
+        name: title(rule.name),
+        when: RULE_WHEN[rule.operation],
+        refusals: refusalsIn(rule.jdmContent)
+      })),
+      processes: model.sagas.filter((saga) => saga.entity === entity.name).map((saga) => ({ to: `process-${slug2(saga.name)}`, text: title(saga.name) })),
+      readers: readers?.length ? readers.map(title) : undefined,
+      writes: model.rbac.operations.filter((rule) => rule.entity === entity.name && rule.operation !== "read").map((rule) => ({ action: title(rule.operation), roles: rule.roles.map(title) })),
+      related: relatedTo(model, entity, { link: linkTo, label }),
+      layout: layout && {
+        ...layout,
+        handlers: model.hooks.filter((hook) => hook.entity === entity.name).map((hook) => [hook.type, hook.field, hook.status].filter(Boolean).join(" "))
+      }
+    };
+  };
+  const sorted = [...model.entities].sort((a, b) => a.name.localeCompare(b.name));
+  const areaOf = new Map(model.categories.flatMap((category) => category.entities.map((name) => [name, category.name])));
+  const areas = [
+    ...model.categories.map((category) => ({
+      name: category.name,
+      help: category.description,
+      entities: sorted.filter((entity) => areaOf.get(entity.name) === category.name).map(entityOf)
+    })),
+    {
+      name: model.categories.length ? "Other records" : "Records",
+      help: undefined,
+      entities: sorted.filter((entity) => !areaOf.has(entity.name)).map(entityOf)
+    }
+  ].filter((area) => area.entities.length > 0);
+  const reportTitles = new Map(model.reports.map((report) => [report.name, report.title]));
+  return renderManualPage({
+    name: options.name,
+    version: options.version,
+    description: options.description,
+    generatedAt: options.generatedAt ?? new Date().toISOString(),
+    stack: options.stack ?? "nestjs",
+    pdf: options.pdf,
+    pdfModule: options.pdfModule,
+    about: model.applicationHelp,
+    areas,
+    accounts: access.users.map((user) => ({
+      role: user.roleName,
+      email: user.email,
+      sees: user.isAdmin ? `all ${model.entities.length}` : `${access.entityCounts[user.roleName] ?? 0} of ${model.entities.length}`
+    })),
+    password: options.adminPassword,
+    processes: model.sagas.map((saga) => ({
+      id: slug2(saga.name),
+      name: title(saga.name),
+      on: linkTo(saga.entity),
+      when: sagaStart(saga),
+      steps: saga.steps.map((step) => ({ label: step.label, type: title(step.type) }))
+    })),
+    dashboards: model.dashboards.map((board) => ({
+      title: board.title,
+      role: board.role ? title(board.role) : undefined,
+      help: board.help,
+      reports: board.reports.map((name) => reportTitles.get(name) ?? title(name))
+    })),
+    reports: model.reports.map((report) => ({
+      title: report.title,
+      help: report.help,
+      entity: report.entity ? linkTo(report.entity) : undefined
+    }))
+  });
 }
 
 // packages/generator/src/manual/skills.ts
@@ -33371,7 +33807,7 @@ function phrase(name) {
   return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim().split(/\s+/).map((word) => mixed && /^[A-Z0-9]{2,}$/.test(word) ? word : word.toLowerCase()).join(" ");
 }
 var title2 = (name) => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
-function plural3(words) {
+function plural4(words) {
   if (/(s|x|z|ch|sh)$/.test(words))
     return `${words}es`;
   if (/[^aeiou]y$/.test(words))
@@ -33397,7 +33833,7 @@ function renderMobileAgent(model, projectName) {
   const ranked = model.entities.filter((e) => !e.parentEntity && e.attributes.length > 0).map((e, order) => ({ e, order, machine: withMachine.has(e.name), refs: references(e) })).sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order).map((r) => r.e);
   const suggestedRecords = ranked.map((e) => ({
     name: title2(e.name),
-    plural: plural3(phrase(e.name)),
+    plural: plural4(phrase(e.name)),
     moves: withMachine.has(e.name)
   }));
   const suggestions = [
@@ -35512,7 +35948,8 @@ async function writeManual(outputDir, model, options, log = NO_LOG) {
       name: options.projectName,
       version: options.projectVersion ?? GENERATION_DEFAULTS.projectVersion,
       description: options.projectDescription ?? GENERATION_DEFAULTS.projectDescription,
-      stack: "nestjs"
+      stack: "nestjs",
+      pdf: "/api/sys/manual.pdf"
     }), "utf-8");
   } catch (err) {
     log.event("pipeline.artifact.write_failed", { artifact: "manual.html", err });

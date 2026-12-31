@@ -1,5 +1,7 @@
 {
  "2678591410": "NestJS with Fastify",
+ "9f32ca1037": "Google decides what its product collects, so that list can change without this site changing. This site does <g1>not</g1> make session recordings, and the pages where you paste or load a model do not send Google what you paste or load. The tag does see the address and title of the page you are on.",
+ "493dcd1a68": "Turning it off",
  "6e96054dbc": "Be aware of what changed: this site&rsquo;s earlier analytics honoured Global Privacy Control, Do Not Track and a <x1/> switch. <g2>Google&rsquo;s tag does not read any of those here</g2>, so they no longer switch anything off on this site. What does:",
  "cb0dcaeeee": "Block the tag",
  "6f58eb8726": "An ad or tracker blocker, or your browser&rsquo;s tracking protection, stops <x1/> from loading. Nothing on this site depends on it.",
@@ -245,7 +247,5 @@
  "d6a2ef2734": "Filesystem and subprocess are seams too, with sandboxed providers alongside the local ones. The generated application gets built, migrated and tested in that sandbox. This is the part that makes unattended delivery safe rather than merely possible.",
  "bbe0621535": "Headless is a profile, and sessions are durable",
  "a9e2f4ac7d": "The same composition boots as <x1/>, <x2/> or <x3/>, so a delivery can run from CI with no terminal attached. The session log is the authoritative context and survives reloads, so a run that fails in its third hour resumes instead of starting again.",
- "4e13b7c465": "Why this is after 1.0.0 and not before it",
- "6cc8d7c1d8": "DeepSeek Harness is in developer preview under the MIT licence and expects compatibility-breaking changes. Building the autonomous path on it is the right target and the wrong thing to make a release depend on — so 1.0.0 is the pipeline running on the harness, and this is the pipeline running itself.",
- "a75a4df439": "Detailed scope and acceptance criteria for each item are maintained with the source: <g1>ROADMAP.md</g1>. The harness behaviour described above is taken from its own <g2>architecture, agent-lifecycle, capability-seams and tool-catalog documentation</g2>."
+ "4e13b7c465": "Why this is after 1.0.0 and not before it"
 }

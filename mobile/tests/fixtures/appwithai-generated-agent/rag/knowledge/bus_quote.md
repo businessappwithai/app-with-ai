@@ -18,11 +18,11 @@ Opened in the **Quote** window, on the **Quote** tab.
 - **Valid Until**, Date — The day this offer expires. After it a presented quote can be marked as expired. A date. Nothing expires the quote automatically; sales operations presses Expired when it has passed.
 
 ### Totals — What the customer is asked to pay — the lines' subtotal, the discount, tax, and the grand total.
-- **Subtotal**, Computed (read only), read only, Computed on screen, not stored: the total of Line Total over its Quote Line Item rows. — The line items added up, before discount and tax. Check it against the lines before asking for approval. The screen adds up the line totals as you view the quote; it is not stored, so there is nothing to type.
+- **Subtotal**, Computed (read only), read only, Worked out on screen, not stored: the total of Line Total over its Quote Line Item rows. — The line items added up, before discount and tax. Check it against the lines before asking for approval. The screen adds up the line totals as you view the quote; it is not stored, so there is nothing to type.
 - **Discount Percent**, Amount — The discount agreed across the whole quote, as a percentage from 0 to 100. Above 15 it asks for an approval task, above 40 it is refused at the next save, and it does not change the grand total.
 - **Discount Amount**, Amount — The discount in money, where it was agreed as an amount rather than a percentage. This is the figure the grand total subtracts, so enter it whenever a discount applies, matching the percentage.
 - **Tax Amount**, Amount — Tax on the discounted subtotal. Use the rate that applies where the customer is billed. Type it in, because no tax rate is held and nothing works it out. It is added to the grand total.
-- **Grand Total**, Computed (read only), read only, Computed on screen, not stored: = @subtotal@ - coalesce(@discount_amount@, 0) + coalesce(@tax_amount@, 0) — What the customer will actually pay: the line items, less the discount, plus tax. The screen calculates it from the lines, the discount amount and the tax; it is not stored.
+- **Grand Total**, Computed (read only), read only, Worked out on screen, not stored: Subtotal - Discount Amount + Tax Amount. — What the customer will actually pay: the line items, less the discount, plus tax. The screen calculates it from the lines, the discount amount and the tax; it is not stored.
 
 ### Approval — Who signed off a discount beyond a rep's authority, when, and on what grounds.
 - **Approved By Id**, Lookup, points at User — The manager who approved this quote's discount. Empty until one does. It records who accepted responsibility for the price offered. Nothing fills it, so record the approving manager here after approval.

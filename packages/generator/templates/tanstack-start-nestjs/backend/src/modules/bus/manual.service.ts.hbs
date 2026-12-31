@@ -1,0 +1,340 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Kysely } from 'kysely';
+import { parseRollup } from '../../common/field-compute';
+import { lifecycleMoveLabel, lifecycleOf } from '../../common/lifecycle';
+import {
+  CONTROL_NAMES,
+  formulaInWords,
+  inWords,
+  logicInWords,
+  type ManualEntity,
+  type ManualField,
+  type ManualLink,
+  type ManualPage,
+  refusalsIn,
+  renderManualPage,
+  rollupInWords,
+} from '../../common/manual-page';
+import { manualFileName, manualPdf } from '../../common/manual-pdf';
+import { KYSELY_CONNECTION } from '../../database/database.constants';
+import { CapabilityService } from '../auth/capability.service';
+import { EntityAccessPolicy } from '../auth/entity-access.policy';
+import { BusService } from './bus.service';
+
+/** Columns the application fills in itself, which no form asks for. */
+const OWN_COLUMNS = new Set([
+  'id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by', 'version',
+]);
+
+const RULE_WHEN: Record<string, string> = {
+  CREATE: 'it is created',
+  UPDATE: 'it is changed',
+  DELETE: 'it is deleted',
+  ALL: 'it is saved or deleted',
+};
+
+/** What starts a process, as `sys_workflow_definitions` stores it. */
+function startOf(workflow: Record<string, any>): string {
+  if (workflow.trigger_type === 'rule') return 'when a business rule starts it';
+  const [kind, value = ''] = String(workflow.operation).split(':');
+  if (kind === 'ENTER') return `when a button moves the record to ${lifecycleMoveLabel(undefined, value.toLowerCase())}`;
+  if (kind === 'TRANSITION') return `when the ${inWords(value).toLowerCase()} button is pressed`;
+  return `when ${RULE_WHEN[kind] ?? RULE_WHEN.ALL}`;
+}
+
+/** The steps of a compiled process, in order, by the names the author gave them. */
+function stepsOf(bpmn: string): Array<{ label: string; type?: string }> {
+  const text = (value: string) =>
+    value
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;|&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  return bpmn
+    .split(/<bpmn:serviceTask\b/)
+    .slice(1)
+    .map((task) => {
+      const type = task.match(/name="nodeType" value="([^"]*)"/)?.[1];
+      return {
+        label: text(task.match(/\bname="([^"]*)"/)?.[1] ?? ''),
+        type: type ? inWords(text(type)) : undefined,
+      };
+    })
+    .filter((step) => step.label);
+}
+
+function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = groups.get(key(row));
+    if (list) list.push(row);
+    else groups.set(key(row), [row]);
+  }
+  return groups;
+}
+
+/**
+ * The manual of the application as it is now: its dictionary, rules, processes and reports,
+ * for the person asking. A record type their roles cannot open is not described, not listed
+ * and not named as related to one that is.
+ *
+ * What the page says and looks like is `common/manual-page.ts`, which generation uses for the
+ * manual it writes; this only reads the tables.
+ */
+@Injectable()
+export class ManualService {
+  constructor(
+    @Inject(KYSELY_CONNECTION) private readonly kysely: Kysely<any>,
+    private readonly busService: BusService,
+    private readonly capabilities: CapabilityService,
+    private readonly access: EntityAccessPolicy,
+  ) {}
+
+  async html(request: unknown): Promise<string> {
+    return renderManualPage(await this.page(request));
+  }
+
+  async pdf(request: unknown): Promise<{ fileName: string; pdf: Uint8Array }> {
+    const page = await this.page(request);
+    return { fileName: manualFileName(page.name), pdf: await manualPdf(renderManualPage(page)) };
+  }
+
+  private async page(request: unknown): Promise<ManualPage> {
+    const caller = await this.access.capabilitiesOf(request);
+    const every = await this.kysely
+      .selectFrom('sys_table as t')
+      .innerJoin('sys_tab as tab', 'tab.sys_table_id', 't.sys_table_id')
+      .innerJoin('sys_window as w', 'w.sys_window_id', 'tab.sys_window_id')
+      .leftJoin('sys_category as c', 'c.sys_category_id', 't.sys_category_id')
+      .select([
+        't.table_name', 't.sys_table_id', 't.description',
+        'tab.sys_tab_id', 'tab.sys_window_id', 'tab.name as tab_name', 'tab.help as tab_help', 'tab.tab_level',
+        'w.name as window_name', 'w.help as window_help', 'c.name as area', 'c.description as area_help', 'c.seq_no as area_no',
+      ])
+      .where('t.table_name', 'like', 'bus\\_%')
+      .where('t.is_active', '=', true)
+      .where('tab.is_active', '=', true)
+      .where('w.is_active', '=', true)
+      .orderBy('tab.tab_level')
+      .orderBy('w.name')
+      .orderBy('tab.seq_no')
+      .execute();
+    const tables = new Map<string, any>();
+    for (const row of every) {
+      if (tables.has(row.table_name)) continue;
+      if ((await this.capabilities.decide(caller, 'op', row.table_name, 'read')).allowed) tables.set(row.table_name, row);
+    }
+    const setting = async (key: string, otherwise: string): Promise<string> => {
+      const row = await this.kysely
+        .selectFrom('sys_system').select('config_value').where('config_key', '=', key).executeTakeFirst();
+      return row?.config_value || otherwise;
+    };
+    const page: ManualPage = {
+      name: await setting('APP_NAME', {{{jsonInline project.name}}}),
+      version: {{{jsonInline project.version}}},
+      description: await setting('APP_DESCRIPTION', {{{jsonInline project.description}}}),
+      generatedAt: new Date().toISOString(),
+      stack: 'nestjs',
+      pdf: '/api/bus/manual.pdf',
+      about: (await setting('APP_HELP', '')) || undefined,
+      areas: [],
+      processes: [],
+      reports: [],
+    };
+    if (tables.size === 0) return page;
+
+    const names = [...tables.keys()];
+    const tableIds = [...tables.values()].map((table) => table.sys_table_id);
+    const tabIds = [...tables.values()].map((table) => table.sys_tab_id);
+    const read = (from: string) => this.kysely.selectFrom(from).selectAll();
+    const [columns, fields, groups, moves, rules, grants, workflows, reports] = await Promise.all([
+      read('sys_column').where('sys_table_id', 'in', tableIds).where('is_active', '=', true).orderBy('seq_no').execute(),
+      read('sys_field').where('sys_tab_id', 'in', tabIds).where('is_active', '=', true).where('is_displayed', '=', true)
+        .where('is_heading', '=', false).orderBy('seq_no').execute(),
+      read('sys_field_group').where('sys_tab_id', 'in', tabIds).where('is_active', '=', true).orderBy('seq_no').execute(),
+      read('sys_access_grant').where('table_name', 'in', names).where('kind', '=', 'move').where('is_active', '=', true).execute(),
+      read('sys_rule_definitions').where('entity_name', 'in', names).where('is_active', '=', true).orderBy('rule_name').execute(),
+      read('sys_access_grant').where('table_name', 'in', names).where('kind', '=', 'op').where('is_active', '=', true)
+        .orderBy('role_name').execute(),
+      read('sys_workflow_definitions').where('entity_name', 'in', names).where('is_active', '=', true).orderBy('name').execute(),
+      read('sys_report').orderBy('sort_order').orderBy('title').execute(),
+    ]);
+    const choiceIds = [...new Set(columns.map((column) => column.sys_reference_id).filter((id) => id && !CONTROL_NAMES[id]))];
+    const choices = groupBy(
+      choiceIds.length === 0
+        ? []
+        : await read('sys_ref_list').where('sys_reference_id', 'in', choiceIds).where('is_active', '=', true)
+            .orderBy('name').execute(),
+      (choice) => String(choice.sys_reference_id),
+    );
+
+    const idOf = (table: string) => table.replace(/^bus_/, '').replace(/_/g, '-');
+    // A line item is on a tab of its parent's window, so it goes by its tab's name.
+    const nameOf = (table: any): string => (table.tab_level > 0 ? table.tab_name : table.window_name);
+    const link = (table: string): ManualLink => ({ to: `entity-${idOf(table)}`, text: nameOf(tables.get(table)) });
+
+    const columnsOf = groupBy(columns, (column) => column.sys_table_id);
+    const fieldsOf = groupBy(fields, (field) => field.sys_tab_id);
+    const groupsOf = groupBy(groups, (group) => group.sys_tab_id);
+    const movesOf = groupBy(moves, (move) => move.table_name);
+    const rulesOf = groupBy(rules, (rule) => rule.entity_name);
+    const grantsOf = groupBy(grants, (grant) => grant.table_name);
+    // Every table has a pair of workflows that run its record pipeline; those are not a
+    // process anybody drew, and neither is a status flow.
+    const processes = workflows.filter(
+      (workflow) => workflow.kind !== 'state' && !/^bus_.+-on-(create|update|delete)-workflow$/.test(workflow.name),
+    );
+    const references = columns.flatMap((column) => {
+      const table = names.find((name) => tables.get(name).sys_table_id === column.sys_table_id)!;
+      const target = this.busService.resolveRefTableName(table, column.column_name, column.sys_reference_id);
+      return target && target !== table && tables.has(target) ? [{ table, column: column.column_name, target }] : [];
+    });
+
+    const entityOf = (name: string): ManualEntity => {
+      const table = tables.get(name);
+      const own = columnsOf.get(table.sys_table_id) ?? [];
+      const byId = new Map(own.map((column) => [column.sys_column_id, column]));
+      const shown = (fieldsOf.get(table.sys_tab_id) ?? []).filter((field) => {
+        const column = byId.get(field.sys_column_id);
+        // Every table has an Active flag; one the model describes is in a section of its form.
+        if (column?.column_name === 'is_active' && !field.sys_field_group_id) return false;
+        return column && !OWN_COLUMNS.has(column.column_name);
+      });
+      const labels = new Map(shown.map((field) => [byId.get(field.sys_column_id)!.column_name, field.name]));
+      const label = (column: string) => labels.get(column) ?? inWords(column.replace(/_id$/, ''));
+
+      const fieldOf = (field: any): ManualField => {
+        const column = byId.get(field.sys_column_id)!;
+        const listed = choices.get(String(column.sys_reference_id));
+        const target = references.find((one) => one.table === name && one.column === column.column_name)?.target;
+        const notes: string[] = [];
+        if (column.computed_kind === 'calculated') notes.push(formulaInWords(column.computed_expression, label));
+        if (column.computed_kind === 'rollup') {
+          const rollup = parseRollup(column.computed_expression);
+          if (rollup.ok) {
+            const { fn, child, column: counted, where } = rollup.rollup;
+            notes.push(rollupInWords(fn, inWords(child), counted && inWords(counted), where));
+          }
+        }
+        for (const [logic, words] of [
+          [field.display_logic, 'Shown only when'],
+          [field.read_only_logic || column.read_only_logic, 'Read only when'],
+          [field.mandatory_logic || column.mandatory_logic, 'Required when'],
+        ]) {
+          if (logic) notes.push(`${words} ${logicInWords(logic, label)}.`);
+        }
+        return {
+          label: field.name,
+          control: column.computed_kind
+            ? 'Computed (read only)'
+            : listed
+              ? 'Choice'
+              : (CONTROL_NAMES[field.sys_reference_id ?? column.sys_reference_id] ?? 'Text'),
+          marks: column.is_mandatory && !column.computed_kind ? ['Required'] : [],
+          help: field.help || column.description || undefined,
+          choices: listed?.map((choice) => choice.name),
+          chosenFrom: target ? link(target) : undefined,
+          notes,
+        };
+      };
+      const sections = [
+        ...(groupsOf.get(table.sys_tab_id) ?? []).map((group) => ({
+          name: group.name,
+          help: group.description || undefined,
+          fields: shown.filter((field) => field.sys_field_group_id === group.sys_field_group_id).map(fieldOf),
+        })),
+        { name: 'Fields', fields: shown.filter((field) => !field.sys_field_group_id).map(fieldOf) },
+      ];
+
+      const flow = lifecycleOf(name);
+      const pressedBy = (from: string, to: string, event: string): string => {
+        const roles = (movesOf.get(name) ?? [])
+          .filter((move) => move.action === event && (!move.from_state || move.from_state === from) && (!move.to_state || move.to_state === to))
+          .map((move) => inWords(move.role_name));
+        return roles.length ? [...new Set(roles)].join(', ') : 'Anyone who may edit the record';
+      };
+      const roles = groupBy(grantsOf.get(name) ?? [], (grant) => grant.action);
+      const readers = roles.get('read')?.map((grant) => inWords(grant.role_name));
+      const parent = names.find(
+        (other) => table.tab_level > 0 && tables.get(other).tab_level === 0 && tables.get(other).sys_window_id === table.sys_window_id,
+      );
+      return {
+        id: idOf(name),
+        name: nameOf(table),
+        // A line item's window help is its parent's.
+        help: (table.tab_level > 0 ? null : table.window_help) || table.description || undefined,
+        tab: table.tab_name,
+        tabHelp: table.tab_help || undefined,
+        calledBy: own.filter((column) => column.is_identifier).map((column) => label(column.column_name)),
+        needed: own
+          .filter((column) => column.is_mandatory && !column.is_key && !column.computed_kind && labels.has(column.column_name))
+          .map((column) => label(column.column_name)),
+        keptInside: parent ? link(parent) : undefined,
+        lineItems: names
+          .filter((other) => table.tab_level === 0 && tables.get(other).tab_level > 0 && tables.get(other).sys_window_id === table.sys_window_id)
+          .map(link),
+        sections,
+        lifecycle: flow?.hasMachine
+          ? {
+              first: lifecycleMoveLabel(undefined, flow.afterDraft),
+              last: flow.terminal.map((state) => lifecycleMoveLabel(undefined, state)),
+              moves: flow.edges.map((edge) => ({
+                from: lifecycleMoveLabel(undefined, edge.from),
+                to: edge.label,
+                by: pressedBy(edge.from, edge.to, edge.event),
+              })),
+            }
+          : undefined,
+        rules: (rulesOf.get(name) ?? []).flatMap((rule) => {
+          // The check generated for every table mostly repeats what the form marks Required.
+          const generated = rule.rule_name === `${name}_validation` || rule.rule_name === `${nameOf(table)} validation`;
+          const refusals = refusalsIn(rule.jdm_content).filter((words) => !generated || !/ is required$/.test(words));
+          if (generated && refusals.length === 0) return [];
+          const title = generated ? 'What a value must look like' : rule.title || inWords(rule.rule_name);
+          return [{ name: title, when: generated ? 'it is saved' : (RULE_WHEN[rule.operation] ?? RULE_WHEN.ALL!), refusals }];
+        }),
+        processes: processes
+          .filter((process) => process.entity_name === name)
+          .map((process) => ({ to: `process-${process.id}`, text: inWords(process.name) })),
+        readers,
+        writes: [...roles]
+          .filter(([action]) => action !== 'read')
+          .map(([action, held]) => ({ action: inWords(action), roles: held.map((grant) => inWords(grant.role_name)) })),
+        related: [
+          ...references.filter((one) => one.table === name)
+            .map((one) => ({ words: 'Each {name} belongs to one', link: link(one.target) })),
+          ...references.filter((one) => one.target === name)
+            .map((one) => ({ words: 'Each {name} has many', link: link(one.table) })),
+        ].filter((one, i, all) => all.findIndex((other) => other.words === one.words && other.link.to === one.link.to) === i),
+      };
+    };
+
+    const byArea = groupBy([...tables.values()], (table) => table.area ?? '');
+    page.areas = [...byArea]
+      .sort(([a, x], [b, y]) => Number(!a) - Number(!b) || (x[0].area_no ?? 0) - (y[0].area_no ?? 0))
+      .map(([area, members]) => ({
+        name: area || (byArea.size > 1 ? 'Other records' : 'Records'),
+        help: members[0].area_help || undefined,
+        entities: members
+          .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+          .map((table) => entityOf(table.table_name)),
+      }));
+    page.processes = processes.map((process) => ({
+      id: String(process.id),
+      name: inWords(process.name),
+      on: link(process.entity_name),
+      when: startOf(process),
+      steps: stepsOf(process.bpmn_xml ?? ''),
+    }));
+    // A report is a question about every table its query reads.
+    page.reports = reports
+      .filter((report) => (String(report.sql_text).match(/\bbus_\w+/g) ?? []).every((table) => tables.has(table)))
+      .map((report) => ({
+        title: report.title,
+        help: report.help || undefined,
+        entity: report.table_name && tables.has(report.table_name) ? link(report.table_name) : undefined,
+      }));
+    return page;
+  }
+}

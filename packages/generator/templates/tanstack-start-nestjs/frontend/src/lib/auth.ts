@@ -79,6 +79,9 @@ export async function signOut() {
   return authFetch("/sign-out", { method: "POST" });
 }
 
+/** Every page waits for this answer, so one that never comes is given up and asked for again. */
+const SESSION_PATIENCE_MS = 10_000;
+
 export async function getSession() {
-  return authFetch("/get-session");
+  return authFetch("/get-session", { signal: AbortSignal.timeout(SESSION_PATIENCE_MS) });
 }

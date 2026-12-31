@@ -29,6 +29,11 @@ export interface WasmGeneratorOptions extends WasmProjectSettings {
    */
   pgliteUrl?: string;
   /**
+   * Where the module that makes the manual's PDF is loaded from: `vendor/manual-pdf/` on a
+   * site that carries it. Without it the manual's button prints the page.
+   */
+  manualPdfUrl?: string;
+  /**
    * Rows of sample data to generate per entity, seeded on first boot.
    *
    * Zero by default, and left that way for every caller that does not ask:
@@ -121,6 +126,7 @@ export function generateWasmApp(
       version: options.version,
       description: options.description,
       stack: "browser",
+      pdfModule: options.manualPdfUrl,
     })
   );
 

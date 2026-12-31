@@ -134,6 +134,7 @@ describe("a phone's session", () => {
       ["PUT", "/api/bus/bus_shipment/6f1c-1"],
       ["GET", "/api/bus/bus_shipment/6f1c-1/history"],
       ["GET", "/api/bus/manual"],
+      ["GET", "/api/bus/manual.pdf"],
       ["PATCH", "/api/sys/windows/1"],
       ["GET", "/api/sys/users"],
       ["GET", "/api/rules"],

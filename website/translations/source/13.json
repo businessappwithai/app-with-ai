@@ -1,5 +1,9 @@
 {
  "3685794817": "None — AI-generated ERD with human review",
+ "0de244a12b": "One failed request leads to a changed API contract, when the real requirement was a retry strategy, a timeout policy, an idempotency key, or a defined failure mode.",
+ "deb19f5168": "Audit data in the wrong place",
+ "0f751eff59": "Audit rows land in the operational store because it is convenient. The transactional database grows, queries get slower, and the cost of that convenience is paid every day afterwards.",
+ "851fe4f584": "Knowledge that cannot be retrieved",
  "02163f4b67": "Why does this component exist? Which rule applies? What does this field mean? Productivity is lost not because the work is hard, but because the organization's own knowledge is unreachable.",
  "bd7d24da88": "Where an interface quietly gives itself away",
  "89ea543f12": "A process state drawn with an icon meant for a navigation tab",
@@ -223,7 +227,5 @@
  "a419439b1b": "Your browser, device type, operating system and language.",
  "e016ed7ec1": "An approximate location (country, region or city) derived from your IP address.",
  "8263a528af": "An identifier stored in a cookie, so two page views in one visit count as one visit.",
- "7c96a0c85d": "Depending on how the Google Analytics property is set up, simple interactions such as scrolling, outbound link clicks and file downloads.",
- "9f32ca1037": "Google decides what its product collects, so that list can change without this site changing. This site does <g1>not</g1> make session recordings, and the pages where you paste or load a model do not send Google what you paste or load. The tag does see the address and title of the page you are on.",
- "493dcd1a68": "Turning it off"
+ "7c96a0c85d": "Depending on how the Google Analytics property is set up, simple interactions such as scrolling, outbound link clicks and file downloads."
 }

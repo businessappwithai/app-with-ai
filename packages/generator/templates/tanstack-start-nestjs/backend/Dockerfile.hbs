@@ -60,6 +60,9 @@ COPY --from=builder /app/model ./model
 # The labels every screen shows; the compose file mounts the project's own over them.
 COPY --from=builder /app/i18n ./i18n
 
+# The manual anybody may read. `GET /api/sys/manual.pdf` makes its PDF from it.
+COPY --from=builder /app/frontend/public/manual.html ./frontend/public/
+
 # The seeded accounts file. `GET /api/sys/demo-accounts` reads it at runtime
 # (from `../password_list.txt` relative to the backend directory) so the
 # sign-in page can list accounts without hardcoding them in source. If you
