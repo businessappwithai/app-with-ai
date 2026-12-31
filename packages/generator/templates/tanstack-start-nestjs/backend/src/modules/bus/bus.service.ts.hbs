@@ -9,7 +9,7 @@
 
 import { labelOf, say } from '../../common/say';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException, Inject, } from '@nestjs/common';
-import type { Kysely } from 'kysely';
+import { type Expression, type Kysely, type SqlBool, sql } from 'kysely';
 import { randomUUID } from 'crypto';
 import { KYSELY_CONNECTION } from '../../database/database.constants';
 import { DatabaseService } from '../../database/database.service';
@@ -308,12 +308,13 @@ export class BusService {
   /**
    * A list as the API serves it: the caller's filters checked against computed
    * fields (400 COMPUTED_FIELD_NOT_QUERYABLE rather than a database error), and
-   * a text search over the grid's text columns. GET /bus/:entity and the MCP
+   * a search over the grid's text columns and over the name the record is shown by,
+   * which may be its parents'. GET /bus/:entity and the MCP
    * server's `list_<entity>` both call this, so the two cannot list differently.
    */
   async list(
     entity: string,
-    options: Omit<PaginationOptions, 'searchFields'>,
+    options: Omit<PaginationOptions, 'searchFields' | 'searchNames'>,
     filters: Record<string, any> = {},
   ): Promise<PaginatedResult<any>> {
     const { page, limit, orderBy, orderDir, search, only } = options;
@@ -323,15 +324,17 @@ export class BusService {
     ]);
 
     let searchFields: string[] | undefined;
+    let searchNames: PaginationOptions['searchNames'];
     if (search) {
       const meta = await this.getEntityMetadata(entity);
       const TEXT_REFS = new Set([10, 14, 24, 30, 31]);
       searchFields = meta.columns
         .filter(c => TEXT_REFS.has(c.sys_reference_id) && c.is_displayed_grid)
         .map(c => c.column_name);
+      searchNames = await this.nameSearch(this.getTableName(entity), 2);
     }
 
-    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields, only }, filters);
+    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields, searchNames, only }, filters);
   }
 
   /**
@@ -1939,6 +1942,44 @@ export class BusService {
         .filter((part): part is string => !!part);
       return parts.length ? parts.join(names ? ' ' : ' · ') : undefined;
     });
+  }
+
+  /**
+   * The condition under which a record is called something like the pattern, by the columns
+   * `buildLabels` names it from and as many references deep: an enrolment, shown as its student
+   * and its course, is found by either. Its own parts are matched together as well as they are
+   * shown, so "Ada Lovelace" finds the first name and the last. Undefined for a record with no name.
+   */
+  private async nameSearch(tableName: string, hops: number): Promise<PaginationOptions['searchNames']> {
+    const fields = await this.resolveRefLabelFields(tableName);
+    const registered = await this.registeredTableNames();
+    const parentOf = (field: string) => this.resolveRefTableName(tableName, field, 18);
+    const own = fields.filter((field) => !parentOf(field));
+    const follow = hops > BusService.LABEL_HOPS_LIMIT && (hops >= 1 || own.length === 0);
+    const parents: Array<{ field: string; parent: string; named: NonNullable<PaginationOptions['searchNames']> }> = [];
+    for (const field of follow ? fields : []) {
+      const parent = parentOf(field);
+      if (!parent || !registered.has(parent)) continue;
+      const named = await this.nameSearch(parent, hops - 1);
+      if (named) parents.push({ field, parent, named });
+    }
+    if (!own.length && !parents.length) return undefined;
+
+    const separator = fields.every((field) => /(^|_)name$/.test(field)) ? ' ' : ' · ';
+    const column = (field: string) => sql.ref(`${tableName}.${field}`);
+    return (pattern) => {
+      const either: Array<Expression<SqlBool>> = [];
+      if (own.length) {
+        const text = sql.join(own.map((field) => sql`${column(field)}::text`));
+        either.push(sql<SqlBool>`concat_ws(${separator}::text, ${text}) ilike ${pattern}`);
+      }
+      for (const { field, parent, named } of parents) {
+        either.push(
+          sql<SqlBool>`${column(field)} in (select ${sql.ref(`${parent}.id`)} from ${sql.table(parent)} where ${named(pattern)!})`,
+        );
+      }
+      return sql<SqlBool>`(${sql.join(either, sql` or `)})`;
+    };
   }
 
   private registeredTables?: { at: number; names: Set<string> };

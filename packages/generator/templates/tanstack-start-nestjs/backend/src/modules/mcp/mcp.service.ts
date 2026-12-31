@@ -229,7 +229,7 @@ export class McpService {
         name: `list_${entity}`,
         title: say("mcp.list", { label }),
         description:
-          `List ${label} records, one page at a time — ${about}. \`search\` matches the text columns ` +
+          `List ${label} records, one page at a time — ${about}. \`search\` matches the text columns and the names records are shown by ` +
           `the list shows; \`awaiting: "me"\` keeps the records waiting for you to act on.`,
         inputSchema: {
           type: "object",

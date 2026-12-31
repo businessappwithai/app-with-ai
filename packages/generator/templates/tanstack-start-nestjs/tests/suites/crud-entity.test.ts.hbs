@@ -369,6 +369,23 @@ describe("{{entity.displayName}} CRUD", () => {
     expect(hit).toBe(true);
   });
 
+  it("finds a record by the name it is shown by", async () => {
+    const created = await newRow(entity);
+    const only = `/bus/${entity.route}?filter.id=${encodeURIComponent(`in:${created.id}`)}`;
+    const shown = await harness.client.get<{ data: Array<Record<string, unknown>> }>(only);
+    expect(shown.data.data).toHaveLength(1);
+    // Its own columns, and the records it is named after. A date is written out for the reader.
+    const parts = String(shown.data.data[0]?._label ?? "")
+      .split(" · ")
+      .filter((part) => part && !/^\d{4}-\d\d-\d\d/.test(part));
+    for (const part of parts) {
+      const found = await harness.client.get<{ data: unknown[] }>(`${only}&search=${encodeURIComponent(part)}`);
+      expect(found.data.data, `a search for ${part}`).toHaveLength(1);
+    }
+    const nobody = await harness.client.get<{ data: unknown[] }>(`${only}&search=no-record-is-called-this-${Date.now()}`);
+    expect(nobody.data.data).toHaveLength(0);
+  });
+
   it.skipIf(!textField)("filters with an equals operator", async () => {
     const value = `filter-${Date.now()}`;
     const created = await newRow(entity, { [textField.name]: value });

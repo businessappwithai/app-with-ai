@@ -152,6 +152,7 @@ async function searchedFor(page: Page, entity: EntityMeta, field: FieldMeta, id:
   const words = parent.fields
     .filter((one) => one.type === "string" && !one.enumValues?.length && !isReference(parent, one))
     .map((one) => record[one.name])
+    .concat(String(record._label ?? "").split(" · "))
     .filter((word): word is string => typeof word === "string" && word.trim() !== "");
   // The most telling first: a code or a name says more than a country.
   words.sort((a, b) => b.length - a.length);

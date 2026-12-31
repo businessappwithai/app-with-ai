@@ -26,7 +26,7 @@ import { runHooks } from "../lib/hooks.js";
 import { evaluateRules } from "../lib/rules.js";
 import { logicViolations } from "../lib/field-logic.js";
 import { recordAudit } from "./audit.routes.js";
-import { labelsForRows } from "../lib/labels.js";
+import { columnsOf, labelForTable, labelsForRows } from "../lib/labels.js";
 import { toRouteName } from "../lib/naming.js";
 import { pendingCondition, received, receivedDone, recipients, sendRecord } from "../lib/sends.js";
 import { findMove, isLocked, lifecycleOf, mayPress, movesFrom, phaseOf } from "../lib/lifecycle.js";
@@ -552,12 +552,15 @@ export function busRoutes(model) {
       const searchable = entity.attributes.filter(
         (attribute) => attribute.type === "string" || attribute.type === "text"
       );
-      if (searchable.length) {
+      // And the name the record is shown by, which may be its parents': an enrolment is its
+      // student and its course (lib/labels.js).
+      const columns = (await columnsOf(db, entity.tableName)) ?? [];
+      const named = await labelForTable(db, entity.tableName, columns);
+      const texts = searchable.map((attribute) => `${ident(attribute.columnName)}::text`);
+      if (named.label !== named.key) texts.push(named.expression);
+      if (texts.length) {
         parameters.push(`%${search}%`);
-        const index = parameters.length;
-        conditions.push(
-          `(${searchable.map((attribute) => `${ident(attribute.columnName)}::text ILIKE $${index}`).join(" OR ")})`
-        );
+        conditions.push(`(${texts.map((text) => `${text} ILIKE $${parameters.length}`).join(" OR ")})`);
       }
     }
 

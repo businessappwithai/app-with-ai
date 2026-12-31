@@ -16,6 +16,8 @@ export interface PaginationOptions {
   orderDir?: 'asc' | 'desc';
   search?: string;
   searchFields?: string[];
+  /** What else a search matches: the names of the records this one is named after. */
+  searchNames?: (pattern: string) => Expression<SqlBool> | undefined;
   /** A condition the server composed (the Pending list's), on top of the filters. */
   only?: Expression<SqlBool>;
 }
@@ -114,11 +116,17 @@ export class DatabaseService {
     // matching rows; LIKE wildcards in what the person typed are matched literally.
     const search = typeof options.search === 'string' ? options.search.trim() : '';
     const searchFields = options.searchFields ?? [];
-    if (search !== '' && searchFields.length > 0) {
+    if (search !== '') {
       const pattern = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      query = query.where((eb: any) =>
-        eb.or(searchFields.map((field) => eb(sql`${sql.ref(field)}::text`, 'ilike', pattern))),
-      );
+      const names = options.searchNames?.(pattern);
+      if (searchFields.length > 0 || names) {
+        query = query.where((eb: any) =>
+          eb.or([
+            ...searchFields.map((field) => eb(sql`${sql.ref(field)}::text`, 'ilike', pattern)),
+            ...(names ? [names] : []),
+          ]),
+        );
+      }
     }
 
     const countResult = await (query as any)
