@@ -420,6 +420,9 @@ async function writeModelLogic(
  * the other way readers meet this application. One location, reachable both
  * ways; a second copy would be the one that goes stale.
  *
+ * It is open to everybody, on purpose: the sign-in page links to it. Its PDF is made from this
+ * file by the API (`GET /api/sys/manual.pdf`), which asks for no session either.
+ *
  * A failure here is not fatal. An application without its manual is a smaller
  * loss than a generation run that stopped part-way through.
  */
@@ -439,6 +442,7 @@ async function writeManual(
         version: options.projectVersion ?? GENERATION_DEFAULTS.projectVersion,
         description: options.projectDescription ?? GENERATION_DEFAULTS.projectDescription,
         stack: "nestjs",
+        pdf: "/api/sys/manual.pdf",
       }),
       "utf-8"
     );

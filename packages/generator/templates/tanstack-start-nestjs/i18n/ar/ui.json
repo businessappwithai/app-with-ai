@@ -1518,6 +1518,7 @@
   "login.passwordAllThem": "كلمة المرور لها جميعًا {demoPassword}.",
   "login.pickOneFillForm": "اختر واحدًا لملء النموذج.",
   "login.pleaseEnterBothEmailPassword": "يرجى إدخال البريد الإلكتروني وكلمة المرور",
+  "login.readTheManual": "قراءة الدليل",
   "login.rememberMe": "تذكرني",
   "login.seededAccounts": "الحسابات المُعدّة مسبقًا",
   "login.signAccess": "سجّل الدخول للوصول إلى {appname}",

@@ -8,7 +8,8 @@
  *     meant for whoever wrote the model;
  *   - `/bus/manual.pdf` answers a PDF to download, and a smaller one to a role that may
  *     read less;
- *   - neither answers without a session.
+ *   - neither answers without a session;
+ *   - the manual written at generation does, as a PDF too: it is open to everybody.
  *
  * Generated: {{now}}
  * Project: {{project.name}}
@@ -51,8 +52,8 @@ async function manualFor(client: HttpClient): Promise<string> {
 }
 
 /** How long the PDF is in bytes, once it is known to be one. */
-async function pdfFor(client: HttpClient): Promise<number> {
-  const { status, headers, data } = await client.get<string>("/bus/manual.pdf");
+async function pdfFor(client: HttpClient, path = "/bus/manual.pdf"): Promise<number> {
+  const { status, headers, data } = await client.get<string>(path);
   expect(status).toBe(200);
   expect(headers.get("content-type")).toContain("application/pdf");
   expect(headers.get("content-disposition")).toMatch(/^attachment; filename="[a-z0-9-]+\.pdf"$/);
@@ -103,5 +104,11 @@ describe("the manual", () => {
   it("answers nobody who is not signed in", async () => {
     const stranger = new HttpClient();
     for (const path of ["/bus/manual", "/bus/manual.pdf"]) expect((await stranger.get(path, { allowFailure: true })).status).toBe(401);
+  });
+
+  it("written at generation is a PDF for anybody, signed in or not", async () => {
+    // Together, as several readers would ask: one is made, and each gets the whole of it.
+    const sizes = await Promise.all([1, 2, 3].map(() => pdfFor(new HttpClient(), "/sys/manual.pdf")));
+    expect(new Set(sizes).size).toBe(1);
   });
 });

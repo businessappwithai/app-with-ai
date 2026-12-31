@@ -140,4 +140,17 @@ describe("the application, in a browser", () => {
     await page.goto(`${appUrl}/${entities[0]?.route ?? "dashboard"}`);
     await page.see('input[type="password"]', "the sign-in form");
   });
+
+  onPage("signed out, the sign-in page leads to the manual and its PDF", async (page) => {
+    await page.forget();
+    await page.goto(`${appUrl}/auth/login`);
+    // It opens in a tab of its own, so the address is followed rather than pressed.
+    await page.see('a[href="/manual.html"]', "the way to the manual");
+    await page.goto(`${appUrl}/manual.html`);
+    await page.see("section.entity", "the manual");
+    await page.see('a.button[href="/api/sys/manual.pdf"]', "the way to its PDF");
+    expect(
+      await page.evaluate<string>("fetch('/api/sys/manual.pdf').then((answer) => answer.status + ' ' + answer.headers.get('content-type'))")
+    ).toContain("200 application/pdf");
+  });
 });

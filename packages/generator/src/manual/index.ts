@@ -69,6 +69,8 @@ export interface ManualOptions {
   adminPassword?: string;
   /** Which stack produced this application — the manual says so. */
   stack?: "browser" | "nestjs";
+  /** Where the application serves its PDF (`page.ts`). */
+  pdf?: string;
   /** The module that makes its PDF in a browser, where a page can load one (`page.ts`). */
   pdfModule?: string;
   /** Generation timestamp; supplied so two callers can agree on it. */
@@ -488,6 +490,7 @@ export function renderManual(model: ParsedModel, options: ManualOptions): string
     description: options.description,
     generatedAt: options.generatedAt ?? new Date().toISOString(),
     stack: options.stack ?? "nestjs",
+    pdf: options.pdf,
     pdfModule: options.pdfModule,
     about: model.applicationHelp,
     areas,

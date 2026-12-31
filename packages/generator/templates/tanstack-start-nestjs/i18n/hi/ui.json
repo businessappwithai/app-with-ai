@@ -1430,6 +1430,7 @@
   "login.passwordAllThem": "सभी का पासवर्ड {demoPassword} है।",
   "login.pickOneFillForm": "फ़ॉर्म भरने के लिए एक चुनें।",
   "login.pleaseEnterBothEmailPassword": "कृपया ईमेल और पासवर्ड दोनों भरें",
+  "login.readTheManual": "मैनुअल पढ़ें",
   "login.rememberMe": "मुझे याद रखें",
   "login.seededAccounts": "पहले से बने खाते",
   "login.signAccess": "{appname} तक पहुँचने के लिए साइन इन करें",

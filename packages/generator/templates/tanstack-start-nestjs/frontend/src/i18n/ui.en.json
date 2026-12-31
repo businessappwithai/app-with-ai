@@ -713,6 +713,7 @@
   "login.passwordAllThem": "Password {demoPassword} for all of them.",
   "login.pickOneFillForm": "Pick one to fill the form.",
   "login.pleaseEnterBothEmailPassword": "Please enter both email and password",
+  "login.readTheManual": "Read the manual",
   "login.rememberMe": "Remember me",
   "login.seededAccounts": "Seeded accounts",
   "login.signAccess": "Sign in to access {appname}",

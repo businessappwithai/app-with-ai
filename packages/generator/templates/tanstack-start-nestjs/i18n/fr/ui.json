@@ -1452,6 +1452,7 @@
   "login.passwordAllThem": "Mot de passe {demoPassword} pour tous.",
   "login.pickOneFillForm": "Choisissez-en un pour remplir le formulaire.",
   "login.pleaseEnterBothEmailPassword": "Saisissez l’e-mail et le mot de passe",
+  "login.readTheManual": "Lire le manuel",
   "login.rememberMe": "Se souvenir de moi",
   "login.seededAccounts": "Comptes initiaux",
   "login.signAccess": "Connectez-vous pour accéder à {appname}",

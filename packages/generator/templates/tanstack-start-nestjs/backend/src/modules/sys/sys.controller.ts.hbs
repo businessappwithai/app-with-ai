@@ -18,7 +18,9 @@ import {
   Param,
   Query,
   Headers,
+  NotFoundException,
   ParseUUIDPipe,
+  Res,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -29,6 +31,7 @@ import { DictionaryWriteGuard } from '../auth/guards/dictionary-write.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { SysService } from './sys.service';
+import { writtenManual } from './written-manual';
 import { ModelSyncInterceptor } from '../model-sync/model-sync.interceptor';
 import { I18nInterceptor } from '../i18n/i18n.interceptor';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -734,6 +737,23 @@ export class SysController {
     } catch {
       return { accounts: [], password: '' };
     }
+  }
+
+  // ── The written manual (public) ───────────────────────────────────────
+
+  /**
+   * `/manual.html` as a PDF. Public, as that page is: it is the same document.
+   */
+  @Public()
+  @Get('manual.pdf')
+  @ApiOperation({ summary: 'The manual written at generation, as a PDF (public)' })
+  async getWrittenManualPdf(@Res() res: any) {
+    const manual = await writtenManual();
+    if (!manual) throw new NotFoundException();
+    res.header('Content-Type', 'application/pdf');
+    res.header('Content-Disposition', `attachment; filename="${manual.fileName}"`);
+    res.header('Cache-Control', 'no-cache');
+    res.send(Buffer.from(manual.pdf));
   }
 
   // ── System Configuration ───────────────────────────────────────────────

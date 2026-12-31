@@ -27,4 +27,10 @@ describe("the sign-in form", () => {
   it("lists the accounts that arrive late after the form, not above it", () => {
     expect(page.indexOf("demoAccounts.length > 0")).toBeGreaterThan(page.indexOf("</form>"));
   });
+
+  it("shows the way to the manual under the form, before the long list of accounts", () => {
+    const link = page.indexOf('href="/manual.html"');
+    expect(link).toBeGreaterThan(page.indexOf("</form>"));
+    expect(link).toBeLessThan(page.indexOf("demoAccounts.length > 0"));
+  });
 });

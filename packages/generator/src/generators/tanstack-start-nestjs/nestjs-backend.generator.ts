@@ -1087,6 +1087,12 @@ export class NestJsBackendGenerator extends BaseGenerator {
       sysControllerContent
     );
 
+    // the PDF of the manual anybody may read
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/modules/sys/written-manual.ts"),
+      path.join(outputDir, "src/modules/sys/written-manual.ts")
+    );
+
     // sys service
     const sysServiceContent = await this.renderTemplate(
       "src/modules/sys/sys.service.ts.hbs",

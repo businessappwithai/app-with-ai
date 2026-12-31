@@ -40040,6 +40040,15 @@ var SCRIPT = `
   var made = document.querySelector('time');
   made.textContent = new Date(made.dateTime).toLocaleDateString(undefined, { dateStyle: 'long' });
 
+  // Read from a disk there is no server to ask for the PDF; the browser can still print it.
+  var served = document.querySelector('a.button');
+  if (served && location.protocol === 'file:') {
+    var instead = document.createElement('button');
+    instead.type = 'button';
+    instead.className = 'button';
+    instead.textContent = 'Print or save as PDF';
+    served.replaceWith(instead);
+  }
   var print = document.querySelector('button.button');
   if (print) print.addEventListener('click', function () {
     var from = print.getAttribute('data-module'), label = print.textContent;
@@ -40767,6 +40776,7 @@ function renderManual(model, options) {
     description: options.description,
     generatedAt: options.generatedAt ?? new Date().toISOString(),
     stack: options.stack ?? "nestjs",
+    pdf: options.pdf,
     pdfModule: options.pdfModule,
     about: model.applicationHelp,
     areas,

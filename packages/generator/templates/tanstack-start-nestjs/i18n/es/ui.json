@@ -1452,6 +1452,7 @@
   "login.passwordAllThem": "La contraseña de todas es {demoPassword}.",
   "login.pickOneFillForm": "Elija una para rellenar el formulario.",
   "login.pleaseEnterBothEmailPassword": "Introduzca el correo y la contraseña",
+  "login.readTheManual": "Leer el manual",
   "login.rememberMe": "Recordarme",
   "login.seededAccounts": "Cuentas precargadas",
   "login.signAccess": "Inicie sesión para acceder a {appname}",

@@ -148,6 +148,25 @@ describe("the manual's PDF", () => {
     expect(site).toContain("Download as PDF");
   });
 
+  it("is open to everybody for the manual written at generation, from the sign-in page on", () => {
+    const written = renderManual(parseModel(read("common/language/examples/crm.eml.mmd")), {
+      name: "CRM",
+      version: "1",
+      description: "",
+      pdf: "/api/sys/manual.pdf",
+    });
+    expect(written).toContain('<a class="button" href="/api/sys/manual.pdf" download>');
+    expect(read("packages/generator/src/pipeline/generate-application.ts")).toContain(
+      'pdf: "/api/sys/manual.pdf"'
+    );
+    expect(read(`${BACKEND}/src/modules/sys/sys.controller.ts.hbs`)).toMatch(
+      /@Public\(\)\s+@Get\('manual\.pdf'\)/
+    );
+    expect(read(`${BACKEND}/../frontend/src/routes/auth/login.tsx`)).toContain(
+      'href="/manual.html"'
+    );
+  });
+
   it("is made with one version of the renderer in the application and on the website", () => {
     const pinned = (JSON.parse(read("package.json")) as { devDependencies: Record<string, string> })
       .devDependencies["takumi-pdf"];

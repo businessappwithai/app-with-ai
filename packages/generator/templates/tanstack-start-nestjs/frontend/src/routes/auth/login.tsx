@@ -262,6 +262,19 @@ function LoginPage() {
             </Button>
           </form>
 
+          {/* The manual written at generation: open to everybody, signed in or not. Under the
+              form, where it is seen without scrolling past the accounts and moves nothing. */}
+          <p className="mt-4 text-center">
+            <a
+              href="/manual.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary hover:underline font-medium"
+            >
+              {t('login.readTheManual')}
+            </a>
+          </p>
+
           {/* The seeded accounts, one row each.
               Read at mount from GET /api/sys/demo-accounts which reads
               password_list.txt at the project root. When the file is absent

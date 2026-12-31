@@ -2212,6 +2212,7 @@ words, layout, styles and the few lines of script that search the contents. Two 
 | Data from the model | `manual/index.ts` |
 | Data from the running dictionary, for the reader's roles | `backend/src/modules/bus/manual.service.ts.hbs`: only what `CapabilityService` lets the caller read, in labels, never a table or column name |
 | The PDF | `templates/common/manual-pdf.ts` with `takumi-pdf` (MIT, React and HTML, a Rust engine: the 95-page CRM manual takes under a second) and `manual-fonts.ts`. The page's `@media print` is its layout |
+| The written manual is public, on purpose | `/manual.html` stays in `frontend/public/` and asks for no sign-in; the sign-in page links to it, and `GET /api/sys/manual.pdf` (`modules/sys/written-manual.ts`) is that same file as a PDF, made once |
 | Served | `GET /api/bus/manual.pdf`; **Download as PDF** on the page and on the dashboard. A phone is refused both |
 | On the website and in a tab | `website/assets/vendor/manual-pdf/`, committed, loaded when the button is pressed. `manualPdfUrl` tells the manual where it is; a manual with no such address prints itself instead |
 

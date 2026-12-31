@@ -1408,6 +1408,7 @@
   "login.passwordAllThem": "它们的密码均为 {demoPassword}。",
   "login.pickOneFillForm": "选择一个以填写表单。",
   "login.pleaseEnterBothEmailPassword": "请输入电子邮件和密码",
+  "login.readTheManual": "阅读手册",
   "login.rememberMe": "记住我",
   "login.seededAccounts": "预置账户",
   "login.signAccess": "登录以访问 {appname}",
