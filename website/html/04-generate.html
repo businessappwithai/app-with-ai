@@ -186,7 +186,8 @@ bun run db:setup   <span class="c-com"># migrations, then every seed in order</s
     <code>--dry-run</code> lists the files it would write without writing them.
     <code>--records-per-entity</code> sizes the seeded sample data (1000 by default — use 25 while you are
     iterating). <code>--skip-frontend</code> / <code>--skip-backend</code> generate one half.
-    <code>--run-tests-fast</code> runs the generated suite afterwards, skipping the bulk-seed volume tests.
+    <code>--run-tests</code> then starts the whole application, runs every generated end-to-end test and
+    stops it again; <code>--run-tests-fast</code> does the same without the volume test.
   </p>
 </div>
 
@@ -276,7 +277,7 @@ bun run db:setup   <span class="c-com"># migrations, then every seed in order</s
 │       ├── routes/          <span class="c-com"># one screen per entity, plus /admin/*</span>
 │       ├── components/      <span class="c-com"># dynamic table, dynamic form, admin shells</span>
 │       └── hooks/           <span class="c-com"># entity, field and lookup queries</span>
-├── tests/                   <span class="c-com"># generated bun:test end-to-end suite (77 files)</span>
+├── tests/                   <span class="c-com"># end-to-end tests written from your model, on bun test</span>
 ├── model/                   <span class="c-com"># the .mmd this was generated from, shipped along</span>
 ├── docker/ · Dockerfile · docker-compose.yml
 └── .github/workflows/       <span class="c-com"># CI for both halves</span></code></pre>

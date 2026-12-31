@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { newId } from "@/lib/new-id";
 import { queryHistoryCollection } from "@/lib/tanstack-db/collections";
 
 export interface QueryHistoryEntry {
@@ -70,7 +71,7 @@ export function useQueryHistory(): UseQueryHistoryReturn {
    */
   const addQuery = useCallback(async (entry: Omit<QueryHistoryEntry, "id" | "executedAt">) => {
     const newEntry: QueryHistoryEntry = {
-      id: crypto.randomUUID(),
+      id: newId(),
       ...entry,
       executedAt: new Date().toISOString(),
     };

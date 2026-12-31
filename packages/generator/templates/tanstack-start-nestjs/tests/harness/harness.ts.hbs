@@ -95,14 +95,15 @@ class TestHarness {
   async createWithParents(
     entity: EntityMeta,
     overrides: Record<string, unknown> = {},
-    depth = 0
+    depth = 0,
+    attempt = 1
   ): Promise<Record<string, unknown> | null> {
     if (depth > 4) return null;
 
     const foreignKeys: Record<string, string> = {};
     const distinct = distinctParentColumns(entity, overrides);
     for (const fk of foreignKeyFields(entity)) {
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) {
         // A required reference whose parent the model never declared (EML502):
         // nothing to look up, and the column is NOT NULL, so give it a uuid.
@@ -110,7 +111,7 @@ class TestHarness {
         continue;
       }
 
-      const existing = await this.parentIdFor(fk, parent, depth + 1, distinct.has(fk.name));
+      const existing = await this.parentIdFor(entity, fk, parent, depth + 1, distinct.has(fk.name));
       if (existing) foreignKeys[fk.name] = existing;
     }
     await this.separateComparedParents(entity, foreignKeys, depth + 1);
@@ -124,7 +125,10 @@ class TestHarness {
       const minimal = buildRecord(entity, { foreignKeys, overrides, requiredOnly: true });
       try {
         return await this.create(entity, minimal);
-      } catch {
+      } catch (error) {
+        // Another draw may satisfy what these two did not.
+        if (attempt < 3) return this.createWithParents(entity, overrides, depth, attempt + 1);
+        console.log(`  no ${entity.name} created: ${error instanceof Error ? error.message : error}`);
         return null;
       }
     }
@@ -155,9 +159,9 @@ class TestHarness {
         continue;
       }
       if (!named.has(fk.name) || !named.has(first)) continue;
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) continue;
-      const other = await this.parentIdFor(fk, parent, depth, true);
+      const other = await this.parentIdFor(entity, fk, parent, depth, true);
       if (other) foreignKeys[fk.name] = other;
     }
   }
@@ -178,12 +182,12 @@ class TestHarness {
     const distinct = distinctParentColumns(entity, overrides);
 
     for (const fk of foreignKeyFields(entity)) {
-      const parent = this.resolveParentEntity(fk.name);
+      const parent = this.resolveParentEntity(entity, fk.name);
       if (!parent) {
         if (fk.required) foreignKeys[fk.name] = randomUUID();
         continue;
       }
-      const id = await this.parentIdFor(fk, parent, 0, distinct.has(fk.name));
+      const id = await this.parentIdFor(entity, fk, parent, 0, distinct.has(fk.name));
       if (id) foreignKeys[fk.name] = id;
     }
     await this.separateComparedParents(entity, foreignKeys, 0);
@@ -201,12 +205,16 @@ class TestHarness {
    * second record on the same parent writes the same pair and is refused too.
    */
   async parentIdFor(
+    entity: EntityMeta,
     fk: FieldMeta,
     parent: EntityMeta,
     depth: number,
     distinct = false
   ): Promise<string | null> {
     if (fk.unique || distinct) {
+      // An optional column that points at its own table (`bed_id PK FK` on BED) would need a chain
+      // of records without end: the record it names leaves its own empty.
+      if (depth > 0 && parent.name === entity.name && !fk.required) return null;
       const created = await this.createWithParents(parent, {}, depth);
       const id = created?.id as string | undefined;
       return id ?? null;
@@ -251,8 +259,8 @@ class TestHarness {
    * derived from the same edges: whatever this maps a column to is the entity
    * that has to exist first.
    */
-  resolveParentEntity(columnName: string): EntityMeta | null {
-    return parentEntityForColumn(columnName);
+  resolveParentEntity(entity: EntityMeta, columnName: string): EntityMeta | null {
+    return parentEntityForColumn(entity, columnName);
   }
 
   /** Entities ordered parents-first — the safe creation order. */

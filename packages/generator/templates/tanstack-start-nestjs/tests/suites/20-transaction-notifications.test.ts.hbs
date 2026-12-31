@@ -21,7 +21,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, harness, HttpClient } from "../harness/index.ts";
+import { entities, harness, HttpClient, skipped } from "../harness/index.ts";
 
 interface Notification {
   id: string;
@@ -97,10 +97,10 @@ describe("transaction notifications", () => {
     // One entity is enough: the pipeline is the same for all of them, and this
     // suite is about the notification contract rather than about each model.
     const entity = entities[0];
-    if (!entity) return;
+    if (!entity) return skipped("the application has no entity");
 
     const created = (await harness.createWithParents(entity)) as { id?: string } | null;
-    if (!created?.id) return;
+    if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
     const mine = await notificationsFor(created.id, 2);
     expect(mine.length).toBeGreaterThanOrEqual(2);
@@ -128,28 +128,28 @@ describe("transaction notifications", () => {
 
   it("agrees with the record it describes", async () => {
     const entity = entities[0];
-    if (!entity) return;
+    if (!entity) return skipped("the application has no entity");
 
     const created = (await harness.createWithParents(entity)) as
       | { id?: string; doc_status?: string }
       | null;
-    if (!created?.id) return;
+    if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
     const mine = await notificationsFor(created.id, 2);
     const finalize = mine.find((item) => item.phase === "finalize");
-    if (!finalize) return;
+    if (!finalize) throw new Error("no finalize notification for the record");
 
     const fetched = await harness.client.get<{ doc_status?: string }>(
       `/bus/${entity.route}/${created.id}`,
       { allowFailure: true }
     );
-    if (!fetched.ok) return;
+    if (!fetched.ok) throw new Error("the record could not be read back");
 
     // The notification and the badge on the record cannot disagree: a record
     // reported done has moved on — into its flow, or to Final — and one
     // reported failed is in Error, carrying its reason.
     if (finalize.outcome === "succeeded") {
-      expect(["active", "final"]).toContain(fetched.data.doc_status);
+      expect(["active", "final"]).toContain(String(fetched.data.doc_status));
     } else {
       expect(fetched.data.doc_status).toBe("error");
     }
@@ -157,14 +157,14 @@ describe("transaction notifications", () => {
 
   it("keeps a notification read once it has been read", async () => {
     const entity = entities[0];
-    if (!entity) return;
+    if (!entity) return skipped("the application has no entity");
 
     const created = (await harness.createWithParents(entity)) as { id?: string } | null;
-    if (!created?.id) return;
+    if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
     const mine = await notificationsFor(created.id, 1);
     const target = mine[0];
-    if (!target) return;
+    if (!target) throw new Error("no notification for the record");
 
     const marked = await harness.client.post<{ marked: number }>(
       "/notifications/read",
@@ -176,7 +176,7 @@ describe("transaction notifications", () => {
     const page = await harness.client.get<NotificationPage>("/notifications?limit=50", {
       allowFailure: true,
     });
-    if (!page.ok) return;
+    if (!page.ok) throw new Error("the notifications could not be read");
 
     const again = (page.data.data ?? []).find((item) => item.id === target.id);
     expect(again?.read).toBe(true);

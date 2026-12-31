@@ -11,12 +11,18 @@ const read = (file: string) => readFileSync(join(SRC, file), "utf8");
 
 describe("the address of an entity", () => {
   it("comes from the table's name", () => {
+    const source = read("lib/utils.ts");
     const body = /export function entityPath\(tableName: string\): string \{([\s\S]*?)\n\}/.exec(
-      read("lib/utils.ts")
+      source
     )?.[1];
-    const entityPath = new Function("tableName", body ?? "") as (tableName: string) => string;
+    const own = /^const OWN_PAGES = .*$/m.exec(source)?.[0];
+    const entityPath = new Function("tableName", `${own}\n${body}`) as (
+      tableName: string
+    ) => string;
     expect(entityPath("bus_product")).toBe("/product");
     expect(entityPath("bus_sales_order_line")).toBe("/sales-order-line");
+    // `/dashboard` is the application's own.
+    expect(entityPath("bus_dashboard")).toBe("/bus-dashboard");
   });
 
   it("is never worked out from a label", () => {
@@ -26,7 +32,7 @@ describe("the address of an entity", () => {
       expect(read(file), file).not.toMatch(/name\.toLowerCase\(\)\.replace/);
     }
     expect(read("hooks/use-bus-entity-level.ts")).toContain(
-      "baseRoutePath: `/${entityName.replace("
+      "baseRoutePath: entityPath(entityName)"
     );
   });
 });

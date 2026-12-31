@@ -446,8 +446,11 @@ async function evaluateComputedGraph(graph, record) {
  * split is what makes "the rule decided" and "the rule acted" two visible
  * things rather than one opaque outcome.
  */
-export async function evaluateRules(rules, record, options = {}) {
-  const columns = options.columns || Object.keys(record || {});
+export async function evaluateRules(rules, saved, options = {}) {
+  const columns = options.columns || Object.keys(saved || {});
+  // Two words a condition may use, as on the NestJS stack: `due_on < today`.
+  const now = new Date().toISOString();
+  const record = { today: now.slice(0, 10), now, ...saved };
   const violations = [];
   const mutations = {};
   const notifications = [];

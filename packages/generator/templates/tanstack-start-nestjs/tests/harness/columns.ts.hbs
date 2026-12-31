@@ -1,0 +1,378 @@
+/**
+ * Every column of an entity, and every constraint the model puts on one.
+ *
+ * Called by each `03-crud.<entity>` suite. The cases there pick one text column and follow
+ * it through a create, an update and a search; this goes through all of them:
+ *
+ *   columns      each is stored as it was sent on a create, holds a new value after an
+ *                update, and is empty after it was cleared (when it may be);
+ *   constraints  required, unique (alone and together), the length, the list, `min` and
+ *                `max`, a default, a column fixed at create, a reference to a record that
+ *                is not there, and a parent that something still needs.
+ *
+ * Problems are collected and reported together: one run names every column that is wrong.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { randomUUID } from "node:crypto";
+import { type CoverageLine, notTested, proved, skipped } from "./coverage.ts";
+import {
+  type EntityMeta,
+  type FieldMeta,
+  foreignKeys,
+  isReference,
+  writableFields,
+} from "./entities.ts";
+import { refusedByModel } from "./factory.ts";
+import { evaluateLogic } from "./field-logic.ts";
+import {
+  asValues,
+  changeFor,
+  createRow,
+  entityByTable,
+  errorOf,
+  isLocked,
+  logicText,
+  newRow,
+  readRow,
+  refusalsOf,
+  removeRow,
+  type Row,
+  rowExists,
+  sameStored,
+  saveRow,
+  solve,
+  writtenByModel,
+} from "./flows.ts";
+import { harness } from "./harness.ts";
+import { modelWorkflows } from "./model.ts";
+import { describe, expect, it } from "./testing.ts";
+
+const TIMEOUT_MS = 10 * 60_000;
+/** Well-formed, and nobody's. */
+const ABSENT_ID = "00000000-0000-4000-8000-000000000000";
+
+const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const isText = (field: FieldMeta) => field.type === "string" || field.type === "text";
+
+/** Another record for a reference to point at; null when there can be none. */
+async function otherReference(entity: EntityMeta, row: Row, field: FieldMeta): Promise<Row | null> {
+  const parent = harness.resolveParentEntity(entity, field.name);
+  if (!parent) {
+    const constrained = foreignKeys.some(
+      (key) => key.childTable === entity.tableName && key.column === field.name
+    );
+    return constrained ? null : { [field.name]: randomUUID() };
+  }
+  const other = await newRow(parent);
+  const patch = { [field.name]: String(other.id) };
+  return refusedByModel(entity.tableName, asValues(entity, { ...row, ...patch }), "UPDATE") ? null : patch;
+}
+
+/** The smallest change that gives this column another value, whatever kind of column it is. */
+async function anotherValue(entity: EntityMeta, row: Row, field: FieldMeta): Promise<Row | null> {
+  if (isReference(entity, field)) return otherReference(entity, row, field);
+  if (field.name.endsWith("_id")) return { [field.name]: randomUUID() };
+  return changeFor(entity, row, field);
+}
+
+/** A record in which the model lets this column be changed; null when none was found. */
+async function editable(entity: EntityMeta, row: Row, field: FieldMeta): Promise<Row | null> {
+  const readonly = field.logic?.readonly;
+  const free = (candidate: Row) => !evaluateLogic(readonly, candidate);
+  const open = isLocked(entity, row) ? await newRow(entity) : row;
+  if (free(asValues(entity, open))) return open;
+  const patch = solve(
+    entity,
+    open,
+    [logicText(field), ...refusalsOf(entity.tableName, "UPDATE")],
+    (candidate) => free(candidate) && !refusedByModel(entity.tableName, candidate, "UPDATE")
+  );
+  return patch ? saveRow(entity, open, patch) : null;
+}
+
+/** Does a workflow of the model delete the records of `child` when one of `parent` is deleted? */
+const clearedByModel = (parent: string, child: string): boolean =>
+  modelWorkflows.some(
+    (workflow) =>
+      workflow.tableName === parent &&
+      workflow.operation === "DELETE" &&
+      workflow.guards.length === 0 &&
+      workflow.steps.some((step) => step.type === "DeleteEntity" && step.props.entity === child)
+  );
+
+export function describeColumns(entity: EntityMeta): void {
+  const table = entity.tableName;
+  const fields = writableFields(entity);
+  const column = (field: FieldMeta) => `${entity.name}/column/${field.name}`;
+  const constraint = (what: string) => `${entity.name}/constraint/${what}`;
+
+  /** Send a create the application must refuse, and say what is wrong when it does not. */
+  const mustRefuse = async (what: string, change: Row, without?: string): Promise<string | null> => {
+    const payload: Row = { ...(await harness.buildValidRecord(entity)), ...change };
+    if (without) delete payload[without];
+    const answer = await harness.client.post<Row>(`/bus/${entity.route}`, payload, { allowFailure: true });
+    if (answer.ok) {
+      harness.track(entity.route, String(answer.data.id));
+      return `${what}: was accepted`;
+    }
+    return answer.status === 400 || answer.status === 409
+      ? null
+      : `${what}: answered ${answer.status} ${errorOf(answer).message}`;
+  };
+
+  /** One case for a kind of constraint, over every column that has it. */
+  const each = (
+    title: string,
+    having: FieldMeta[],
+    suffix: string,
+    check: (field: FieldMeta) => Promise<string | null | Pick<CoverageLine, "reason">>
+  ) => {
+    it.skipIf(having.length === 0)(title, async () => {
+      const problems: string[] = [];
+      for (const field of having) {
+        const id = constraint(`${field.name} ${suffix}`);
+        try {
+          const problem = await check(field);
+          if (typeof problem === "string") problems.push(problem);
+          else if (problem?.reason) notTested(id, problem.reason);
+          else proved(id);
+        } catch (error) {
+          problems.push(`${field.name}: ${said(error)}`);
+        }
+      }
+      expect(problems).toEqual([]);
+    }, TIMEOUT_MS);
+  };
+
+  describe(`${entity.displayName}: every column`, () => {
+    it("stores what a create sends", async () => {
+      const { sent, row } = await createRow(entity);
+      const problems: string[] = [];
+      for (const field of fields) {
+        const fixed = field.updatable === false;
+        if (sent[field.name] === undefined) {
+          if (fixed) notTested(column(field), "noParent");
+        } else if (sameStored(field, row[field.name], sent[field.name])) {
+          if (fixed) proved(column(field));
+        } else if (writtenByModel(table, field.name)) {
+          if (fixed) notTested(column(field), "overwritten");
+        } else {
+          problems.push(
+            `${field.name} holds ${JSON.stringify(row[field.name])}, sent ${JSON.stringify(sent[field.name])}`
+          );
+        }
+      }
+      expect(problems).toEqual([]);
+    }, TIMEOUT_MS);
+
+    it("changes each, and clears each that may be empty", async () => {
+      const problems: string[] = [];
+      const kept: string[] = [];
+      let row = await newRow(entity);
+      for (const field of fields.filter((candidate) => candidate.updatable !== false)) {
+        try {
+          const open = await editable(entity, row, field);
+          if (!open) {
+            notTested(column(field), "refused", `readonly when ${field.logic?.readonly}`);
+            continue;
+          }
+          row = open;
+          const patch = await anotherValue(entity, row, field);
+          if (!patch) {
+            const only = (field.enumValues?.length ?? 2) < 2;
+            notTested(column(field), isReference(entity, field) ? "noParent" : only ? "oneValue" : "refused");
+            continue;
+          }
+          row = await saveRow(entity, row, patch);
+          const wrong = Object.entries(patch).filter(([name, value]) => {
+            const meta = entity.fields.find((candidate) => candidate.name === name);
+            return !sameStored(meta, row[name], value) && !writtenByModel(table, name);
+          });
+          if (wrong.length > 0) {
+            problems.push(
+              ...wrong.map(([name, value]) => `${name} holds ${JSON.stringify(row[name])} after ${JSON.stringify(value)}`)
+            );
+          } else if (sameStored(field, row[field.name], patch[field.name])) proved(column(field));
+          else notTested(column(field), "overwritten");
+
+          if (field.required || isLocked(entity, row)) continue;
+          const empty = { [field.name]: null };
+          if (
+            evaluateLogic(field.logic?.readonly, asValues(entity, row)) ||
+            refusedByModel(table, asValues(entity, { ...row, ...empty }), "UPDATE")
+          ) {
+            kept.push(field.name);
+            continue;
+          }
+          row = await saveRow(entity, row, empty);
+          if (!sameStored(field, row[field.name], null) && !writtenByModel(table, field.name)) {
+            problems.push(`${field.name} holds ${JSON.stringify(row[field.name])} after it was cleared`);
+          }
+        } catch (error) {
+          problems.push(`${field.name}: ${said(error)}`);
+          row = await newRow(entity);
+        }
+      }
+      if (problems.length === 0) proved(`${entity.name}/operation/update`);
+      if (kept.length > 0) skipped(`${entity.name}: the model's rules need a value in ${kept.join(", ")}`);
+      expect(problems).toEqual([]);
+    }, TIMEOUT_MS);
+  });
+
+  describe(`${entity.displayName}: every constraint`, () => {
+    each(
+      "refuses a record without a required column",
+      fields.filter((field) => field.required && !field.hasDefault),
+      "required",
+      (field) => mustRefuse(`no ${field.name}`, {}, field.name)
+    );
+
+    each(
+      "fills in a default",
+      fields.filter((field) => field.hasDefault),
+      "default",
+      async (field) => {
+        const payload = await harness.buildValidRecord(entity);
+        delete payload[field.name];
+        const created = await harness.client.post<Row>(`/bus/${entity.route}`, payload, { allowFailure: true });
+        if (!created.ok) return `without ${field.name}: ${errorOf(created).message}`;
+        harness.track(entity.route, String(created.data.id));
+        const stored = (await readRow(entity, String(created.data.id)))[field.name];
+        return stored === null || stored === undefined ? `${field.name} is empty` : null;
+      }
+    );
+
+    each(
+      "refuses a text longer than its column",
+      fields.filter(
+        (field) =>
+          isText(field) &&
+          Number(field.maxLength) > 0 &&
+          !field.enumValues?.length &&
+          !field.isForeignKey &&
+          !field.name.endsWith("_id")
+      ),
+      "length",
+      (field) => mustRefuse(`${field.name} too long`, { [field.name]: "x".repeat(Number(field.maxLength) + 1) })
+    );
+
+    each(
+      "refuses a value its list does not have",
+      fields.filter((field) => field.enumValues?.length),
+      "list",
+      (field) => mustRefuse(`${field.name} off its list`, { [field.name]: "e2e-unlisted" })
+    );
+
+    for (const [bound, step] of [["min", -1], ["max", 1]] as const) {
+      each(
+        `refuses a number past its ${bound}`,
+        fields.filter((field) => field.bounds?.[bound] !== undefined),
+        bound,
+        (field) =>
+          mustRefuse(`${field.name} past its ${bound}`, { [field.name]: Number(field.bounds?.[bound]) + step })
+      );
+    }
+
+    each(
+      "refuses the same value twice in a unique column",
+      fields.filter((field) => field.unique),
+      "unique",
+      async (field) => {
+        const first = await newRow(entity);
+        return mustRefuse(`${field.name} twice`, { [field.name]: first[field.name] });
+      }
+    );
+
+    for (const columns of entity.uniqueTogether ?? []) {
+      it(`refuses the same ${columns.join(" and ")} twice`, async () => {
+        const first = await newRow(entity);
+        const same = Object.fromEntries(columns.map((name) => [name, first[name]]));
+        expect(Object.values(same)).not.toContain(null);
+        expect(await mustRefuse(columns.join("+"), same)).toBeNull();
+        proved(constraint(`${columns.join("+")} unique`));
+      }, TIMEOUT_MS);
+    }
+
+    each(
+      "keeps a column the model fixes at create",
+      fields.filter((field) => field.updatable === false),
+      "fixed",
+      async (field) => {
+        const row = await newRow(entity);
+        const change = await anotherValue(entity, row, field);
+        if (!change) return { reason: "refused" };
+        const url = `/bus/${entity.route}/${row.id}`;
+        const refused = await harness.client.patch(url, { [field.name]: change[field.name] }, { allowFailure: true });
+        if (refused.status !== 400) return `changing ${field.name} answered ${refused.status}`;
+        const back = await harness.client.patch(url, { [field.name]: row[field.name] }, { allowFailure: true });
+        if (!back.ok) return `${field.name} sent back unchanged: ${errorOf(back).message}`;
+        const after = await readRow(entity, String(row.id));
+        return sameStored(field, after[field.name], row[field.name]) ? null : `${field.name} was changed`;
+      }
+    );
+
+    for (const key of foreignKeys.filter((candidate) => candidate.childTable === table)) {
+      const parent = entityByTable(key.parentTable);
+
+      it(`refuses a ${key.column} that names no record`, async () => {
+        expect(await mustRefuse(`an unknown ${key.column}`, { [key.column]: ABSENT_ID })).toBeNull();
+        proved(constraint(`${key.column} reference`));
+      }, TIMEOUT_MS);
+
+      it.skipIf(!parent || key.onDelete !== "RESTRICT")(
+        `keeps the record ${key.column} names while this one needs it`,
+        async () => {
+          if (!parent) return;
+          const id = constraint(`${key.column} holds its parent`);
+          const held = await deletableRow(parent);
+          if (!held) return notTested(id, "refused");
+          const child = await newRow(entity, { [key.column]: held.id });
+          if (isLocked(parent, await readRow(parent, String(held.id)))) return notTested(id, "locked");
+          const answer = await harness.client.delete(`/bus/${parent.route}/${held.id}`, { allowFailure: true });
+          if (clearedByModel(parent.tableName, table)) {
+            // The model's own workflow removes these when the parent goes, so nothing holds it.
+            expect(answer.status, errorOf(answer).message).toBe(200);
+            expect(await rowExists(entity, String(child.id)), `the ${entity.name} went with it`).toBe(false);
+            return proved(id);
+          }
+          expect(answer.status, `deleting a ${parent.name} that a ${entity.name} needs`).toBe(409);
+          expect(errorOf(answer).message).toMatch(/referenced/i);
+          expect(await rowExists(parent, String(held.id))).toBe(true);
+          proved(id);
+        },
+        TIMEOUT_MS
+      );
+    }
+
+    it("deletes a record, and what needs it first", async () => {
+      const id = `${entity.name}/operation/delete`;
+      const row = await deletableRow(entity);
+      if (!row) return notTested(id, "refused");
+      const answer = await removeRow(entity, String(row.id));
+      expect(answer.status, errorOf(answer).message).toBe(200);
+      expect(await rowExists(entity, String(row.id))).toBe(false);
+      const listed = await harness.client.get<{ data: Row[] }>(
+        `/bus/${entity.route}?filter.id=equals:${row.id}`
+      );
+      expect(listed.data.data).toEqual([]);
+      proved(id);
+    }, TIMEOUT_MS);
+  });
+}
+
+/** A new record that no rule of the model keeps from being deleted; null when none was found. */
+export async function deletableRow(entity: EntityMeta): Promise<Row | null> {
+  const row = await newRow(entity);
+  if (isLocked(entity, row)) return null;
+  const table = entity.tableName;
+  const patch = solve(
+    entity,
+    row,
+    refusalsOf(table),
+    (candidate) => !refusedByModel(table, candidate, "DELETE") && !refusedByModel(table, candidate, "UPDATE")
+  );
+  return patch ? saveRow(entity, row, patch) : null;
+}

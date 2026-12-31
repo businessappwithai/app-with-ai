@@ -15,6 +15,7 @@ import { ADBreadcrumb, type BreadcrumbLevel } from "./ad-breadcrumb";
 import { ADRecordNav } from "./ad-record-nav";
 import { ADToolbar } from "./ad-toolbar";
 import type { ADChildTabConfig, ADLevel, ADWindowConfig } from "./ad-window-configs";
+import { newId } from "@/lib/new-id";
 import { t } from "@/lib/translate";
 
 // ============================================================================
@@ -212,7 +213,7 @@ function FilterBuilder({
     onChange([
       ...rows,
       {
-        id: crypto.randomUUID(),
+        id: newId(),
         column: first.column_name,
         operator: FILTER_OPERATORS[cat][0].value,
         value: "",

@@ -40,9 +40,9 @@ docker compose -f setup.yml down --remove-orphans >/dev/null 2>&1 || true
 docker compose build frontend || fail "the front end's image did not build"
 [ ! -d reporting ] || docker compose build report || fail "the reporting platform's image did not build"
 docker compose up --build -d || fail "docker compose up failed"
-# The API suites and the browser specs, each waiting for what it depends on.
-docker compose run --rm --build e2e || note "the API suites failed"
-docker compose run --rm --build e2e-ui || note "the browser specs failed"
+# Every end-to-end test, in the API and in a browser, against every application that is up. It was up
+# before, so this leaves it up.
+bash start.sh --docker --test || note "the end-to-end tests failed"
 
 page() {
   code="$(curl -s -L -o /dev/null -w '%{http_code}' --retry 30 --retry-delay 5 --retry-all-errors --max-time 30 "$1" || true)"

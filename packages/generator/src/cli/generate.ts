@@ -304,57 +304,26 @@ async function runSetup(opts: {
 // ---------------------------------------------------------------------------
 
 /**
- * Install the test workspace's dependencies and run the generated suites.
+ * Start the whole generated project and run every end-to-end test it carries.
  *
- * The suites start the backend themselves (or attach to one already listening),
- * so this only needs a migrated + seeded database — which `runSetup` has
- * already produced by the time we get here.
- *
- * Returns true when the suites pass, false when they fail, and null when they
- * could not be run at all.
+ * The project's own `start.sh --test` does it, so that a person, a CI job and this command run
+ * the same thing: the API, the web front end, the reporting platform, the chat assistant and the
+ * phone app are started, tested and stopped again. Returns whether every test passed.
  */
-async function runE2ETests(opts: {
-  outputDir: string;
-  packageManager: string;
-  fast: boolean;
-  quiet: boolean;
-}): Promise<boolean | null> {
-  const { outputDir, packageManager: pm, fast, quiet } = opts;
-  const testsDir = path.join(outputDir, "tests");
-
-  try {
-    await fs.access(path.join(testsDir, "run.ts"));
-  } catch {
-    console.warn("\n⚠️  No tests/ directory found — skipping the E2E run.");
-    return null;
-  }
-
-  log("\n📦 Installing test dependencies…", quiet);
-  const install = spawnSync(pm, ["install"], {
-    cwd: testsDir,
-    stdio: quiet ? "pipe" : "inherit",
-    shell: false,
-  });
-  if (install.status !== 0) {
-    const stderr = install.stderr?.toString().trim();
-    console.error(`\n❌ Installing test dependencies failed${stderr ? `: ${stderr}` : ""}`);
-    return false;
-  }
-
-  log(`\n🧪 Running E2E tests${fast ? " (fast — no bulk seed)" : ""}…\n`, quiet);
-  const run = spawnSync("bun", ["run", "run.ts", ...(fast ? ["--fast"] : [])], {
-    cwd: testsDir,
+function runE2ETests(opts: { outputDir: string; args: string[]; quiet: boolean }): boolean {
+  const { outputDir, args, quiet } = opts;
+  log(`\n🧪 Starting the application and testing it: ./start.sh ${args.join(" ")}\n`, quiet);
+  const run = spawnSync("bash", ["start.sh", ...args], {
+    cwd: outputDir,
     // Always inherit: a test run the user asked for should stream its output.
     stdio: "inherit",
     shell: false,
   });
-
   if (run.status === 0) {
-    log("\n✅ E2E tests passed", quiet);
+    log("\n✅ Every end-to-end test passed", quiet);
     return true;
   }
-
-  console.error(`\n❌ E2E tests failed (exit code ${run.status ?? "unknown"})`);
+  console.error(`\n❌ The end-to-end tests failed (exit code ${run.status ?? "unknown"})`);
   return false;
 }
 
@@ -519,7 +488,10 @@ program
   // Start the app after setup
   .option("--run", "Start the generated application after setup (foreground; Ctrl-C to stop)")
   // End-to-end tests (bun:test)
-  .option("--no-tests", "Skip generation of the bun:test E2E suite in tests/")
+  .option(
+    "--no-tests",
+    "Accepted for older scripts and ignored: the tests are part of every application"
+  )
   .option(
     "--with-chat",
     "Include the chat assistant: assistant/, a one-origin gateway, and the reporting platform built for /report"
@@ -546,8 +518,11 @@ program
     "Records the bulk-seed E2E suite creates per entity",
     "1000"
   )
-  .option("--run-tests", "Run the generated E2E suite after setup completes")
-  .option("--run-tests-fast", "Run the E2E suite but skip the bulk-seed volume suite")
+  .option(
+    "--run-tests",
+    "After setup, start the whole application (./start.sh --test), run every end-to-end test and stop it"
+  )
+  .option("--run-tests-fast", "The same, without the volume test")
   .action(async (options) => {
     const quiet: boolean = !!options.quiet;
 
@@ -558,6 +533,17 @@ program
 
     try {
       // ── Input validation ────────────────────────────────────────────────
+      if (options.tests === false) {
+        console.warn(
+          "⚠️  --no-tests is ignored: the end-to-end tests are part of every application."
+        );
+      }
+      const wantsTests = !!(options.runTests || options.runTestsFast);
+      if (wantsTests && (options.setup === false || options.skipBackend || options.skipFrontend)) {
+        throw new Error(
+          "--run-tests starts and tests the whole application, so it cannot be used with --no-setup, --skip-backend or --skip-frontend."
+        );
+      }
       const isMultiFileMode = options.sysFile || options.busFile || options.refFile;
 
       if (isMultiFileMode && options.input) {
@@ -844,7 +830,6 @@ program
         skipFrontend: !!options.skipFrontend,
         skipBackend: !!options.skipBackend,
         skipCliScaffold: !options.cliScaffold,
-        skipTests: options.tests === false,
         chat: options.withChat === true,
         mobile: options.mobile !== false,
         languages:
@@ -913,23 +898,18 @@ program
       // ── Run E2E tests ───────────────────────────────────────────────────
       // Generation → setup → tests, in that order: the suites sign in as the
       // seeded administrator, so they cannot run before migrate + seed.
-      const wantsTests = !!(options.runTests || options.runTestsFast);
-      let testsPassed: boolean | null = null;
-
-      if (wantsTests && options.tests === false) {
-        console.warn("\n⚠️  --run-tests ignored: test generation was disabled with --no-tests");
-      } else if (wantsTests && options.setup === false) {
-        console.warn(
-          "\n⚠️  --run-tests ignored: the suites need a migrated and seeded database (--no-setup was given)"
-        );
-      } else if (wantsTests) {
-        testsPassed = await runE2ETests({
-          outputDir,
-          packageManager: options.packageManager,
-          fast: !!options.runTestsFast,
-          quiet,
-        });
-      }
+      const testsPassed = wantsTests
+        ? runE2ETests({
+            outputDir,
+            quiet,
+            args: [
+              ...(stackAlias === "docker" ? ["--docker"] : []),
+              ...(stackAlias === "executable" ? ["--compiled"] : []),
+              options.runTestsFast ? "--test-fast" : "--test",
+              ...(options.run ? ["--keep"] : []),
+            ],
+          })
+        : null;
 
       // ── Executable ──────────────────────────────────────────────────────
       // Every server of the project in one file, and a zip of it that runs on a
@@ -982,10 +962,8 @@ program
           // (ADMIN_EMAIL / ADMIN_PASSWORD override them).
           console.log("   Default admin:  admin@admin.com / admin123\n");
         }
-        if (options.tests !== false) {
-          console.log(`   E2E tests:      cd ${outputDir} && ${pm} run test:e2e`);
-          console.log(`                   (add :fast to skip the bulk-seed volume suite)\n`);
-        }
+        console.log(`   Test all of it: cd ${outputDir} && ./start.sh --test`);
+        console.log(`                   (--test-fast leaves out the volume test)\n`);
       }
 
       // ── Run the app ─────────────────────────────────────────────────────
@@ -993,7 +971,10 @@ program
       // For executable that is start.sh, in the background; for local/docker we start
       // `bun run dev` (docker compose requires a TTY and is better launched
       // by the user, so we fall back to dev-server mode there too).
-      if (options.run && options.setup !== false) {
+      // With --run-tests it is running already: --keep left it up.
+      if (options.run && wantsTests) {
+        if (testsPassed) log("\n🚀 The application is running. Stop it with ./stop.sh", quiet);
+      } else if (options.run && options.setup !== false) {
         log("\n🚀 Starting application…", quiet);
 
         // Build the env to pass to the child process: inherit, then overlay any

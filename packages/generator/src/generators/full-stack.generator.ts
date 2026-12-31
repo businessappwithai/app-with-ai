@@ -286,9 +286,10 @@ export class FullStackGenerator {
         // dictionary the same generator wrote.
         modelEnums: this.options.modelEnums,
         compiledWorkflows: this.options.compiledWorkflows,
-        // Suite 36 starts each of these on its own entity.
+        // Suites 36 start each of these on its own entity, and suite 25 fires the triggers.
         compiledSagas: this.options.compiledSagas,
         compiledHooks: this.options.compiledHooks,
+        compiledTriggers: this.options.compiledTriggers,
         // The access suite drives every %%rbac rule as the role it names, so it
         // needs both the rules and the addresses the seeds gave those roles.
         compiledRbac: this.options.compiledRbac,
@@ -301,6 +302,7 @@ export class FullStackGenerator {
         reportingPack: this.options.reportingPack,
         headless: this.options.headless,
         mobile: Boolean(this.options.mobile),
+        chat: this.options.chat === true,
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -332,9 +334,9 @@ export class FullStackGenerator {
         test: "bun run test:backend && bun run test:frontend",
         "test:backend": "cd backend && bun run test",
         "test:frontend": "cd frontend && bun run test",
-        // End-to-end suites run on bun:test and start the backend themselves.
-        "test:e2e": "cd tests && bun run test",
-        "test:e2e:fast": "cd tests && bun run test:fast",
+        // The end-to-end tests, with every application of the project started for them.
+        "test:e2e": "./start.sh --test",
+        "test:e2e:fast": "./start.sh --test-fast",
         "test:e2e:attach": "cd tests && bun run test:attach",
         "test:all": "bun run test && bun run test:e2e",
       },
@@ -797,54 +799,22 @@ reporting/password_list.txt
         }
       }
 
-      // Copy frontend workflows
-      try {
-        const frontendWorkflowsSource = path.join(
-          templatesDir,
-          "tanstack-start-nestjs/frontend/.github/workflows"
-        );
-
-        if (await this.directoryExists(frontendWorkflowsSource)) {
-          const entries = await fs.readdir(frontendWorkflowsSource);
-          for (const entry of entries) {
-            if (entry.endsWith(".hbs")) {
-              const source = path.join(frontendWorkflowsSource, entry);
-              const destName = entry.replace(".hbs", "");
-              const dest = path.join(workflowsDir, destName);
-              const content = await fs.readFile(source, "utf-8");
-              const rendered = this.renderWorkflowTemplate(content);
-              await fs.writeFile(dest, rendered);
-              console.log(`   ✓ Created frontend workflow: ${destName}`);
-            }
-          }
+      const sources = [
+        { directory: "frontend/.github/workflows", prefix: "" },
+        { directory: "backend/.github/workflows", prefix: "backend-" },
+        // The whole project's: its end-to-end tests, which skipTests leaves out.
+        ...(this.options.skipTests ? [] : [{ directory: ".github/workflows", prefix: "" }]),
+      ];
+      for (const { directory, prefix } of sources) {
+        const from = path.join(templatesDir, "tanstack-start-nestjs", directory);
+        if (!(await this.directoryExists(from))) continue;
+        for (const entry of await fs.readdir(from)) {
+          if (!entry.endsWith(".hbs")) continue;
+          const name = `${prefix}${entry.replace(".hbs", "")}`;
+          const content = await fs.readFile(path.join(from, entry), "utf-8");
+          await fs.writeFile(path.join(workflowsDir, name), this.renderWorkflowTemplate(content));
+          console.log(`   ✓ Created workflow: ${name}`);
         }
-      } catch (_e) {
-        // Workflows may not exist yet
-      }
-
-      // Copy backend workflows
-      try {
-        const backendWorkflowsSource = path.join(
-          templatesDir,
-          "tanstack-start-nestjs/backend/.github/workflows"
-        );
-
-        if (await this.directoryExists(backendWorkflowsSource)) {
-          const entries = await fs.readdir(backendWorkflowsSource);
-          for (const entry of entries) {
-            if (entry.endsWith(".hbs")) {
-              const source = path.join(backendWorkflowsSource, entry);
-              const destName = `backend-${entry.replace(".hbs", "")}`;
-              const dest = path.join(workflowsDir, destName);
-              const content = await fs.readFile(source, "utf-8");
-              const rendered = this.renderWorkflowTemplate(content);
-              await fs.writeFile(dest, rendered);
-              console.log(`   ✓ Created backend workflow: ${destName}`);
-            }
-          }
-        }
-      } catch (_e) {
-        // Workflows may not exist yet
       }
     }
   }

@@ -12,7 +12,7 @@ import { say } from '../../common/say';
 import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import { InjectDatabase } from '../../database/database.service.decorator';
-import { RulesEngine } from './rules-engine.service';
+import { asZenInput, RulesEngine } from './rules-engine.service';
 import type { RuleEvaluationResult } from './rules-engine.service';
 import { readFileSync } from 'fs';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -496,7 +496,7 @@ export class RulesService {
       // taken to be about the missing data, not the rule.
       const sample = this.sampleFromSchema(parsed);
       try {
-        await decision.evaluate(sample ?? {});
+        await decision.evaluate(asZenInput(sample ?? {}));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const dataDependent = !sample && /"type"\s*:\s*"NodeError"/.test(message);
@@ -600,7 +600,7 @@ export class RulesService {
       const decision = engine.createDecision(
         Buffer.from(this.rulesEngine.prepare(this.serializeJdm(jdmContent))),
       );
-      const result = await decision.evaluate(context);
+      const result = await decision.evaluate(asZenInput(context));
 
       return { success: true, result };
     } catch (error) {
@@ -633,7 +633,7 @@ export class RulesService {
       const engine = this.rulesEngine.getEngine();
       const decision = engine.createDecision(Buffer.from(this.rulesEngine.prepare(text)));
       const evaluated = (await decision.evaluate(
-        { ...record, _operation: 'create' },
+        { ...asZenInput(record), _operation: 'create' },
         { trace: true },
       )) as { result: unknown; trace?: Record<string, { name?: string; output?: unknown }> };
       const trace = Object.values(evaluated.trace ?? {}).map((step) => ({

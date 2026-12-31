@@ -1,0 +1,225 @@
+/**
+ * A browser page for `bun test`: Chromium driven by `Bun.WebView`, with nothing installed.
+ *
+ * Every wait is a condition, looked at until it holds: a page that is slower on a busy machine
+ * takes longer, and does not fail. What a person must never see is collected while the test
+ * works: an error thrown in the page, and an answer of 500 or more from the server.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { config } from "../harness/config.ts";
+import { sleep } from "../harness/testing.ts";
+
+export const appUrl = (process.env.E2E_APP_URL || config.origin).replace(/\/+$/, "");
+
+/** How long a page may take to show what is waited for. */
+const PATIENCE_MS = Number(process.env.E2E_UI_PATIENCE_MS ?? 60_000);
+
+/** The browser: `BUN_CHROME_PATH`, else the usual names. Bun looks in other places itself. */
+const chrome = [
+  process.env.BUN_CHROME_PATH,
+  "/opt/pw-browsers/chromium",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+].find((path) => path && existsSync(path));
+
+const backend = {
+  type: "chrome" as const,
+  url: false as const,
+  ...(chrome ? { path: chrome } : {}),
+  // A container has no user namespaces and a small /dev/shm.
+  argv: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-component-update"],
+};
+
+const js = (value: unknown) => JSON.stringify(value);
+export const byTestId = (id: string) => `[data-testid="${id}"]`;
+
+/** Answers that are not a failure: live sync says 503 where no sync service is configured. */
+const expected = (status: number, url: string) => status === 503 && new URL(url).pathname === "/api/v1/shape";
+
+export class Page {
+  /** What went wrong behind the screen since `watched` last read it. */
+  private problems: string[] = [];
+  private readonly view: Bun.WebView;
+
+  private constructor() {
+    this.view = new Bun.WebView({ width: 1440, height: 1000, backend });
+  }
+
+  static async open(): Promise<Page> {
+    const page = new Page();
+    await page.view.navigate("about:blank");
+    await page.view.cdp("Network.enable");
+    await page.view.cdp("Runtime.enable");
+    page.view.addEventListener<{ response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
+      const { status, url } = data.response;
+      if (status >= 500 && !expected(status, url)) page.problems.push(`${status} from ${new URL(url).pathname}`);
+    });
+    page.view.addEventListener<{ exceptionDetails: { text: string; exception?: { description?: string } } }>(
+      "Runtime.exceptionThrown",
+      ({ data }) => page.problems.push(data.exceptionDetails.exception?.description ?? data.exceptionDetails.text)
+    );
+    return page;
+  }
+
+  close(): void {
+    this.view.close();
+  }
+
+  /** The problems seen so far, and start again. */
+  watched(): string[] {
+    const seen = this.problems;
+    this.problems = [];
+    return seen;
+  }
+
+  async goto(url: string): Promise<void> {
+    await this.view.navigate(url);
+  }
+
+  /** Another person at the same screen: nothing of the last one's session is left. */
+  async forget(): Promise<void> {
+    await this.view.cdp("Network.clearBrowserCookies");
+  }
+
+  /** Evaluate an expression in the page. A page being replaced under it is asked again. */
+  async evaluate<T>(expression: string): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.view.evaluate<T>(expression);
+      } catch (error) {
+        if (attempt >= 20) throw error;
+        await sleep(100);
+      }
+    }
+  }
+
+  /** Look until the expression is truthy, and return it. `what` is said when it never is. */
+  async until<T>(what: string, expression: string, patience = PATIENCE_MS): Promise<NonNullable<T>> {
+    const deadline = Date.now() + patience;
+    for (;;) {
+      // An element says "it is there"; it cannot be carried out of the page itself.
+      const value = await this.evaluate<T>(
+        `(async () => { const value = await (${expression}); return value instanceof Node ? true : value; })()`
+      );
+      if (value) return value;
+      if (Date.now() > deadline) {
+        const path = await this.evaluate<string>("location.pathname + location.search");
+        const text = await this.evaluate<string>("(document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 400)");
+        throw new Error(`waited ${patience / 1000}s for ${what}, at ${path}, which shows: ${text}`);
+      }
+      await sleep(50);
+    }
+  }
+
+  /** Is it on the page and drawn? */
+  visible(selector: string): Promise<boolean> {
+    return this.evaluate(`Boolean(document.querySelector(${js(selector)})?.getClientRects().length)`);
+  }
+
+  async see(selector: string, what = selector): Promise<void> {
+    await this.until(what, `document.querySelector(${js(selector)})?.getClientRects().length`);
+  }
+
+  text(): Promise<string> {
+    return this.evaluate("document.body?.innerText ?? ''");
+  }
+
+  /** Wait until the page says this somewhere. */
+  async says(words: string): Promise<void> {
+    await this.until(`the words "${words}"`, `(document.body?.innerText ?? '').includes(${js(words)})`);
+  }
+
+  path(): Promise<string> {
+    return this.evaluate("location.pathname");
+  }
+
+  /** Press it with the mouse, once it can be: on the page, enabled, still, and nothing in front of it. */
+  async click(selector: string): Promise<void> {
+    await this.until(
+      `${selector} to be there and enabled`,
+      `(() => { const at = document.querySelector(${js(selector)}); return at && !at.disabled && at.getClientRects().length; })()`
+    );
+    await this.view.scrollTo(selector);
+    await this.view.click(selector, { timeout: PATIENCE_MS });
+  }
+
+  /** Press the first element that matches and holds these words. */
+  async clickText(selector: string, words: string): Promise<void> {
+    await this.until(
+      `${selector} saying "${words}"`,
+      `(() => {
+        document.querySelectorAll('[data-e2e-here]').forEach((old) => old.removeAttribute('data-e2e-here'));
+        const at = [...document.querySelectorAll(${js(selector)})].find((node) => (node.textContent ?? '').includes(${js(words)}));
+        at?.setAttribute('data-e2e-here', '');
+        return Boolean(at);
+      })()`
+    );
+    await this.click("[data-e2e-here]");
+  }
+
+  /**
+   * Put a value in a control the way a person leaves it: typed into a text box, chosen from a
+   * list, picked in a date box, ticked. The page hears the same events either way.
+   */
+  async fill(selector: string, value: string | boolean): Promise<void> {
+    // A disabled box takes no focus: what is typed at it goes nowhere, and nothing says so.
+    await this.until(
+      `${selector} to be there and open to typing`,
+      `(() => { const at = document.querySelector(${js(selector)}); return at && !at.disabled && at.getClientRects().length; })()`
+    );
+    const kind = await this.evaluate<string>(
+      `(() => { const at = document.querySelector(${js(selector)}); at.scrollIntoView({ block: 'center' }); return at.getAttribute('role') === 'checkbox' ? 'tick' : at.tagName === 'SELECT' || /^(date|datetime-local|time)$/.test(at.type) ? 'pick' : 'type'; })()`
+    );
+    if (kind === "tick") {
+      const ticked = await this.evaluate<boolean>(`document.querySelector(${js(selector)}).getAttribute('aria-checked') === 'true'`);
+      if (ticked !== Boolean(value)) await this.click(selector);
+      return;
+    }
+    if (kind === "pick") {
+      await this.evaluate(
+        `(() => {
+          const at = document.querySelector(${js(selector)});
+          const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(at), 'value').set;
+          at.focus();
+          set.call(at, ${js(String(value))});
+          for (const name of ['input', 'change']) at.dispatchEvent(new Event(name, { bubbles: true }));
+          at.blur();
+          return true;
+        })()`
+      );
+      return;
+    }
+    await this.evaluate(`(() => { const at = document.querySelector(${js(selector)}); at.focus(); at.select(); return true; })()`);
+    if (value === "") await this.view.press("Backspace");
+    else await this.view.type(String(value));
+    await this.evaluate(`(document.querySelector(${js(selector)}).blur(), true)`);
+  }
+
+  /** A picture of the page beside the results, for a test that failed. */
+  async picture(name: string): Promise<void> {
+    const directory = process.env.E2E_RESULTS_DIR;
+    if (!directory) return;
+    const folder = join(directory, "ui");
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, `${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 120)}.png`);
+    await Bun.write(file, await this.view.screenshot());
+    console.log(`  the page as it was: ${file}`);
+  }
+}
+
+/** Sign in to the application through its form and arrive at the dashboard. */
+export async function signInToApp(page: Page, email = config.admin.email, password = config.admin.password): Promise<void> {
+  await page.forget();
+  await page.goto(`${appUrl}/auth/login`);
+  // The form opens once React has taken it over, and `fill` waits for that.
+  await page.fill('input[type="email"]', email);
+  await page.fill('input[type="password"]', password);
+  await page.click('button[type="submit"]');
+  await page.until("the dashboard after signing in", "location.pathname.endsWith('/dashboard')");
+}

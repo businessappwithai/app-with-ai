@@ -21,7 +21,7 @@ Opened in the **Support Case** window, on the **Support Case** tab.
 - **Case Type**, Choice, required, one of Question, Incident, Defect, Feature request, Billing — What kind of case this is — a question, an incident, a defect, a request. It is required. Choose question, incident, defect, feature request or billing, according to what the customer needs done.
 - **Priority**, Choice, required, one of Low, Medium, High, Critical — How urgent it is, chosen from low to critical by the person recording the case. A case saved as critical for the first time raises an urgent task; changing the priority later does not.
 - **Origin**, Choice, required, one of Email, Phone, Web, Chat, Partner portal — How the case reached you — email, phone, the web, the partner portal. It is required. Choose email, phone, web, chat or partner portal so that channel volumes can be reported.
-- **Owner**, Lookup, required, points at another record (see Related records) — The agent handling it. An assigned case should have an owner before work starts. It is required. Choose the agent from the staff directory, and change it when the case is handed over.
+- **Owner**, Lookup, required, points at User — The agent handling it. An assigned case should have an owner before work starts. It is required. Choose the agent from the staff directory, and change it when the case is handed over.
 - **Escalated By Id**, Lookup, points at User — The user who escalated this case, when one did. It tells whoever takes over whom to ask about why it was escalated. Nothing fills it, so choose yourself or your manager when you press Escalated.
 
 ### Service level — The response and resolution deadlines owed under the service level policy, and whether either was missed.

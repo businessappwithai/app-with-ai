@@ -385,7 +385,7 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | No state machine ends the diagram at the state a record starts in (`draft --> [*]` beside `[*] --> draft`): every `x --> [*]` state is Final and locked, so every record would be locked as soon as it is saved | `EML513` |
 | A `CreateEntity` step names every required column (one not marked OPTIONAL) of the entity it creates, its status aside — nothing fills one it leaves out, so the insert is refused | `EML514` |
 | A column bound to an `%%enum` of words is declared `string` — an integer, decimal, boolean or date column refuses the first value the dropdown offers | `EML515` |
-| No entity is named `Dashboard`, `Login`, `Admin`, `Api`, `Auth` or `Index` — its list page would replace the application's own page of that name | `EML516` |
+| An entity named `Dashboard`, `Report`, `Chat`, `Login`, `Admin`, `Api`, `Auth` or `Index` shares a page's name, so its list is at `/bus-dashboard` and so on (a note, nothing to repair) | `EML516` |
 | No rule with `event: beforeCreate` asks for a state of the entity's flow (`status == "resolved"`, `resolved_at != null`) — a new record is judged as a draft, so it never holds; use `event: beforeUpdate` | `EML517` |
 | Every fixed value a step (`fields`, `value`) or a `transform` writes into a column with an `%%enum` is on that list | `EML518` |
 | A step fills a reference only with the id of the entity it names (`"account_id":"asset_id"` is refused every time) | `EML519` |
@@ -649,11 +649,6 @@ same way — if either line promised one, the survivor keeps it.
 Prefer fixing these yourself. The repair is mechanical and cannot know that the
 primary key should have been a composite, or that the document's name is the
 customer's brand rather than its first entity.
-
-`EML114` is the one repair that can leave a new diagnostic behind: renaming
-`assigned_to` to `assigned_to_id` clears the warning and takes the column off the
-list of names that resolve to `User` (§3.5), so an `EML502` info appears in its
-place. Re-read the report after a repair; do not assume the count only falls.
 
 ### 8.4 Running the checker where you are
 

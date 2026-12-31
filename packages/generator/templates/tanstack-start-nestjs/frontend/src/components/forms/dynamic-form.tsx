@@ -33,11 +33,14 @@ import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
 import { t, formatLocale } from "@/lib/translate";
+import { newId } from "@/lib/new-id";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
 
 interface DynamicFormProps {
   tableName: string;
+  /** The form element's id, for a button outside it that saves it. */
+  formId?: string;
   fields?: FieldMetadata[];
   initialData?: Record<string, unknown>;
   onSubmit?: (data: Record<string, unknown>) => void | Promise<void>;
@@ -118,8 +121,23 @@ function getFieldIcon(sysReferenceId: number) {
   }
 }
 
-// How many referenced records a lookup reads. Without a limit the API answers its
-// default page of 20, and a dropdown could neither offer nor show a 21st record.
+/*
+ * A date-and-time box holds the person's own time and no zone, while the record holds the moment.
+ * Sent as typed, 10:00 in Delhi was stored as 10:00 in London and read back as 15:30.
+ */
+function toLocalTime(value: unknown): string {
+  const time = value ? new Date(String(value)) : null;
+  return time && !Number.isNaN(time.getTime()) ? format(time, "yyyy-MM-dd'T'HH:mm") : "";
+}
+
+function fromLocalTime(typed: string): string {
+  const time = new Date(typed);
+  return Number.isNaN(time.getTime()) ? "" : time.toISOString();
+}
+
+// How many referenced records a list reads. Without a limit the API answers its
+// default page of 20. A table with more than this gets a search box over the list, so
+// every record can be chosen, and the one already chosen is read by its id.
 const REFERENCE_LOOKUP_LIMIT = 500;
 
 function TableReferenceViewValue({ field, id }: { field: FieldMetadata; id: string }) {
@@ -138,9 +156,13 @@ function TableReferenceViewValue({ field, id }: { field: FieldMetadata; id: stri
   const endpoint =
     field.ref_endpoint || (field.ref_table_name ? `/bus/${field.ref_table_name.replace(/^bus_/, "")}` : null);
 
+  // A /bus list is asked for this one record; another endpoint may not take the filter.
+  const params = field.ref_endpoint
+    ? { limit: REFERENCE_LOOKUP_LIMIT }
+    : { "filter.id": `in:${id}`, limit: 1 };
   const { data } = useQuery({
     queryKey: ["table-ref-view", endpoint, id],
-    queryFn: () => apiClient.get<{ data: any[] }>(endpoint!, { limit: REFERENCE_LOOKUP_LIMIT }),
+    queryFn: () => apiClient.get<{ data: any[] }>(endpoint!, params),
     enabled: !!endpoint && !!id,
   });
 
@@ -218,18 +240,42 @@ function TableReferenceField({
       ? { [field.ref_filter_param]: `equals:${filterValue}` }
       : undefined;
 
+  const listsRecords =
+    !!referencedTableName && !customEndpoint && (!field.ref_filter_param || filterValue != null);
   const { data: records, isLoading: isLoadingRecords } = useEntities<any>(
     referencedTableName || "",
     { limit: REFERENCE_LOOKUP_LIMIT, ...entityFilterParams },
-    {
-      enabled: !!referencedTableName && !customEndpoint && (!field.ref_filter_param || filterValue != null),
-    }
+    { enabled: listsRecords }
+  );
+  const total = records?.meta?.total ?? 0;
+
+  // What was typed in the search box, asked for once the typing pauses.
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const pause = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(pause);
+  }, [typed]);
+  const { data: found } = useEntities<any>(
+    referencedTableName || "",
+    { limit: REFERENCE_LOOKUP_LIMIT, ...entityFilterParams, search },
+    { enabled: listsRecords && !!search }
   );
 
   const isLoading = isLoadingCustom || isLoadingRecords;
-  const tableRecords: any[] = customEndpoint
+  const listed: any[] = customEndpoint
     ? ((customData as any)?.data ?? [])
-    : (records?.data ?? []);
+    : ((search ? found?.data : records?.data) ?? []);
+
+  // The record already chosen is always in the list, or the control would show nothing chosen.
+  const chosenId = String(fieldApi.state.value ?? "");
+  const isListed = listed.some((record) => String(record[idField]) === chosenId);
+  const { data: chosen } = useEntities<any>(
+    referencedTableName || "",
+    { "filter.id": `in:${chosenId}`, limit: 1 },
+    { enabled: listsRecords && !isLoading && idField === "id" && !!chosenId && !isListed }
+  );
+  const tableRecords: any[] = isListed ? listed : [...(chosen?.data ?? []), ...listed];
 
   if (!referencedTableName && !customEndpoint) {
     return (
@@ -248,9 +294,9 @@ function TableReferenceField({
   const currentValue = fieldApi.state.value;
   const awaitingParent = !!field.ref_filter_param && filterValue == null;
 
-  return isLoading ? (
-    <Skeleton className="h-10 w-full" />
-  ) : (
+  if (isLoading) return <Skeleton className="h-10 w-full" />;
+
+  const list = (
     <select
       id={field.column_name}
       name={field.column_name}
@@ -283,6 +329,26 @@ function TableReferenceField({
         );
       })}
     </select>
+  );
+  if (total <= REFERENCE_LOOKUP_LIMIT || isDisabled) return list;
+
+  const prompt = t("form.searchReference", { total });
+  return (
+    <div className="space-y-2">
+      <Input
+        type="search"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        // Enter in a form's text box saves the form.
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        placeholder={prompt}
+        aria-label={prompt}
+        data-testid={`reference-search-${field.column_name}`}
+      />
+      {list}
+    </div>
   );
 }
 
@@ -410,21 +476,23 @@ function FieldRenderer({
       name={field.column_name}
       validators={{
         onChange: ({ value }: { value: unknown }) => {
-          if (field.is_mandatory && !value) return `${fieldLabel} is required`;
+          // Zero and "no" are answers; only an empty field is missing one.
+          const empty = value === undefined || value === null || value === "";
+          if (field.is_mandatory && empty) return t("fieldSchema.isRequired", { label: fieldLabel });
           if (
             field.field_length &&
             typeof value === "string" &&
             value.length > field.field_length
           ) {
-            return `${fieldLabel} must be at most ${field.field_length} characters`;
+            return t("fieldSchema.maxChars", { label: fieldLabel, fieldLength: field.field_length });
           }
-          if (value !== "" && value !== null && value !== undefined) {
+          if (!empty) {
             const n = Number(value);
             if (Number.isFinite(n) && field.value_min != null && n < field.value_min) {
-              return `${fieldLabel} must be at least ${field.value_min}`;
+              return t("fieldSchema.mustBeAtLeast", { label: fieldLabel, limit: field.value_min });
             }
             if (Number.isFinite(n) && field.value_max != null && n > field.value_max) {
-              return `${fieldLabel} must be at most ${field.value_max}`;
+              return t("fieldSchema.mustBeAtMost", { label: fieldLabel, limit: field.value_max });
             }
           }
           return undefined;
@@ -758,8 +826,8 @@ function FieldRenderer({
                   id={field.column_name}
                   name={field.column_name}
                   type="datetime-local"
-                  value={(currentValue as string)?.slice(0, 16) || ""}
-                  onChange={(e) => fieldApi.handleChange(e.target.value)}
+                  value={toLocalTime(currentValue)}
+                  onChange={(e) => fieldApi.handleChange(fromLocalTime(e.target.value))}
                   onBlur={fieldApi.handleBlur}
                   disabled={isReadOnly}
                   className={cn(inputStyles)}
@@ -782,7 +850,7 @@ function FieldRenderer({
                   min={field.value_min ?? undefined}
                   max={field.value_max ?? undefined}
                   value={(currentValue as number) ?? ""}
-                  onChange={(e) => fieldApi.handleChange(e.target.valueAsNumber || null)}
+                  onChange={(e) => fieldApi.handleChange(Number.isNaN(e.target.valueAsNumber) ? null : e.target.valueAsNumber)}
                   onBlur={fieldApi.handleBlur}
                   disabled={isReadOnly}
                   className={cn(inputStyles)}
@@ -920,6 +988,28 @@ function FieldRenderer({
   );
 }
 
+/**
+ * What an edit may send: the form's own columns that can still be changed.
+ *
+ * The form starts from the whole record as it was read, and that carries columns the
+ * application keeps for itself (its version, who created it, its place in its flow). The
+ * API refuses a write that names one, so sending the form's values as they stand fails
+ * every edit.
+ */
+function changeable(
+  fields: FieldMetadata[],
+  value: Record<string, unknown>
+): Record<string, unknown> {
+  const sent = fields.filter(
+    (field) =>
+      isInputField(field) &&
+      field.is_updateable !== false &&
+      !["id", "created_at", "updated_at", "deleted_at"].includes(field.column_name) &&
+      field.column_name in value
+  );
+  return Object.fromEntries(sent.map((field) => [field.column_name, value[field.column_name]]));
+}
+
 /** Subscribes to form value changes and notifies the parent via onChange.
  *  Skips the initial render so the parent isn't notified with the initial data. */
 function FormChangeNotifier({
@@ -1050,7 +1140,7 @@ const COL_SPAN: Record<number, string> = {
 export function DynamicForm({
   tableName,
   fields: externalFields,
-  initialData = {},
+  initialData: givenData = {},
   onSubmit,
   onChange,
   isLoading: externalLoading = false,
@@ -1064,7 +1154,14 @@ export function DynamicForm({
   idField,
   skipGroups,
   rollupRows,
+  formId,
 }: DynamicFormProps) {
+  // The caller usually writes the values in place, a new object on every render. The form reads a
+  // new object as new values and, while nothing was typed yet, throws away what it holds: the
+  // defaults and the "No" of every checkbox below.
+  const heldData = useRef(givenData);
+  if (JSON.stringify(heldData.current) !== JSON.stringify(givenData)) heldData.current = givenData;
+  const initialData = heldData.current;
   const {
     data: fetchedFields,
     isLoading: fieldsLoading,
@@ -1084,7 +1181,7 @@ export function DynamicForm({
 
       // Auto-generate UUID for the entity PK in create mode
       if (mode === "create" && fields && !value[pkColumnName]) {
-        value[pkColumnName] = crypto.randomUUID();
+        value[pkColumnName] = newId();
       }
 
       // Zod validation
@@ -1107,26 +1204,7 @@ export function DynamicForm({
         setZodErrors({});
       }
 
-      const filteredValues =
-        mode === "edit" && fields
-          ? Object.entries(value).reduce(
-              (acc, [key, val]) => {
-                if (
-                  key === "id" ||
-                  key === "created_at" ||
-                  key === "updated_at" ||
-                  key === "deleted_at"
-                )
-                  return acc;
-                const field = fields.find((f: FieldMetadata) => f.column_name === key);
-                const isUpdateable = field?.is_updateable !== false;
-                const isVersionField = key === "version";
-                if (isUpdateable || isVersionField) acc[key] = val;
-                return acc;
-              },
-              {} as Record<string, unknown>
-            )
-          : value;
+      const filteredValues = mode === "edit" && fields ? changeable(fields, value) : value;
 
       // A computed field is drawn, never saved (the API drops one as well).
       await onSubmit(dictionaryFields ? stripComputed(dictionaryFields, filteredValues) : filteredValues);
@@ -1169,16 +1247,19 @@ export function DynamicForm({
       }
       if (!hasLogic) return field;
       const state = fieldLogicState(field, context);
-      const logicReadOnly = !field.is_read_only && state.readOnly;
+      // A new record has nothing to protect yet, and a required field that starts out locked could
+      // never be filled in. The API judges read-only logic on the record as stored, so on an update.
+      const locked = mode !== "create" && state.readOnly;
+      const logicReadOnly = !field.is_read_only && locked;
       return {
         ...field,
         is_displayed: state.displayed,
         is_mandatory: state.mandatory,
-        is_read_only: field.is_read_only || state.readOnly,
+        is_read_only: field.is_read_only || locked,
         logic_read_only: logicReadOnly,
       };
     });
-  }, [dictionaryFields, liveValues, initialData, parentContext, rollupRows]);
+  }, [dictionaryFields, liveValues, initialData, parentContext, rollupRows, mode]);
 
   useEffect(() => {
     if (Object.keys(initialData).length > 0) {
@@ -1229,10 +1310,12 @@ export function DynamicForm({
 
   // WebMCP progressive enhancement — register form as an agent-callable tool
   useEffect(() => {
-    let toolName: string | null = null;
+    let withdraw = () => {};
+    let closed = false;
     (async () => {
       const { registerFormTool } = await import("@/lib/webmcp");
-      toolName = await registerFormTool({
+      if (closed) return;
+      withdraw = registerFormTool({
         entity: tableName.replace(/^bus_/, ""),
         onFill: (fieldName, value) => {
           form.setFieldValue(fieldName as never, value as never);
@@ -1243,11 +1326,8 @@ export function DynamicForm({
       });
     })();
     return () => {
-      if (toolName) {
-        import("@/lib/webmcp").then(({ unregisterFormTool }) => {
-          unregisterFormTool(tableName.replace(/^bus_/, ""));
-        });
-      }
+      closed = true;
+      withdraw();
     };
   }, [tableName]);
 
@@ -1310,7 +1390,7 @@ export function DynamicForm({
 
     // Auto-generate UUID for the entity PK in create mode
     if (mode === "create" && fields && !value[pkColumnName]) {
-      value[pkColumnName] = crypto.randomUUID();
+      value[pkColumnName] = newId();
     }
 
     // Zod validation
@@ -1329,26 +1409,7 @@ export function DynamicForm({
       setZodErrors({});
     }
 
-    const filteredValues =
-      mode === "edit" && fields
-        ? Object.entries(value).reduce(
-            (acc, [key, val]) => {
-              if (
-                key === "id" ||
-                key === "created_at" ||
-                key === "updated_at" ||
-                key === "deleted_at"
-              )
-                return acc;
-              const field = fields.find((f: FieldMetadata) => f.column_name === key);
-              const isUpdateable = !field?.is_read_only;
-              const isVersionField = key === "version";
-              if (isUpdateable || isVersionField) acc[key] = val;
-              return acc;
-            },
-            {} as Record<string, unknown>
-          )
-        : value;
+    const filteredValues = mode === "edit" && fields ? changeable(fields, value) : value;
 
     // A computed field is drawn, never saved (the API drops one as well).
     await onSubmit(dictionaryFields ? stripComputed(dictionaryFields, filteredValues) : filteredValues);
@@ -1369,8 +1430,17 @@ export function DynamicForm({
 
   return (
     <form.Provider>
-      {onChange && <FormChangeNotifier form={form} onChange={onChange} />}
-      <form role="form" onSubmit={handleFormSubmit} className="space-y-6">
+      {onChange && (
+        <FormChangeNotifier
+          form={form}
+          onChange={(values) =>
+            onChange(
+              mode === "edit" ? stripComputed(fields, changeable(fields, values)) : values
+            )
+          }
+        />
+      )}
+      <form id={formId} role="form" onSubmit={handleFormSubmit} className="space-y-6">
         {/* Form summary bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

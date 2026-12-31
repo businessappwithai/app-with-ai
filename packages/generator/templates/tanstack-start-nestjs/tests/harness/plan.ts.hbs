@@ -1,0 +1,23 @@
+/**
+ * The checklist: everything the model declares that a test can prove. See `coverage.ts`.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import type { Reason } from "./coverage.ts";
+
+export interface PlanItem {
+  /** `<Entity>/<kind>/<what>` */
+  id: string;
+  entity: string;
+  kind: string;
+  /** The model itself leaves nothing to test. */
+  notTested?: Reason;
+}
+
+export const plan: PlanItem[] = [
+{{#each coveragePlan}}
+  {{{jsonInline this}}},
+{{/each}}
+];

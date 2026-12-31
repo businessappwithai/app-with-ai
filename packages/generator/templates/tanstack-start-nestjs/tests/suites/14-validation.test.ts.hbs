@@ -24,6 +24,7 @@ import {
   harness,
   scalarFields,
   writableFields,
+  skipped,
 } from "../harness/index.ts";
 
 interface FormField {
@@ -78,7 +79,7 @@ describe("validation", () => {
           (field) => field.is_mandatory && !field.default_value && field.column_name !== "id"
         );
         // An entity with nothing mandatory legitimately accepts `{}`.
-        if (required.length === 0) return;
+        if (required.length === 0) return skipped(`${entity.name}: the model makes no column mandatory`);
 
         const response = await harness.client.post(`/bus/${entity.route}`, {}, {
           allowFailure: true,
@@ -92,7 +93,7 @@ describe("validation", () => {
 
       it("refuses a payload missing a mandatory column", async () => {
         const field = droppable();
-        if (!field) return;
+        if (!field) return skipped(`${entity.name}: no mandatory column can be left out`);
 
         const payload = await harness.buildValidRecord(entity);
         delete payload[field.column_name];
@@ -109,7 +110,7 @@ describe("validation", () => {
 
       it("names the column it refused", async () => {
         const field = droppable();
-        if (!field) return;
+        if (!field) return skipped(`${entity.name}: no mandatory column can be left out`);
 
         const payload = await harness.buildValidRecord(entity);
         delete payload[field.column_name];
@@ -120,8 +121,8 @@ describe("validation", () => {
         if (response.ok) {
           const id = (response.data as { id?: string } | undefined)?.id;
           if (id) harness.track(entity.route, id);
-          return;
         }
+        expect(response.status, `a ${entity.name} with no ${field.column_name}`).toBe(400);
 
         // A 400 that does not say which field is a dead end for a form trying
         // to put the message beside the right input.
@@ -141,7 +142,9 @@ describe("validation", () => {
                 (scalar.type === "string" || scalar.type === "text")
             )
         );
-        if (!limited || typeof limited.field_length !== "number") return;
+        if (!limited || typeof limited.field_length !== "number") {
+          return skipped(`${entity.name}: no text column has a length`);
+        }
 
         const payload = await harness.buildValidRecord(entity, {
           [limited.column_name]: "x".repeat(limited.field_length + 50),
@@ -158,10 +161,12 @@ describe("validation", () => {
 
       it("refuses a foreign key pointing at nothing", async () => {
         const fk = foreignKeyFields(entity)[0];
-        if (!fk) return;
+        if (!fk) return skipped(`${entity.name}: the entity refers to nothing`);
         // A reference to an entity the model never declares has no table to
         // check against; the schema carries no constraint for it by design.
-        if (fk.isForeignKey && !harness.resolveParentEntity(fk.name)) return;
+        if (fk.isForeignKey && !harness.resolveParentEntity(entity, fk.name)) {
+          return skipped(`${entity.name}: the model does not declare what the reference points at`);
+        }
 
         const payload = await harness.buildValidRecord(entity, { [fk.name]: ABSENT_ID });
         const response = await harness.client.post(`/bus/${entity.route}`, payload, {
@@ -178,13 +183,15 @@ describe("validation", () => {
         const unique = writableFields(entity).find(
           (field) => field.unique && field.name !== "id" && field.type === "string"
         );
-        if (!unique) return;
+        if (!unique) return skipped(`${entity.name}: no text column is unique`);
 
         const first = await harness.createWithParents(entity);
-        if (!first) return;
+        if (!first) throw new Error(`no ${entity.name} could be created`);
 
         const taken = first[unique.name];
-        if (taken === null || taken === undefined || taken === "") return;
+        if (taken === null || taken === undefined || taken === "") {
+          return skipped(`${entity.name}: the unique column is empty`);
+        }
 
         const payload = await harness.buildValidRecord(entity, { [unique.name]: taken });
         const response = await harness.client.post(`/bus/${entity.route}`, payload, {
@@ -215,7 +222,7 @@ describe("validation", () => {
 
       it("ignores or refuses a client-supplied server-managed column", async () => {
         const created = await harness.createWithParents(entity);
-        if (!created) return;
+        if (!created) throw new Error(`no ${entity.name} could be created`);
 
         const id = created.id as string;
         const before = created.version;

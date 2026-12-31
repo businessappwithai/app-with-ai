@@ -4,9 +4,9 @@
     "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["node"],
-    // Imports carry `.ts` because Node's ESM resolver requires an explicit
-    // extension and strips the types itself; Bun accepts the same spelling.
+    "types": ["bun"],
+    // Imports carry `.ts` because the browser edition runs these files on Node, whose
+    // resolver requires an extension; Bun accepts the same spelling.
     "allowImportingTsExtensions": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,

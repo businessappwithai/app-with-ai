@@ -185,7 +185,7 @@ function round(value: number): number {
 function readSamples(shardDir: string): MetricSample[] {
   let files: string[];
   try {
-    files = readdirSync(shardDir).filter((file) => file.endsWith(".ndjson"));
+    files = readdirSync(shardDir).filter((file) => file.startsWith("shard-") && file.endsWith(".ndjson"));
   } catch {
     return [];
   }

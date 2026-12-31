@@ -68,22 +68,28 @@ function refusalsFor(...whens: string[]) {
     ],
   });
   return (
-    generator as unknown as { refusals(): Array<{ tableName: string; when: string }> }
+    generator as unknown as {
+      refusals(): Array<{ tableName: string; operation: string; when: string }>;
+    }
   ).refusals();
 }
 
 describe("refusing conditions handed to the factory", () => {
   it("lists every validation-error condition with its table", () => {
     expect(refusalsFor("amount > balance_before", "amount <= 0")).toEqual([
-      { tableName: "bus_payment", when: "amount > balance_before" },
-      { tableName: "bus_payment", when: "amount <= 0" },
+      { tableName: "bus_payment", operation: "CREATE", when: "amount > balance_before" },
+      { tableName: "bus_payment", operation: "CREATE", when: "amount <= 0" },
     ]);
   });
 
   it("keeps arithmetic and `today` conditions as written, for the factory to evaluate", () => {
     expect(refusalsFor("line_amount != quantity * unit_price", "due_on >= today")).toEqual([
-      { tableName: "bus_payment", when: "line_amount != quantity * unit_price" },
-      { tableName: "bus_payment", when: "due_on >= today" },
+      {
+        tableName: "bus_payment",
+        operation: "CREATE",
+        when: "line_amount != quantity * unit_price",
+      },
+      { tableName: "bus_payment", operation: "CREATE", when: "due_on >= today" },
     ]);
   });
 
@@ -201,5 +207,25 @@ describe("declared %%field updatable: false", () => {
     expect(chosen.numeric).toBe("visit_count");
     // Still written on create: the factory has to fill it once.
     expect(chosen.writable).toContain("medical_record_number");
+  });
+});
+
+describe("dates the factory invents", () => {
+  /*
+   * A birth date was sent with a time of day. The column kept the day, and read back in
+   * India it was more than 24 hours from what was sent, so Patient's update case failed
+   * for about a quarter of the dates.
+   */
+  it("are a day alone for a birth date", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const factory = await readFile(
+      path.join(
+        import.meta.dirname,
+        "../../../../templates/tanstack-start-nestjs/tests/harness/factory.ts.hbs"
+      ),
+      "utf8"
+    );
+    expect(factory).toMatch(/\[\/birth\|dob\/i, \(\) => [^\n]*toISOString\(\)\.slice\(0, 10\)\]/);
   });
 });

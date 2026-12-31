@@ -22,7 +22,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { config, harness, HttpClient, login, roleAccounts } from "../harness/index.ts";
+import { config, harness, HttpClient, login, roleAccounts, skipped } from "../harness/index.ts";
 
 interface LevelRow {
   channel: string;
@@ -124,7 +124,7 @@ describe("log levels", () => {
   });
 
   it("refuses a signed-in non-administrator on every method, reads included", async () => {
-    if (!member) return; // the model declares no roles beyond the administrator
+    if (!member) return skipped("the model declares no role beside the administrator");
     const get = await member.get<Envelope>("/logging/levels", { allowFailure: true });
     expect(get.status).toBe(403);
 

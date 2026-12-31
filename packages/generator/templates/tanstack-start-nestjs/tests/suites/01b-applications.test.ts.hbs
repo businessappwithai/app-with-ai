@@ -1,0 +1,115 @@
+/**
+ * Every application of this project answers, and lets the administrator in.
+ *
+ * The other suites talk to the API. These are the front doors: the web application through its
+ * own server's proxy, the reporting platform with its own accounts, the chat assistant and the
+ * phone app through the application's sign-in.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { describe, expect, it } from "../harness/testing.ts";
+import {
+  answers,
+  config,
+  CookieJar,
+  type Product,
+  products,
+  reportAccount,
+  reportingPack,
+  signInToReports,
+} from "../harness/index.ts";
+
+const at = (key: string) => products.find((product) => product.key === key);
+
+/** A browser's requests to one origin: its cookies, its Origin header. */
+class Visitor {
+  private readonly jar = new CookieJar();
+
+  private readonly product: Product;
+
+  constructor(product: Product) {
+    this.product = product;
+  }
+
+  async send(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
+    const response = await fetch(`${this.product.url}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        Origin: this.product.origin,
+        Cookie: this.jar.header(),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+    this.jar.absorb(response.headers);
+    return response;
+  }
+
+  async signIn(path: string): Promise<void> {
+    const wrong = await this.send(path, { email: config.admin.email, password: "not-the-password" });
+    expect(wrong.status, "a wrong password").toBe(401);
+    const right = await this.send(path, { email: config.admin.email, password: config.admin.password });
+    expect(right.status, await right.text()).toBe(200);
+  }
+}
+
+const isPage = async (response: Response): Promise<void> => {
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("text/html");
+  expect((await response.text()).toLowerCase()).toContain("<html");
+};
+
+describe("the applications of this project", () => {
+  it("the web application serves its page and signs in through its own address", async () => {
+    const web = at("web");
+    if (!web || !(await answers(web))) return;
+    const visitor = new Visitor(web);
+    await isPage(await visitor.send("/"));
+    expect((await visitor.send("/api/me")).status, "before the sign-in").toBe(401);
+    await visitor.signIn("/api/auth/sign-in/email");
+    const me = await visitor.send("/api/me");
+    expect(me.status).toBe(200);
+    expect(await me.text()).toContain(config.admin.email);
+  });
+
+  it.skipIf(!at("reporting"))("the reporting platform signs in its own administrator", async () => {
+    const reporting = at("reporting");
+    if (!reporting || !(await answers(reporting))) return;
+    const role = reportingPack?.access.roles.find((candidate) => candidate.isAdmin);
+    if (!role) throw new Error("the reporting pack names no administrator");
+    const account = reportAccount(role);
+    const session = await signInToReports(account.email, account.password);
+    expect(Array.isArray(await session.list("/dashboards"))).toBe(true);
+  });
+
+  it.skipIf(!at("chat"))("the chat assistant knows who signed in to the application", async () => {
+    const chat = at("chat");
+    if (!chat || !(await answers(chat))) return;
+    const visitor = new Visitor(chat);
+    expect((await visitor.send("/chat/healthz")).status).toBe(200);
+    await isPage(await visitor.send("/chat/"));
+    expect((await visitor.send("/chat/api/session")).status, "before the sign-in").toBe(401);
+    await visitor.signIn("/chat/api/auth/sign-in/email");
+    const session = await visitor.send("/chat/api/session");
+    expect(session.status).toBe(200);
+    expect(await session.text()).toContain(config.admin.email);
+    // One address for everything: the application is on it too, with the same session.
+    expect((await visitor.send("/api/me")).status).toBe(200);
+  });
+
+  it.skipIf(!at("phone"))("the phone app takes the application's sign-in", async () => {
+    const phone = at("phone");
+    if (!phone || !(await answers(phone))) return;
+    const visitor = new Visitor(phone);
+    await isPage(await visitor.send("/"));
+    const signedOut = await visitor.send("/api/v1/data/fetch", {});
+    expect(signedOut.status, "before the sign-in").toBe(401);
+    await visitor.signIn("/api/auth/sign-in/email");
+    // Let in, and then told that it asked for nothing.
+    expect((await visitor.send("/api/v1/data/fetch", {})).status).toBe(400);
+  });
+});

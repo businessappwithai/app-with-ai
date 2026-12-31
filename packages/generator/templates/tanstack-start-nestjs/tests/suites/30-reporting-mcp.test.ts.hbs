@@ -37,6 +37,7 @@ import {
   type NamedRow,
   type PackRole,
   type ReportSession,
+  skipped,
 } from "../harness/index.ts";
 
 const pack = reportingPack;
@@ -206,7 +207,7 @@ describe("reporting platform over MCP", () => {
   }, { timeout: SUITE_MS });
 
   it("answers server/discover with the version it requires", async () => {
-    if (!live) return;
+    if (!live) return skipped("the reporting platform is not running");
     const answer = await asAdmin("server/discover");
     expect(answer.status).toBe(200);
     expect(answer.body.result?.protocolVersion).toBe(PROTOCOL);
@@ -215,7 +216,7 @@ describe("reporting platform over MCP", () => {
   });
 
   it("refuses no credential, a key that is not one, and another protocol version", async () => {
-    if (!live) return;
+    if (!live) return skipped("the reporting platform is not running");
     expect((await callWithKey(null, "tools/list")).status).toBe(401);
     expect((await callWithKey("ersk_not-a-key-that-was-ever-issued", "tools/list")).status).toBe(401);
     // A bearer header that is not a key is never read as "no header, use the cookie".
@@ -234,7 +235,7 @@ describe("reporting platform over MCP", () => {
   });
 
   it("will not make an administrator of an agent", async () => {
-    if (!live) return;
+    if (!live) return skipped("the reporting platform is not running");
     const privileged = platformRoles.filter((row) => {
       try {
         return (JSON.parse(row.permissions) as string[]).includes("*:*");
@@ -254,7 +255,7 @@ describe("reporting platform over MCP", () => {
   });
 
   it("offers each scoped role the read tools its platform role grants, and nothing else", async () => {
-    if (!live || !pack) return;
+    if (!live || !pack) return skipped("the reporting platform is not running");
     const everything = await listTools(asAdmin);
     expect(everything.length).toBeGreaterThan(0);
     const known = new Set(everything.map((tool) => tool.name));
@@ -313,7 +314,7 @@ describe("reporting platform over MCP", () => {
   }, SUITE_MS);
 
   it("is refused a chart exactly when the platform's REST API refuses it, and the pack agrees", async () => {
-    if (!live || !pack) return;
+    if (!live || !pack) return skipped("the reporting platform is not running");
     const queryOf = new Map(pack.queries.map((query) => [query.key, query]));
     const scoped = pack.access.roles.filter((role) => !role.isAdmin);
     // The narrowest and widest roles first: they are the ones that disagree.
@@ -360,7 +361,7 @@ describe("reporting platform over MCP", () => {
   }, SUITE_MS);
 
   it("previews a report exactly when REST serves its rows, through the person's own session", async () => {
-    if (!live || !pack) return;
+    if (!live || !pack) return skipped("the reporting platform is not running");
     const queryOf = new Map(pack.queries.map((query) => [query.key, query]));
     const reports = await admin.list("/reports");
     const scoped = pack.access.roles.filter((role) => !role.isAdmin);
@@ -423,7 +424,7 @@ describe("reporting platform over MCP", () => {
   }, SUITE_MS);
 
   it("searches the catalogue as GET /api/search does, per role", async () => {
-    if (!live || !pack) return;
+    if (!live || !pack) return skipped("the reporting platform is not running");
     // Words from the seeded reports' names, so each search finds something.
     const words = [...new Set(pack.reports.map((report) => report.name.split(/\s+/)[0]!.toLowerCase()))].slice(0, 3);
     expect(words.length).toBeGreaterThan(0);
@@ -458,7 +459,7 @@ describe("reporting platform over MCP", () => {
   }, SUITE_MS);
 
   it("asks for what is missing, field by field, and finishes the call from the answers", async () => {
-    if (!live) return;
+    if (!live) return skipped("the reporting platform is not running");
     const name = `e2e-mcp chart ${TOKEN}`;
     const first = await asAdmin("tools/call", { name: "chart_create", arguments: { name } });
     const asked = first.body.result!;

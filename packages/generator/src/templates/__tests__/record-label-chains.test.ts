@@ -34,7 +34,7 @@ function labels(tables: Tables, table: string): Promise<Array<string | undefined
     async resolveRefLabelFields(t: string) { return this.tables[t].label; }
     async registeredTableNames() { return new Set(Object.keys(this.tables)); }
     async refLabelFieldsFor(ts: string[]) { return new Map(ts.map((t) => [t, this.tables[t].label])); }
-    resolveRefTableName(f: string) { return f.endsWith("_id") ? f.slice(0, -3) : undefined; }
+    resolveRefTableName(_table: string, f: string) { return f.endsWith("_id") ? f.slice(0, -3) : undefined; }
   ${limit}\n${method}\n${format} }
   globalThis.__labels = (tables: any, t: string) => new BusService(tables).buildLabels(t, tables[t].rows, 2);`);
   new Function(code)();

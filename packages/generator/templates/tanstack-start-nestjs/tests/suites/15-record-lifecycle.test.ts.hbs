@@ -22,7 +22,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness } from "../harness/index.ts";
+import { entities, firstTextField, harness, skipped } from "../harness/index.ts";
 
 interface Row {
   id?: string;
@@ -55,7 +55,7 @@ describe("record lifecycle", () => {
     describe(entity.name, () => {
       it("reports what the write set off", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created) return;
+        if (!created) throw new Error(`no ${entity.name} could be created`);
 
         // The promotion result is how a client explains a refusal without a
         // second request. Its absence is not cosmetic: the form has nothing to
@@ -66,49 +66,49 @@ describe("record lifecycle", () => {
 
       it("finalises a record nothing held back", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created) return;
+        if (!created) throw new Error(`no ${entity.name} could be created`);
 
         const promotion = created.promotion;
-        if (!promotion) return;
+        if (!promotion) throw new Error(`${entity.name}: the answer carries no promotion`);
 
         // A record whose rules all passed has moved on — into its flow, or to
         // Final; a flow whose own first status is a draft keeps it in Draft. One
         // that a rule stopped is in Error, with the reason on it — assert the two
         // agree rather than demanding an outcome the model may not permit.
         if (promotion.promoted === true) {
-          expect(["active", "final", "draft"]).toContain(created.doc_status);
+          expect(["active", "final", "draft"]).toContain(String(created.doc_status));
         } else {
           // A refusing rule sends the record to Error; a workflow that failed leaves it
           // a draft. Either way the reason is on the record.
-          expect(["error", "draft"]).toContain(created.doc_status);
+          expect(["error", "draft"]).toContain(String(created.doc_status));
           expect(String(created.doc_status_message ?? "")).not.toBe("");
         }
       });
 
       it("starts at a version and moves it on update", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         // 1, and one more for each thing a workflow of the create wrote on the record.
         const first = Number(created.version);
         expect(first).toBeGreaterThanOrEqual(1);
 
         const text = firstTextField(entity);
-        if (!text) return;
+        if (!text) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
         const updated = await harness.client.patch<Row>(
           `/bus/${entity.route}/${created.id}`,
           { [text.name]: `e2e-version-${Date.now().toString(36)}` },
           { allowFailure: true }
         );
-        if (!updated.ok) return;
+        if (!updated.ok) return skipped(`${entity.name}: the model's rules refuse the edit`);
 
         expect(Number(updated.data.version)).toBeGreaterThan(first);
       });
 
       it("deletes softly — gone from the listing, still on the row", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
         const id = created.id;
 
         const removed = await harness.client.delete(`/bus/${entity.route}/${id}`, {
@@ -156,7 +156,7 @@ describe("record lifecycle", () => {
 
       it("carries the write into the audit trail", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         /*
          * Two things this has to get right, and it got both wrong in turn.
@@ -185,7 +185,7 @@ describe("record lifecycle", () => {
             `/audit?entity_type=${entity.tableName}&entity_id=${created.id}&limit=50`,
             { allowFailure: true }
           );
-          if (!trail.ok) return;
+          if (!trail.ok) throw new Error(`${entity.name}: the audit trail could not be read`);
 
           const entries = rows<{ entity_id?: string; record_id?: string; action?: string }>(
             trail.data
@@ -199,7 +199,7 @@ describe("record lifecycle", () => {
 
       it("serves the record's own history", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         const history = await harness.client.get(
           `/records/${entity.route}/${created.id}/history`,
@@ -210,7 +210,7 @@ describe("record lifecycle", () => {
 
       it("takes a note against the record and gives it back", async () => {
         const created = (await harness.createWithParents(entity)) as Row | null;
-        if (!created?.id) return;
+        if (!created?.id) throw new Error(`no ${entity.name} could be created`);
 
         const body = `e2e note ${Date.now().toString(36)}`;
         const posted = await harness.client.post(
@@ -218,7 +218,7 @@ describe("record lifecycle", () => {
           { note: body, body, content: body },
           { allowFailure: true }
         );
-        if (!posted.ok) return;
+        if (!posted.ok) throw new Error(`${entity.name}: the note was refused`);
 
         const listed = await harness.client.get(
           `/records/${entity.route}/${created.id}/notes`,

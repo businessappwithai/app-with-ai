@@ -9,7 +9,9 @@
  * (503): an unsigned endpoint that starts workflows is a door anyone can open.
  *
  * GET /api/hooks/runs is the administrator's list of recent runs, schedules
- * included.
+ * included. POST /api/hooks/schedules/run runs the schedules due in one past
+ * minute (`{ "at": "<ISO time>" }`, now when absent), for a firing missed while the
+ * application was down; one that already ran is not run again.
  */
 
 import {
@@ -52,6 +54,19 @@ export class TriggersController {
   @Roles("admin", "administrator")
   async runs(@Query("limit") limit?: string) {
     return { data: await this.triggers.recentRuns(Number(limit) || 50) };
+  }
+
+  @Post("schedules/run")
+  @HttpCode(200)
+  @UseGuards(SessionAuthGuard, RolesGuard)
+  @Roles("admin", "administrator")
+  async runSchedules(@Body() body: { at?: string } | undefined) {
+    const at = body?.at === undefined ? new Date() : new Date(String(body.at));
+    // A minute still to come would be claimed here and then skipped by the scheduler.
+    if (Number.isNaN(at.getTime()) || at.getTime() > Date.now()) {
+      throw new AppError("VALIDATION_FAILED", { details: { field: "at" } });
+    }
+    return { data: await this.triggers.tick(at) };
   }
 
   @Post(":name")

@@ -25,6 +25,7 @@ import {
   runsForEntity,
   waitForEntityRuns,
   type RuleRecord,
+  skipped,
 } from "../harness/index.ts";
 
 const suiteId = `e2e-wf-${Date.now().toString(36)}`;
@@ -136,7 +137,7 @@ describe("rules triggering workflows", () => {
     const runs = await waitForEntityRuns(harness.client, entity.tableName, String(created?.id), {
       timeoutMs: config.workflowTimeoutMs,
     });
-    if (runs.length === 0) return; // dispatch is disabled in this deployment
+    if (runs.length === 0) return skipped("no run was recorded: dispatch is off in this deployment");
 
     // The rule registered above names `<table>-on-write-workflow`. A run
     // recorded under a different name means the dispatcher chose the workflow
@@ -154,7 +155,7 @@ describe("rules triggering workflows", () => {
       timeoutMs: config.workflowTimeoutMs,
     });
     const runId = runs.map((run) => String(run.id ?? run.run_id ?? "")).find(Boolean);
-    if (!runId) return;
+    if (!runId) return skipped("no run was recorded: dispatch is off in this deployment");
 
     // A run log that can be listed but not opened is a log nobody can
     // investigate a failure with — and reading one back used to answer 500 for

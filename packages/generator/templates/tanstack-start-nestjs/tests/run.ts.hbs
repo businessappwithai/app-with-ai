@@ -14,13 +14,13 @@
  *   bun run.ts --fast          # skip the bulk-seed suite entirely
  *   bun run.ts --only crud     # substring filter on suite file names
  *   bun run.ts --no-server     # attach to an already-running backend
+ *   bun run.ts --ui            # the browser suites alone, against a running application
+ *   bun run.ts --all           # the API suites and the browser suites
  *
  * Generated: {{now}}
  * Project: {{project.name}}
  */
 
-// node:child_process, not Bun's spawn: this runner has to work under both
-// runtimes, since the wasm stack has no Bun to run it with.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readdir, rm } from "node:fs/promises";
@@ -33,11 +33,14 @@ import {
   timestampFor,
   writeReport,
 } from "./harness/report.ts";
+import { suiteCommand } from "./harness/runtime.ts";
 import { isServerUp, startServer } from "./harness/server.ts";
 
-// Standard `import.meta.url` rather than Bun's `import.meta.dir`.
 const here = dirname(fileURLToPath(import.meta.url));
+/** The API suites, and the ones that drive a browser. Suite 99 of the first closes either. */
 const suitesDir = join(here, "suites");
+const uiDir = join(here, "ui");
+const CLOSING = "99-coverage.test.ts";
 
 /**
  * When this run started, to the second — the report is named after it, so two
@@ -66,9 +69,16 @@ const resultsDir = join(here, "..", "test-results");
 const shardDir = join(resultsDir, `.shards-${runStamp}`);
 const backendDir = join(here, "..", "backend");
 
+// A webhook accepts nothing without a secret. The API this starts and the suite that signs a
+// call share this one, unless the project already has its own.
+const ownSecret = !process.env.WEBHOOK_SECRET;
+process.env.WEBHOOK_SECRET ||= `e2e-${crypto.randomUUID()}`;
+
 const args = process.argv.slice(2);
 const fast = args.includes("--fast");
-const noServer = args.includes("--no-server") || process.env.E2E_ATTACH === "1";
+const uiOnly = args.includes("--ui");
+const withUi = uiOnly || args.includes("--all");
+const noServer = uiOnly || args.includes("--no-server") || process.env.E2E_ATTACH === "1";
 const onlyIndex = args.indexOf("--only");
 const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 
@@ -104,36 +114,29 @@ interface SuiteResult {
 }
 
 async function orderedSuites(): Promise<string[]> {
+  const ui = withUi ? (await readdir(uiDir)).filter((name) => name.endsWith(".test.ts")).sort() : [];
   const entries = await readdir(suitesDir);
-  return entries
-    .filter((name) => name.endsWith(".test.ts"))
+  const api = entries
+    .filter((name) => name.endsWith(".test.ts") && name !== CLOSING && !uiOnly)
     // Numeric prefixes define the run order; the generator emits per-entity
     // files with the same prefix as their group so they stay grouped.
-    .sort((a, b) => a.localeCompare(b, "en"))
-    .filter((name) => {
-      if (fast && name.includes("bulk-seed")) return false;
-      if (only && !name.includes(only)) return false;
-      return true;
-    });
+    .sort((a, b) => a.localeCompare(b, "en"));
+  return [...api, ...ui.map((name) => `ui/${name}`), CLOSING].filter((name) => {
+    if (fast && name.includes("bulk-seed")) return false;
+    if (only && !name.includes(only)) return false;
+    return true;
+  });
 }
 
-async function runSuite(file: string): Promise<SuiteResult> {
+async function runSuite(file: string, place: number): Promise<SuiteResult> {
   const started = Date.now();
 
-  // Both runners understand `node:test`, which is what the suites are written
-  // against, so each is invoked with whichever one is running this file. The
-  // default per-test timeout in both is far too tight for suites making several
-  // round trips against a populated database; individual heavy tests set longer
-  // ones on top.
-  const onBun = typeof process.versions.bun === "string";
-  const [command, args] = onBun
-    ? ["bun", ["test", "--timeout", String(config.suiteTimeoutMs), join(suitesDir, file)]]
-    : [
-        process.execPath,
-        ["--test", `--test-timeout=${config.suiteTimeoutMs}`, join(suitesDir, file)],
-      ];
+  const [command = "", ...args] = suiteCommand(
+    file.startsWith("ui/") ? join(here, file) : join(suitesDir, file),
+    config.suiteTimeoutMs
+  );
 
-  const child = spawn(command as string, args as string[], {
+  const child = spawn(command, args, {
     cwd: here,
     stdio: "inherit",
     // Pin the resolved volume so every suite in the run agrees on it,
@@ -143,9 +146,14 @@ async function runSuite(file: string): Promise<SuiteResult> {
       E2E_RECORDS_PER_ENTITY: String(recordsPerEntity),
       // Pinned here rather than per-process: see runToken above.
       E2E_RUN_TOKEN: runToken,
+      E2E_SUITE_NUMBER: place.toString(36).padStart(2, "0"),
       // Suites run in their own processes, so they cannot share a counter in
       // memory. Each appends to its own shard here and the runner merges them.
       E2E_METRICS_DIR: shardDir,
+      E2E_RESULTS_DIR: resultsDir,
+      // Suite 99 judges a run that had every suite in it.
+      E2E_FULL_RUN: only ? "" : "1",
+      E2E_SCOPE: uiOnly ? "ui" : withUi ? "all" : "api",
     },
   });
 
@@ -179,12 +187,15 @@ async function main(): Promise<void> {
   let managed: Awaited<ReturnType<typeof startServer>> = null;
 
   if (noServer) {
+    if (ownSecret) delete process.env.WEBHOOK_SECRET;
     if (!(await isServerUp())) {
       console.error(`✗ --no-server was given but nothing is listening on ${config.baseUrl}`);
       process.exit(1);
     }
   } else {
     managed = await startServer(backendDir);
+    // One that was already running knows nothing of the secret made here.
+    if (!managed && ownSecret) delete process.env.WEBHOOK_SECRET;
     // The backend runs in its own process group so the runner can take the
     // whole tree down (see startServer). The cost of that group is that a
     // Ctrl-C on this terminal no longer reaches it, so the interrupt has to be
@@ -208,7 +219,7 @@ async function main(): Promise<void> {
   try {
     for (const file of suites) {
       console.log(`\n── ${file} ${"─".repeat(Math.max(0, 44 - file.length))}`);
-      results.push(await runSuite(file));
+      results.push(await runSuite(file, results.length));
     }
   } finally {
     await managed?.stop();

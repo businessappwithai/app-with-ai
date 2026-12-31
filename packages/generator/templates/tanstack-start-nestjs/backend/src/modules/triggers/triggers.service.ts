@@ -22,6 +22,7 @@ import { MODEL_TRIGGERS, TRIGGER_HANDLERS } from "./handlers";
 import type { ModelTrigger, StartWorkflowOptions, TriggerContext } from "./trigger.types";
 
 export interface TriggerOutcome {
+  trigger: string;
   runId: string | null;
   status: "success" | "failed" | "skipped";
   result?: unknown;
@@ -70,7 +71,7 @@ export class TriggersService implements OnModuleInit, OnModuleDestroy {
     this.timer.unref?.();
   }
 
-  /** Run every schedule that fires in the minute `at` falls in. Exposed for tests. */
+  /** Run every schedule that fires in the minute `at` falls in. */
   async tick(at: Date): Promise<TriggerOutcome[]> {
     const minute = new Date(Math.floor(at.getTime() / 60_000) * 60_000);
     const due = this.schedules.filter(({ schedule }) => cronMatches(schedule, minute));
@@ -93,7 +94,7 @@ export class TriggersService implements OnModuleInit, OnModuleDestroy {
     payload: Record<string, unknown>,
   ): Promise<TriggerOutcome> {
     const runId = await this.claim(trigger, firedAt);
-    if (runId === undefined) return { runId: null, status: "skipped" };
+    if (runId === undefined) return { trigger: trigger.key, runId: null, status: "skipped" };
 
     const handler = TRIGGER_HANDLERS[trigger.key];
     const started = Date.now();
@@ -107,7 +108,7 @@ export class TriggersService implements OnModuleInit, OnModuleDestroy {
         entity: trigger.entity,
         durationMs: Date.now() - started,
       });
-      return { runId, status: "success", result };
+      return { trigger: trigger.key, runId, status: "success", result };
     } catch (err: any) {
       const message = String(err?.message ?? err);
       await this.finish(runId, "failed", message, Date.now() - started);
@@ -117,7 +118,7 @@ export class TriggersService implements OnModuleInit, OnModuleDestroy {
         entity: trigger.entity,
         err,
       });
-      return { runId, status: "failed", error: message };
+      return { trigger: trigger.key, runId, status: "failed", error: message };
     }
   }
 

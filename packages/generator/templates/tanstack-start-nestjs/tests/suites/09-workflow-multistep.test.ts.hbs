@@ -321,13 +321,13 @@ describe("multi-step workflows triggered by rules", () => {
   async function buildTargetPayload(stamp: string): Promise<Record<string, unknown>> {
     const foreignKeys: Record<string, string> = {};
     for (const fk of foreignKeyFields(targetEntity)) {
-      const parent = harness.resolveParentEntity(fk.name);
+      const parent = harness.resolveParentEntity(targetEntity, fk.name);
       if (!parent) continue;
       // `parentIdFor` gives a unique reference a parent of its own. Both rows this suite has the
       // workflow create point at a parent, and two on one parent are refused by the unique index
       // (Facility.facility_id on the hospital model) — which failed the workflow, not the suite.
       const id = fk.unique
-        ? await harness.parentIdFor(fk, parent, 0)
+        ? await harness.parentIdFor(targetEntity, fk, parent, 0)
         : await harness.anyRecordId(parent);
       if (id) foreignKeys[fk.name] = id;
     }

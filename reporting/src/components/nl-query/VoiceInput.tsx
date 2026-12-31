@@ -3,6 +3,7 @@ import { Role, TextMessage } from "@copilotkit/runtime-client-gql";
 import { AlertCircle, CheckCircle, Loader2, Mic, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { newId } from "@/lib/new-id";
 
 type StepStatus = "pending" | "running" | "done" | "error";
 
@@ -209,7 +210,7 @@ export function VoiceInput() {
 
       appendMessage(
         new TextMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: Role.User,
           content: text,
         })

@@ -1,0 +1,171 @@
+/**
+ * What the run proved, against the checklist worked out from the model.
+ *
+ * `harness/plan.ts` holds one line for each thing the model declares: an operation of an
+ * entity, a column, a constraint, a rule, a workflow, a hook, an arrow, a role's access, a
+ * trigger, a report. A suite calls `proved` once it has asserted one, and `notTested` when
+ * it cannot, with a reason from the list below. Suite 99 reads both and fails for a line
+ * with neither, so nothing the model says can be left untested without somebody seeing it.
+ *
+ * Suites run in processes of their own, so each appends to a file of its own beside the
+ * timings (see `metrics.ts`).
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type PlanItem, plan } from "./plan.ts";
+
+/** The only reasons something the model declares may go untested. */
+export const REASONS = {
+  lockedTab: "the model lets nobody write this entity (%%tab)",
+  refused: "the model's own rules accept no record that would show it",
+  locked: "it can only hold in an end status, where the record is locked",
+  movesOn: "a workflow of the model moves the record on at once",
+  overwritten: "a rule or a workflow of the model writes this column after the save",
+  noParent: "it points at an entity the model does not declare, or that nobody may write",
+  oneValue: "its list has one value, so there is no other to change it to",
+  noLog: "the backend's log cannot be read from here (set E2E_BACKEND_LOG)",
+  noWayBack: "records start in this status and no button leads back to it",
+  noText: "the form has no text or number to change on it",
+  noSecret: "the webhook's secret is not known to the tests (WEBHOOK_SECRET)",
+} as const;
+
+export type Reason = keyof typeof REASONS;
+
+/**
+ * What the application does, as opposed to what it stores. A reason does not do for these:
+ * every rule, workflow, hook, status move and trigger the model defines is tested, or the run
+ * fails and says which is not. One that can never happen is a fault in the model.
+ */
+const BEHAVIOUR = new Set(["rule", "workflow", "hook", "flow", "trigger"]);
+
+/** These say something about how the tests were started, and nothing about the application. */
+const FROM_OUTSIDE = new Set<Reason>(["noLog", "noSecret"]);
+
+/** `start.sh --test` starts everything itself, so it has no such excuse. */
+const startedHere = process.env.E2E_COMPLETE === "1";
+
+const excused = (item: PlanItem, reason: Reason): boolean =>
+  !(BEHAVIOUR.has(item.kind) || (item.kind === "role" && item.id.includes(" -> "))) ||
+  (FROM_OUTSIDE.has(reason) && !startedHere);
+
+export interface CoverageLine {
+  id: string;
+  /** Absent when it was proved. */
+  reason?: Reason;
+  detail?: string;
+  /** Something a suite did not check that is not on the checklist. */
+  note?: string;
+}
+
+const directory = process.env.E2E_METRICS_DIR;
+
+function append(line: CoverageLine): void {
+  if (!directory) return;
+  try {
+    mkdirSync(directory, { recursive: true });
+    appendFileSync(join(directory, `coverage-${process.pid}.ndjson`), `${JSON.stringify(line)}\n`);
+  } catch {
+    // Suite 99 reports what is missing; a full disk is not this assertion's failure.
+  }
+}
+
+/** Say that these have been asserted. Call it after the assertion, never before. */
+export function proved(...ids: string[]): void {
+  for (const id of ids) append({ id });
+}
+
+/** Say why one was not. Printed as well, so a single suite's output shows it. */
+export function notTested(id: string, reason: Reason, detail = ""): void {
+  append({ id, reason, detail });
+  console.log(`  not tested: ${id} (${REASONS[reason]}${detail ? `: ${detail}` : ""})`);
+}
+
+/**
+ * Leave a case early, out loud. For what this run's data decides and the model does not:
+ * a case the model rules out is an `it.skipIf`, and a record that should be there and is
+ * not is an error.
+ */
+export function skipped(why: string): void {
+  append({ id: "", note: why });
+  console.log(`  not checked: ${why}`);
+}
+
+/** Everything the suites of this run reported so far. */
+export function readCoverage(from: string | undefined = directory): CoverageLine[] {
+  if (!from || !existsSync(from)) return [];
+  return readdirSync(from)
+    .filter((name) => name.startsWith("coverage-"))
+    .flatMap((name) => readFileSync(join(from, name), "utf8").split("\n"))
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as CoverageLine);
+}
+
+export interface Verdict {
+  proved: PlanItem[];
+  explained: Array<PlanItem & { reason: Reason; detail: string }>;
+  /** On the checklist, and no suite said anything about it. */
+  missing: PlanItem[];
+  /** A behaviour of the model that could not be tested, which no reason excuses. */
+  untested: Array<PlanItem & { reason: Reason; detail: string }>;
+  /** Reported by a suite, and not on the checklist: one of the two has a name wrong. */
+  unknown: string[];
+  notes: string[];
+}
+
+/**
+ * The part of the checklist this run answers for: the screens are the browser suites' (`E2E_SCOPE`
+ * is `ui`), everything else the API suites', and a run of both has it all.
+ */
+const scope = process.env.E2E_SCOPE ?? "all";
+export const inThisRun: PlanItem[] = plan.filter(
+  (item) => scope === "all" || (item.kind === "screen") === (scope === "ui")
+);
+
+/** The checklist against what was reported. Proved once is proved. */
+export function judge(lines: CoverageLine[], items: PlanItem[] = inThisRun): Verdict {
+  const done = new Set(lines.filter((line) => line.id && !line.reason).map((line) => line.id));
+  const why = new Map(lines.filter((line) => line.reason).map((line) => [line.id, line]));
+  const known = new Set(plan.map((item) => item.id));
+  const verdict: Verdict = { proved: [], explained: [], missing: [], untested: [], unknown: [], notes: [] };
+  for (const item of items) {
+    const told = why.get(item.id);
+    const reason = item.notTested ?? told?.reason;
+    if (done.has(item.id)) verdict.proved.push(item);
+    else if (reason) {
+      const line = { ...item, reason, detail: told?.detail ?? "" };
+      (excused(item, reason) ? verdict.explained : verdict.untested).push(line);
+    }
+    else verdict.missing.push(item);
+  }
+  verdict.unknown = [...new Set([...done, ...why.keys()])].filter((id) => !known.has(id));
+  verdict.notes = [...new Set(lines.flatMap((line) => (line.note ? [line.note] : [])))];
+  return verdict;
+}
+
+/** One row per entity: how much of each kind was proved. */
+export function coverageTable(verdict: Verdict): string {
+  const rows = new Map<string, { proved: number; explained: number; missing: number }>();
+  const count = (items: PlanItem[], key: "proved" | "explained" | "missing") => {
+    for (const { entity } of items) {
+      const row = rows.get(entity) ?? { proved: 0, explained: 0, missing: 0 };
+      row[key]++;
+      rows.set(entity, row);
+    }
+  };
+  count(verdict.proved, "proved");
+  count(verdict.explained, "explained");
+  count(verdict.missing, "missing");
+  count(verdict.untested, "missing");
+  const width = Math.max(10, ...[...rows.keys()].map((name) => name.length));
+  const line = (name: string, ...cells: Array<string | number>) =>
+    `  ${name.padEnd(width)}${cells.map((cell) => String(cell).padStart(12)).join("")}`;
+  return [
+    line("", "proved", "explained", "missing"),
+    ...[...rows].map(([name, row]) => line(name, row.proved, row.explained, row.missing)),
+    line("Total", verdict.proved.length, verdict.explained.length, verdict.missing.length + verdict.untested.length),
+  ].join("\n");
+}

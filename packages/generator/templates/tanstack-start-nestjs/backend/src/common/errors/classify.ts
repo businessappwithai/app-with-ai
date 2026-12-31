@@ -110,8 +110,9 @@ export function mapDatabaseError(
 
   // Foreign key. Deleting a parent that still has children is a conflict;
   // writing a reference to something that is not there is a bad request. The
-  // driver reports both the same way, so the verb is what separates them.
-  if (code === '23503' || code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+  // driver reports both the same way, so the verb is what separates them. From
+  // PostgreSQL 18 a parent held by ON DELETE RESTRICT is 23001 instead.
+  if (code === '23503' || code === '23001' || code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
     return method === 'DELETE'
       ? of(null, 'REFERENCE_VIOLATION', 'referenced', () => 'This record is still referenced by other records.')
       : of(columns, 'VALIDATION_FAILED', 'missingReference', (where) => `A referenced record${where} does not exist.`);

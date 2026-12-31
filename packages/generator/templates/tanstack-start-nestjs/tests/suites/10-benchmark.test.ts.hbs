@@ -18,7 +18,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { config, entities, firstTextField, harness, scalarFields, timed } from "../harness/index.ts";
+import { config, entities, firstTextField, harness, scalarFields, timed, skipped } from "../harness/index.ts";
 
 /** Repetitions per phase. 30 is enough for a median and a believable p95. */
 const REPS = Number(process.env.E2E_BENCH_REPS ?? 30);
@@ -103,7 +103,7 @@ describe("read benchmark", () => {
   });
 
   it("list first page", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const ok = await phase("list first page", () => `/bus/${target!.route}?page=1&limit=${PAGE}`);
     expect(ok).toBe(REPS);
   });
@@ -112,7 +112,7 @@ describe("read benchmark", () => {
   // behind every row before it. Sublinear growth here means the pager is not
   // walking them one at a time.
   it("list deep page", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const lastPage = Math.max(1, Math.floor(total / PAGE));
     const ok = await phase(
       "list deep page",
@@ -122,13 +122,13 @@ describe("read benchmark", () => {
   });
 
   it("count only", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const ok = await phase("count only", () => `/bus/${target!.route}?page=1&limit=1`);
     expect(ok).toBe(REPS);
   });
 
   it("sort by column", async () => {
-    if (!target || !sortField) return;
+    if (!target || !sortField) return skipped("no column to sort by");
     const ok = await phase(
       "sort by column",
       () => `/bus/${target!.route}?page=1&limit=${PAGE}&orderBy=${sortField}&orderDir=asc`
@@ -137,7 +137,7 @@ describe("read benchmark", () => {
   });
 
   it("filter exact", async () => {
-    if (!target || !textField || !exactValue) return;
+    if (!target || !textField || !exactValue) return skipped("no text to filter on");
     const encoded = encodeURIComponent(exactValue);
     const ok = await phase(
       "filter exact",
@@ -149,7 +149,7 @@ describe("read benchmark", () => {
   // Contains and search are the two that cannot use a plain B-tree index, so
   // they are the ones to watch as the table grows.
   it("filter contains", async () => {
-    if (!target || !textField || !exactValue) return;
+    if (!target || !textField || !exactValue) return skipped("no text to filter on");
     const needle = encodeURIComponent(exactValue.slice(0, Math.min(5, exactValue.length)));
     const ok = await phase(
       "filter contains",
@@ -159,7 +159,7 @@ describe("read benchmark", () => {
   });
 
   it("search substring", async () => {
-    if (!target || !exactValue) return;
+    if (!target || !exactValue) return skipped("no text to search for");
     const needle = encodeURIComponent(exactValue.slice(0, Math.min(5, exactValue.length)));
     const ok = await phase(
       "search substring",

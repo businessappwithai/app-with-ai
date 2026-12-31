@@ -22,7 +22,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness, HttpClient } from "../harness/index.ts";
+import { entities, firstTextField, harness, HttpClient, skipped } from "../harness/index.ts";
 
 interface Envelope {
   statusCode?: number;
@@ -52,7 +52,7 @@ describe("the error envelope", () => {
 
   it("answers an anonymous caller with a 401 authentication", async () => {
     const entity = entities[0];
-    if (!entity) return;
+    if (!entity) return skipped("the application has no entity");
     const anonymous = new HttpClient();
     const response = await anonymous.get<Envelope>(`/bus/${entity.route}`, { allowFailure: true });
     expect(response.status).toBe(401);
@@ -64,8 +64,8 @@ describe("the error envelope", () => {
     const response = await harness.client.get<Envelope>("/bus/no_such_entity_anywhere", {
       allowFailure: true,
     });
-    const header = response.headers.get("x-request-id");
-    expect(header).toBeTruthy();
+    const header = response.headers.get("x-request-id") ?? "";
+    expect(header).not.toBe("");
     expect(response.data.ref).toBe(header);
     expect(response.data.requestId).toBe(header);
   });

@@ -29,6 +29,8 @@ export interface Permissions {
   isMaster: boolean;
   access: CapabilitiesView | null;
   windows: PermissionWindow[];
+  /** The tables whose tab takes no writes, or no new records, from anybody (`%%tab`). */
+  closedTabs: Record<string, 'write' | 'insert'>;
 }
 
 @Injectable()
@@ -52,6 +54,24 @@ export class MeService {
     }
   }
 
+  /**
+   * What the Tab window closes. The API refuses these writes whoever asks
+   * (`bus.service` `assertTabAllows`), so no screen should offer them.
+   */
+  private async closedTabs(): Promise<Record<string, 'write' | 'insert'>> {
+    const tabs = await this.db.kysely
+      .selectFrom('sys_tab as tab')
+      .innerJoin('sys_table as t', 't.sys_table_id', 'tab.sys_table_id')
+      // The tab in the table's own window is the one the API goes by.
+      .whereRef('tab.sys_window_id', '=', 't.sys_window_id')
+      .where((eb) => eb.or([eb('tab.is_read_only', '=', true), eb('tab.is_insert_record', '=', false)]))
+      .select(['t.table_name', 'tab.is_read_only'])
+      .execute();
+    return Object.fromEntries(
+      tabs.map((tab: any) => [tab.table_name, tab.is_read_only ? 'write' : 'insert'] as const)
+    );
+  }
+
   async permissions(user: any, capabilities?: Capabilities): Promise<Permissions> {
     let sysUserId = user?.sysUserId as string | undefined;
 
@@ -67,7 +87,7 @@ export class MeService {
     }
 
     if (!sysUserId) {
-      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities) };
+      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities), closedTabs: await this.closedTabs() };
     }
 
     const roles = await this.db.kysely
@@ -79,7 +99,7 @@ export class MeService {
       .execute();
 
     if (roles.length === 0) {
-      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities) };
+      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities), closedTabs: await this.closedTabs() };
     }
 
     const roleIds = roles.map((r: any) => r.sys_role_id);
@@ -110,6 +130,7 @@ export class MeService {
       role: primaryRole,
       isMaster,
       access: await this.access(user, capabilities),
+      closedTabs: await this.closedTabs(),
       windows: windows.map((w: any) => ({
         sys_window_id: w.sys_window_id,
         name: w.name,

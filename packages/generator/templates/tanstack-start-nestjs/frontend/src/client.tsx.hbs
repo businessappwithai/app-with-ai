@@ -5,9 +5,20 @@ import { getRouter } from "./router";
 
 const router = getRouter();
 
-hydrateRoot(
-  document,
-  <StrictMode>
-    <StartClient router={router} />
-  </StrictMode>,
-);
+function start() {
+  hydrateRoot(
+    document,
+    <StrictMode>
+      <StartClient router={router} />
+    </StrictMode>,
+  );
+}
+
+// The server may send the page's data after the tag that loads this script, and the tag is
+// `async`: from the browser's cache it can run before the data is there, which leaves the page
+// blank. Once the document has been read, everything the server sent is in it.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", start, { once: true });
+} else {
+  start();
+}

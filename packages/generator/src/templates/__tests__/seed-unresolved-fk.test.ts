@@ -36,7 +36,7 @@ function loadFk() {
   const source = readFileSync(join(templates, "common/seeds/business-data.ts.hbs"), "utf8");
   const output = Handlebars.compile(source, { noEscape: true })({
     now: "test",
-    fkOverrides: [],
+    fkTargets: [],
     entities: [
       {
         name: "Party",
@@ -69,7 +69,7 @@ function loadFk() {
   })();
   const run = new Function("require", `const exports = {}; ${js}; return { fk, ids, idOrCode };`);
   return run((id: string) => (id === "uuid" ? { v4: uuid } : {})) as {
-    fk: (column: string, index: number, required?: boolean) => string | null;
+    fk: (table: string, column: string, index: number, required?: boolean) => string | null;
     ids: Record<string, string[]>;
     idOrCode: (table: string, column: string, index: number, code: string) => string;
   };
@@ -80,28 +80,33 @@ describe("fk() in the business-data seed", () => {
 
   it("gives a required reference with no parent a uuid instead of null", () => {
     for (let i = 0; i < 4; i++) {
-      expect(fk("document_type_id", i, true)).toMatch(/^[0-9a-f-]{36}$/);
+      expect(fk("bus_document", "document_type_id", i, true)).toMatch(/^[0-9a-f-]{36}$/);
     }
   });
 
   it("keeps the same uuid pool per column, so the data is stable within a run", () => {
-    expect(fk("document_type_id", 0, true)).toBe(fk("document_type_id", 4, true));
+    expect(fk("bus_document", "document_type_id", 0, true)).toBe(
+      fk("bus_document", "document_type_id", 4, true)
+    );
   });
 
   it("leaves an optional reference with no parent null", () => {
-    expect(fk("reviewer_note_id", 0, false)).toBeNull();
-    expect(fk("reviewer_note_id", 0)).toBeNull();
+    expect(fk("bus_document", "reviewer_note_id", 0, false)).toBeNull();
+    expect(fk("bus_document", "reviewer_note_id", 0)).toBeNull();
   });
 
   it("still points a reference whose parent exists at a row that exists", () => {
-    expect(ids.bus_party).toContain(fk("party_id", 1, true));
+    expect(ids.bus_party).toContain(fk("bus_document", "party_id", 1, true));
   });
 });
 
 describe("the seed template", () => {
   it("tells fk() whether each column is required", () => {
     const source = readFileSync(join(templates, "common/seeds/business-data.ts.hbs"), "utf8");
-    const calls = source.match(/fk\('\{\{name\}\}', \{\{@\.\.\/index\}\}[^)]*\)/g) ?? [];
+    const calls =
+      source.match(
+        /fk\('\{\{\.\.\/\.\.\/tableName\}\}', '\{\{name\}\}', \{\{@\.\.\/index\}\}[^)]*\)/g
+      ) ?? [];
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(call).toContain("{{#if required}}");
   });
@@ -126,7 +131,7 @@ describe("a text column ending in _id that is no reference", () => {
       { noEscape: true }
     )({
       now: "test",
-      fkOverrides: [],
+      fkTargets: [],
       entities: [
         {
           name: "Patient",
@@ -143,6 +148,6 @@ describe("a text column ending in _id that is no reference", () => {
     expect(output).toContain(
       "patient_id: idOrCode('bus_patient', 'patient_id', 0, 'PAT-PI-0001'),"
     );
-    expect(output).toContain("clinic_id: fk('clinic_id', 0, true),");
+    expect(output).toContain("clinic_id: fk('bus_patient', 'clinic_id', 0, true),");
   });
 });

@@ -39,6 +39,7 @@ import {
   readRow,
   readyFor,
   type Row,
+  skipped,
   type StateEdge,
   stateMachines,
 } from "../harness/index.ts";
@@ -122,8 +123,7 @@ describe("a workflow bound to a status", () => {
           if (ready) break;
         }
         if (!ready || !edge) {
-          console.log(`  not pressed: ${machine.entity} from ${at} — the model's rules accept no values found`);
-          return;
+          return skipped(`  not pressed: ${machine.entity} from ${at} — the model's rules accept no values found`.trim());
         }
         const next = edge.to;
 

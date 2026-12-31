@@ -71,6 +71,24 @@ function resolveTemplateDir(subpath: string): string {
   return fallbackPath;
 }
 
+/** Addresses the application keeps for itself; `entityPath` in the template reads the same list. */
+const OWN_PAGES = new Set([
+  "admin",
+  "api",
+  "auth",
+  "chat",
+  "dashboard",
+  "index",
+  "login",
+  "report",
+]);
+
+/** An entity's address: `sales-order`, and `bus-dashboard` for one called Dashboard. */
+export function entitySlug(name: string): string {
+  const slug = kebabCase(name);
+  return OWN_PAGES.has(slug) ? `bus-${slug}` : slug;
+}
+
 export interface TanStackStartFrontendOptions {
   projectName: string;
   projectVersion: string;
@@ -498,9 +516,9 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     await fs.writeFile(path.join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
 
     // How the browser logs, and how it reads what the API says went wrong. The API
-    // client, the query provider and the root error component all import them, so
-    // leaving them out fails the generated build.
-    for (const file of ["logger.ts", "api-error.ts"]) {
+    // client, the query provider and the root error component all import them, and the
+    // record form the ids it gives new records, so leaving them out fails the generated build.
+    for (const file of ["logger.ts", "api-error.ts", "new-id.ts"]) {
       const content = await this.component(`src/lib/${file}`);
       await fs.writeFile(path.join(outputDir, "src/lib", file), content);
     }
@@ -1061,7 +1079,8 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     // The fallback is core's too: this one lowered the rest of the name, so an
     // entity that ever reached it came out `Kycrecord`.
     const displayName = busEntity.displayName || formatDisplayName(busEntity.name);
-    const entityContext = { ...context, entity: { ...busEntity, displayName } };
+    const slug = entitySlug(busEntity.name);
+    const entityContext = { ...context, entity: { ...busEntity, displayName, slug } };
     await fs.mkdir(path.join(outputDir, "src/routes"), { recursive: true });
 
     // Child entities (%%entity Child parent: Parent) get nested routes under
@@ -1073,25 +1092,24 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
         (e: any) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity
       );
       if (parentBus) {
-        const parentKebab = kebabCase(parentBus.name);
-        const childKebab = kebabCase(busEntity.name);
+        const parentSlug = entitySlug(parentBus.name);
         const parentContext = {
           ...entityContext,
           parentEntity: {
             ...parentBus,
-            kebab: parentKebab,
+            slug: parentSlug,
             displayName: parentBus.displayName || formatDisplayName(parentBus.name),
           },
         };
 
-        const listFilename = `${parentKebab}.$parentId.${childKebab}.tsx`;
+        const listFilename = `${parentSlug}.$parentId.${slug}.tsx`;
         const listContent = await this.renderTemplate(
           "src/routes/$entity/child-index.tsx.hbs",
           parentContext
         );
         await fs.writeFile(path.join(outputDir, "src/routes", listFilename), listContent);
 
-        const detailFilename = `${parentKebab}.$parentId.${childKebab}.$id.tsx`;
+        const detailFilename = `${parentSlug}.$parentId.${slug}.$id.tsx`;
         const detailContent = await this.renderTemplate(
           "src/routes/$entity/child-$id.tsx.hbs",
           parentContext
@@ -1101,14 +1119,14 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       }
     }
 
-    const listPageFilename = `${kebabCase(busEntity.name)}.tsx`;
+    const listPageFilename = `${slug}.tsx`;
     const listPageContent = await this.renderTemplate(
       "src/routes/$entity/index.tsx.hbs",
       entityContext
     );
     await fs.writeFile(path.join(outputDir, "src/routes", listPageFilename), listPageContent);
 
-    const detailPageFilename = `${kebabCase(busEntity.name)}.$id.tsx`;
+    const detailPageFilename = `${slug}.$id.tsx`;
     const detailPageContent = await this.renderTemplate(
       "src/routes/$entity/$id.tsx.hbs",
       entityContext
@@ -1135,8 +1153,8 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
 
     await this.generateSingleEntityRoutes(busEntity, context, outputDir);
 
-    const listFile = `${kebabCase(entity.name)}.tsx`;
-    const detailFile = `${kebabCase(entity.name)}.$id.tsx`;
+    const listFile = `${entitySlug(entity.name)}.tsx`;
+    const detailFile = `${entitySlug(entity.name)}.$id.tsx`;
     console.log(`  ✓ frontend/src/routes/${listFile}`);
     console.log(`  ✓ frontend/src/routes/${detailFile}`);
   }
@@ -1145,6 +1163,15 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     const routesDir = path.join(outputDir, "src/routes");
     for (const busEntity of context.entities) {
       await this.generateSingleEntityRoutes(busEntity, context, outputDir);
+
+      // An earlier generation wrote `dashboard.$id.tsx` over the application's own address.
+      const kebab = kebabCase(busEntity.name);
+      if (entitySlug(busEntity.name) !== kebab) {
+        for (const file of await fs.readdir(routesDir)) {
+          if (file.startsWith(`${kebab}.$`))
+            await fs.rm(path.join(routesDir, file), { force: true });
+        }
+      }
 
       // Child entities get nested routes; remove any stale flat routes from a
       // previous generation that wrote them before the nesting existed.

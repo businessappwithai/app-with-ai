@@ -1,0 +1,71 @@
+/**
+ * Everything the model declares was tested, or the run says why not.
+ *
+ * Reads what every suite before it reported (`harness/coverage.ts`) and holds that to the
+ * checklist worked out from the model. Runs only at the end of a full run: after
+ * `--only <suite>` most of the checklist is untested by choice.
+ *
+ * The result is also written to `test-results/coverage.json`.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "../harness/testing.ts";
+import { coverageTable, inThisRun, judge, readCoverage, REASONS } from "../harness/index.ts";
+
+const complete = process.env.E2E_FULL_RUN === "1";
+
+describe("what the model declares, against what was tested", () => {
+  const verdict = judge(readCoverage());
+
+  it.skipIf(!complete)("prints and writes the coverage", () => {
+    console.log(`\n${coverageTable(verdict)}\n`);
+    const grouped = new Map<string, string[]>();
+    for (const item of verdict.explained) {
+      grouped.set(item.reason, [...(grouped.get(item.reason) ?? []), item.id]);
+    }
+    for (const [reason, ids] of grouped) {
+      console.log(`  ${ids.length} not tested: ${REASONS[reason as keyof typeof REASONS]}`);
+    }
+    const directory = process.env.E2E_RESULTS_DIR;
+    if (directory) {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        join(directory, "coverage.json"),
+        `${JSON.stringify(
+          {
+            project: "{{project.name}}",
+            finishedAt: new Date().toISOString(),
+            total: inThisRun.length,
+            proved: verdict.proved.map((item) => item.id),
+            explained: verdict.explained.map(({ id, reason, detail }) => ({ id, reason, detail })),
+            missing: verdict.missing.map((item) => item.id),
+            untested: verdict.untested.map(({ id, reason, detail }) => ({ id, reason, detail })),
+            notChecked: verdict.notes,
+          },
+          null,
+          2
+        )}\n`
+      );
+    }
+    expect(verdict.proved.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(!complete)("leaves nothing untested without a reason", () => {
+    expect(verdict.missing.map((item) => item.id)).toEqual([]);
+  });
+
+  it.skipIf(!complete)("tests every rule, workflow, hook, status move and trigger", () => {
+    const untested = verdict.untested.map(
+      (item) => `${item.id}: ${REASONS[item.reason]}${item.detail ? ` (${item.detail})` : ""}`
+    );
+    expect(untested).toEqual([]);
+  });
+
+  it.skipIf(!complete)("reports only what is on the checklist", () => {
+    expect(verdict.unknown).toEqual([]);
+  });
+});

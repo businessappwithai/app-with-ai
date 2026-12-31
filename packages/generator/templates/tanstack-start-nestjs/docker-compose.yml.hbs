@@ -195,6 +195,10 @@ services:
       # below) makes thousands of requests from one address; it backs off on a
       # 429 either way, but a ceiling it never reaches keeps a run short.
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100000}
+      # What a webhook's caller signs with. Without one a webhook accepts nothing.
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      # Sign-ins a minute from one address.
+      AUTH_SIGNIN_MAX: ${AUTH_SIGNIN_MAX:-30}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: {{project.backendPort}}
       # <headless>
@@ -353,6 +357,7 @@ services:
       # cookie. Unset it trusts only localhost:4050, so a second sign-in from the
       # published port, or from the end-to-end container, was refused as "Invalid origin".
       CORS_ORIGIN: ${REPORT_CORS_ORIGIN:-http://localhost:${REPORT_PORT:-3100},http://report:3000}
+      AUTH_SIGNIN_MAX: ${AUTH_SIGNIN_MAX:-5}
       BETTER_AUTH_URL: ${REPORT_BASE_URL:-http://localhost:${REPORT_PORT:-3100}}
       # <headless>
       # The platform's MCP 2026-07-28 server, POST /api/mcp (/report/api/mcp behind the gateway).
@@ -427,6 +432,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────
   # The end-to-end suite, on demand.
   #
+  #   ./start.sh --docker --test           start everything, run both services, stop it again
   #   docker compose run --rm e2e          the API suites against both applications
   #   docker compose run --rm e2e test     the same, spelled out
   #   docker compose run --rm e2e test:crud | test:rules | test:workflows
@@ -458,13 +464,27 @@ services:
       # With the chat assistant the platform lives under /report; .env says so.
       E2E_REPORT_URL: ${E2E_REPORT_URL:-http://report:3000}
       # In compose the platform is a dependency: an unreachable one is a failure, not a skip.
-      E2E_REPORTING: required
+      E2E_REPORTING: ${E2E_REPORTING:-required}
+      # The applications this run started, comma separated: web, reporting, chat, phone. One that
+      # is named and does not answer is a failure. `./start.sh --docker --test` names them all.
+      E2E_PRODUCTS: ${E2E_PRODUCTS:-web,reporting}
+      E2E_COMPLETE: ${E2E_COMPLETE:-}
+      E2E_CHAT_URL: http://gateway
+      E2E_CHAT_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      E2E_PHONE_URL: http://mobile:8080
+      E2E_PHONE_ORIGIN: http://localhost:${MOBILE_PORT:-4090}
       E2E_REPORT_ADMIN_PASSWORD: ${REPORT_ADMIN_PASSWORD:-admin}
       E2E_REPORT_PACK: /app/reporting/reporting-pack.json
       # Suite 32 signs in as the phone app's server does (empty: the route must not exist).
       MOBILE_BRIDGE_SECRET: ${MOBILE_BRIDGE_SECRET:-}
       E2E_RECORDS_PER_ENTITY: ${E2E_RECORDS_PER_ENTITY:-10}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      # The API's log, copied to ./test-results by the script above: it says which hooks ran.
+      E2E_BACKEND_LOG: ${E2E_BACKEND_LOG:-}
+      E2E_APP_URL: http://frontend:{{project.frontendPort}}
     volumes:
+      # The label files, which suite 33 compares with what the application serves.
+      - ./i18n:/app/i18n:ro
       - ./reporting/reporting-pack.json:/app/reporting/reporting-pack.json:ro
       - ./test-results:/app/test-results
     depends_on:
@@ -479,8 +499,8 @@ services:
 
   # The same suite's browser layer: Chromium drives the front end, the rules &
   # workflows editor, a record's action buttons and the reporting platform's
-  # dashboards. A separate service because the Playwright image is large and the
-  # API suites should not pay for it.
+  # dashboards. A separate service because an image with a browser is large and
+  # the API suites should not pay for it.
   #
   #   docker compose run --rm e2e-ui
   e2e-ui:
@@ -500,7 +520,15 @@ services:
       # With the chat assistant the platform lives under /report; .env says so.
       E2E_REPORT_URL: ${E2E_REPORT_URL:-http://report:3000}
       # In compose the platform is a dependency: an unreachable one is a failure, not a skip.
-      E2E_REPORTING: required
+      E2E_REPORTING: ${E2E_REPORTING:-required}
+      # The applications this run started, comma separated: web, reporting, chat, phone. One that
+      # is named and does not answer is a failure. `./start.sh --docker --test` names them all.
+      E2E_PRODUCTS: ${E2E_PRODUCTS:-web,reporting}
+      E2E_COMPLETE: ${E2E_COMPLETE:-}
+      E2E_CHAT_URL: http://gateway
+      E2E_CHAT_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      E2E_PHONE_URL: http://mobile:8080
+      E2E_PHONE_ORIGIN: http://localhost:${MOBILE_PORT:-4090}
       E2E_REPORT_ADMIN_PASSWORD: ${REPORT_ADMIN_PASSWORD:-admin}
       E2E_REPORT_PACK: /app/reporting/reporting-pack.json
     volumes:

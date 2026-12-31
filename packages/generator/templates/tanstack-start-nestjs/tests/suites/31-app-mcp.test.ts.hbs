@@ -27,14 +27,14 @@
  * Project: {{project.name}}
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { HttpClient, login, loginShared, roleAccounts, scopedSalt, stateMachines } from "../harness/index.ts";
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "../harness/testing.ts";
+import { HttpClient, login, loginShared, roleAccounts, scopedSalt, stateMachines, skipped } from "../harness/index.ts";
 
 const PROTOCOL = "2026-07-28";
 const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
 const ROLE_LIMIT = Number(process.env.E2E_APP_MCP_ROLE_LIMIT ?? 4);
 const RECORDS_PER_MACHINE = Number(process.env.E2E_APP_MCP_RECORDS ?? 5);
-const SUITE_MS = 10 * 60_000;
+setDefaultTimeout(10 * 60_000);
 
 interface Tool {
   name: string;
@@ -109,7 +109,7 @@ async function restAdmits(client: HttpClient): Promise<Set<string>> {
 
 const scopedRoles = roleAccounts.filter((account) => !account.isAdmin).slice(0, ROLE_LIMIT);
 
-describe("31 · the application's MCP server answers as its REST API", { timeout: SUITE_MS }, () => {
+describe("31 · the application's MCP server answers as its REST API", () => {
   beforeAll(async () => {
     await loginShared(admin);
     const tables = await admin.get<{ data: Array<{ table_name: string }> }>("/sys/tables?prefix=bus_&limit=1000");
@@ -148,7 +148,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
     for (const account of [{ email: "", roleName: "administrator", isAdmin: true }, ...scopedRoles]) {
       it(`${account.roleName}: the read tools and catalog_entities are what GET /bus admits`, async () => {
         const client = account.isAdmin ? admin : await sessionFor(account.email);
-        if (!client) return;
+        if (!client) throw new Error(`${account.roleName}: the account could not sign in`);
         const admitted = await restAdmits(client);
         const listed = await tools(client);
         const reads = listed.filter((tool) => tool.name.startsWith("read_")).map((tool) => tool.name.slice(5)).sort();
@@ -161,17 +161,17 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
 
       it(`${account.roleName}: a hidden entity and a missing record are one answer`, async () => {
         const client = account.isAdmin ? admin : await sessionFor(account.email);
-        if (!client) return;
+        if (!client) throw new Error(`${account.roleName}: the account could not sign in`);
         const admitted = await restAdmits(client);
         const hidden = allEntities.find((entity) => !admitted.has(entity));
         const visible = [...admitted][0];
-        if (!visible) return;
+        if (!visible) return skipped(`${account.roleName}: the role may read nothing`);
 
         const missing = await call(client, `read_${visible}`, { id: "00000000-0000-0000-0000-000000000000" });
         expect(codeOf(missing)).toBe("NOT_FOUND");
         const notAnId = await call(client, `read_${visible}`, { id: "not-an-id" });
         expect(codeOf(notAnId)).toBe("NOT_FOUND");
-        if (!hidden) return;
+        if (!hidden) return skipped(`${account.roleName}: the role may read everything`);
 
         const row = (await admin.get<{ data: Array<{ id: string }> }>(`/bus/${hidden}?limit=1`)).data.data[0];
         const read = await call(client, `read_${hidden}`, { id: row?.id ?? "00000000-0000-0000-0000-000000000000" });
@@ -281,7 +281,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
 
     it("update_ never writes a state field, and transition_ needs a version and a drawn move", async () => {
       const machine = stateMachines[0];
-      if (!machine) return;
+      if (!machine) return skipped("the model draws no status flow");
       const entity = machine.tableName.replace(/^bus_/, "");
       const rows = (await admin.get<{ data: Array<Record<string, any>> }>(`/bus/${entity}?limit=20`)).data.data;
       for (const row of rows) {
@@ -293,7 +293,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
           data: { [machine.statusField]: elsewhere },
           version: Number(row.version),
         });
-        expect(["STATE_FIELD_SYSTEM_MANAGED", "RECORD_FINAL"]).toContain(codeOf(write));
+        expect(["STATE_FIELD_SYSTEM_MANAGED", "RECORD_FINAL"]).toContain(String(codeOf(write)));
 
         const actions = (await call(admin, `actions_${entity}`, { id: row.id })).structuredContent?.actions ?? [];
         const press = actions.find((action: any) => action.kind === "move");
@@ -323,7 +323,7 @@ describe("31 · the application's MCP server answers as its REST API", { timeout
 
         const info = (await call(client, "app_info")).structuredContent;
         const restInfo = (await client.get("/sys/app-info")).data;
-        expect(info).toEqual(restInfo);
+        expect(info as unknown).toEqual(restInfo);
 
         const pages = (await call(client, "catalog_admin_pages")).structuredContent?.pages ?? [];
         const windows = ((await client.get<{ windows: Array<Record<string, any>> }>("/me/permissions")).data.windows ?? [])

@@ -50,6 +50,7 @@
 import { isComputedAttribute, ReferenceType } from "@appwithai/core/types";
 import { base, en, Faker } from "@faker-js/faker";
 import type { ParsedModel } from "../../pipeline/generate-application";
+import { entityTargets } from "../foreign-key-targets";
 import { referenceIdFor, tableNameFor } from "./model-bundle";
 
 export interface SampleDataOptions {
@@ -301,99 +302,6 @@ function capitalise(word: string): string {
 
 /* ------------------------------------------------------------------- rows */
 
-/** Which table a foreign key points at, by the same rule the generator uses. */
-function fkTarget(column: string, personEntity: string | undefined): string | undefined {
-  const n = column.toLowerCase();
-  if (n.endsWith("_by") || n.endsWith("_by_id")) return personEntity;
-  if (PERSON_COLUMNS.has(n)) return personEntity;
-  if (!n.endsWith("_id")) return undefined;
-  return n.slice(0, -3).replace(/(^|_)([a-z])/g, (_m, _sep, ch: string) => ch.toUpperCase());
-}
-
-const PERSON_COLUMNS = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id",
-]);
-
-/** Key into the override map: a column is only ambiguous within its entity. */
-const overrideKey = (entity: string, column: string) => `${entity}.${column}`.toLowerCase();
-
-/**
- * Where a foreign key points when its *name* points nowhere.
- *
- * Name derivation gets most of them — `patient_id` finds `Patient`. It cannot
- * get the ones named for the role the parent plays rather than for the parent:
- * `ImagingReport.radiologist_id` derives `Radiologist`, an entity nobody
- * declared, while the model says plainly `Doctor ||--o{ ImagingReport`. The
- * checker reports the mismatch as `EML502`, and left unresolved the column is
- * simply never filled — which for a NOT NULL column takes every sample row of
- * that table down with it, one `violates not-null constraint` per row.
- *
- * So where the name resolves to nothing, a *declared parent relationship* is
- * used instead: the first one no other foreign key on the entity already
- * claims. Mirrors `buildFkOverrides` in the NestJS generator, so the browser
- * application and the deployable one fill the same columns.
- */
-function buildFkOverrides(
-  entities: Array<{ name: string; columns: Column[] }>,
-  relationships: Array<{ sourceEntity: string; targetEntity: string }>,
-  personEntity: string | undefined
-): Map<string, string> {
-  const byName = new Map(entities.map((entity) => [entity.name.toLowerCase(), entity.name]));
-  const overrides = new Map<string, string>();
-
-  for (const entity of entities) {
-    const foreignKeys = entity.columns.filter((column) => column.isForeignKey);
-
-    /* What the other keys on this entity already point at, so two unresolved
-       columns cannot both be handed the same parent. */
-    const claimed = new Set(
-      foreignKeys
-        .map((column) => fkTarget(column.columnName, personEntity)?.toLowerCase())
-        .filter((name): name is string => !!name && byName.has(name))
-    );
-
-    const parents = relationships
-      .filter(
-        (relationship) => relationship.targetEntity.toLowerCase() === entity.name.toLowerCase()
-      )
-      .map((relationship) => byName.get(relationship.sourceEntity.toLowerCase()))
-      .filter((name): name is string => !!name);
-
-    for (const column of foreignKeys) {
-      const derived = fkTarget(column.columnName, personEntity);
-      if (derived && byName.has(derived.toLowerCase())) continue;
-
-      const free = parents.find((parent) => !claimed.has(parent.toLowerCase()));
-      if (!free) continue;
-      overrides.set(overrideKey(entity.name, column.columnName), free);
-      claimed.add(free.toLowerCase());
-    }
-  }
-
-  return overrides;
-}
-
-/** The name rule, then the relationship the model drew. */
-function resolveTarget(
-  entity: string,
-  column: Column,
-  personEntity: string | undefined,
-  overrides: Map<string, string>
-): string | undefined {
-  return (
-    overrides.get(overrideKey(entity, column.columnName)) ??
-    fkTarget(column.columnName, personEntity)
-  );
-}
-
 /**
  * Parents before children, so a foreign key can take an id that exists.
  *
@@ -414,8 +322,7 @@ function resolveTarget(
  */
 function inDependencyOrder(
   entities: Array<{ name: string; columns: Column[] }>,
-  personEntity: string | undefined,
-  overrides: Map<string, string>
+  targets: Map<string, Map<string, string>>
 ): Array<{ name: string; columns: Column[] }> {
   const byName = new Map(entities.map((entity) => [entity.name, entity]));
   const pending = new Map<string, Set<string>>();
@@ -424,10 +331,7 @@ function inDependencyOrder(
     const parents = new Set<string>();
     for (const column of entity.columns) {
       if (!column.isForeignKey) continue;
-      /* The override counts as a dependency too, or the parent it names is not
-         guaranteed to have been emitted when the child asks for one of its
-         ids — the column would resolve and still come out null. */
-      const target = resolveTarget(entity.name, column, personEntity, overrides);
+      const target = targets.get(entity.name)?.get(column.columnName);
       if (target && target !== entity.name && byName.has(target)) parents.add(target);
     }
     pending.set(entity.name, parents);
@@ -517,35 +421,30 @@ export function buildSampleData(parsed: ParsedModel, options: SampleDataOptions)
     table: tableNameFor(entity),
     primaryKey: entity.primaryKey || "id",
     /* A computed column has no storage: nothing to sample. */
-    columns: entity.attributes.filter((attribute) => !isComputedAttribute(attribute)).map((attribute) => ({
-      name: attribute.name,
-      columnName: attribute.name,
-      type: attribute.type,
-      required: !!attribute.required,
-      unique: !!attribute.unique,
-      maxLength: attribute.maxLength,
-      isForeignKey: !!attribute.isForeignKey,
-      enumValues: attribute.enumValues,
-      /* The same call the dictionary makes, so a column's sample value and its
+    columns: entity.attributes
+      .filter((attribute) => !isComputedAttribute(attribute))
+      .map((attribute) => ({
+        name: attribute.name,
+        columnName: attribute.name,
+        type: attribute.type,
+        required: !!attribute.required,
+        unique: !!attribute.unique,
+        maxLength: attribute.maxLength,
+        isForeignKey: !!attribute.isForeignKey,
+        enumValues: attribute.enumValues,
+        /* The same call the dictionary makes, so a column's sample value and its
          form control are decided by one rule rather than two that can drift. */
-      referenceId: referenceIdFor(attribute, attribute.name === (entity.primaryKey || "id")),
-    })) as Column[],
+        referenceId: referenceIdFor(attribute, attribute.name === (entity.primaryKey || "id")),
+      })) as Column[],
   }));
 
-  /* The entity person-role columns resolve to: `User` when the model declares
-     one, otherwise whichever entity looks like the actor table. Without one,
-     `approved_by_id` simply stays null rather than pointing at a stranger. */
-  const personEntity =
-    entities.find((entity) => entity.name === "User")?.name ??
-    entities.find((entity) => /^(user|staff|employee|person|account)s?$/i.test(entity.name))?.name;
-
-  const fkOverrides = buildFkOverrides(entities, parsed.relationships ?? [], personEntity);
+  const targets = entityTargets(parsed.entities, parsed.relationships ?? []);
   const declared = new Set(entities.map((entity) => entity.name));
 
   const ids = new Map<string, string[]>();
   const data: SampleData = {};
 
-  for (const entity of inDependencyOrder(entities, personEntity, fkOverrides)) {
+  for (const entity of inDependencyOrder(entities, targets)) {
     const full = entities.find((candidate) => candidate.name === entity.name);
     if (!full) continue;
     const rows: Array<Record<string, unknown>> = [];
@@ -575,10 +474,9 @@ export function buildSampleData(parsed: ParsedModel, options: SampleDataOptions)
 
         record[column.columnName] = valueFor(column, full.name, row, draw, {
           ids,
-          personEntity,
           selfIds: generatedIds,
           entityName: full.name,
-          fkOverrides,
+          targets,
           declared,
           claimedFks,
         });
@@ -595,10 +493,9 @@ export function buildSampleData(parsed: ParsedModel, options: SampleDataOptions)
 
 interface ValueContext {
   ids: Map<string, string[]>;
-  personEntity: string | undefined;
   selfIds: string[];
   entityName: string;
-  fkOverrides: Map<string, string>;
+  targets: Map<string, Map<string, string>>;
   /** Every entity the model declares, to tell "parent not seeded yet" from "no such parent". */
   declared: Set<string>;
   /** Parent ids a UNIQUE foreign key has already taken, per column. Reset per
@@ -617,12 +514,7 @@ function valueFor(
      row has would make every lookup in the generated application empty — the
      failure this whole file exists to avoid. */
   if (column.isForeignKey) {
-    const target = resolveTarget(
-      context.entityName,
-      column,
-      context.personEntity,
-      context.fkOverrides
-    );
+    const target = context.targets.get(context.entityName)?.get(column.columnName);
     const pool =
       target === context.entityName ? context.selfIds.slice(0, row) : context.ids.get(target ?? "");
     if (!pool || pool.length === 0) {

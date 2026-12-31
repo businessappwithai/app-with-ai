@@ -29,7 +29,7 @@ describe("move facts for states written in capitals", () => {
     const marked = markMoveFacts(
       {
         now: "test",
-        fkOverrides: [],
+        fkTargets: [],
         entities: [
           {
             name: "Admission",

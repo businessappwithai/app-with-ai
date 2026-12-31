@@ -52,7 +52,7 @@
 import { repairQuotedChecks } from "./quoted-check";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { isPersonRoleColumn } from "./checker";
+import { isPersonRoleColumn } from "./foreign-keys";
 import { rewriteStockHelp, sectionSpan } from "./move-facts";
 import type { PreservationReport } from "./preservation";
 import { normalizeObscure } from "./field-properties";

@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { newId } from "@/lib/new-id";
 import { queryHistoryCollection } from "@/lib/tanstack-db/collections";
 
 export interface NLQueryEntry {
@@ -41,7 +42,7 @@ export function useNLQueryHistory(): UseNLQueryHistoryReturn {
   const saveNLQuery = useCallback(
     async (entry: Omit<NLQueryEntry, "id" | "executedAt" | "savedToRole">) => {
       const newEntry = {
-        id: crypto.randomUUID(),
+        id: newId(),
         ...entry,
         executedAt: new Date().toISOString(),
         savedToRole: false, // User can toggle this later

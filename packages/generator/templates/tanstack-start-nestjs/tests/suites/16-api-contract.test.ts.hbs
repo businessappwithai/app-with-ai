@@ -15,7 +15,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness } from "../harness/index.ts";
+import { entities, firstTextField, harness, skipped } from "../harness/index.ts";
 
 interface Page {
   data?: Array<{ id?: string; [column: string]: unknown }>;
@@ -59,7 +59,7 @@ describe("list endpoint contract", () => {
 
   it("refuses an anonymous caller", async () => {
     const entity = entities[0];
-    if (!entity) return;
+    if (!entity) return skipped("the application has no entity");
     const { HttpClient } = await import("../harness/http.ts");
     const anonymous = new HttpClient();
     const response = await anonymous.get(`/bus/${entity.route}?limit=1`, { allowFailure: true });
@@ -96,7 +96,7 @@ describe("list endpoint contract", () => {
         // without a unique tiebreaker the two pages shared a row and between
         // them missed another — a list a reader could page through and never
         // see all of.
-        if ((counts.get(entity.route) ?? 0) < 4) return;
+        if ((counts.get(entity.route) ?? 0) < 4) return skipped(`${entity.name}: fewer than four records`);
 
         const first = await harness.client.get<Page>(`/bus/${entity.route}?page=1&limit=2`, {
           allowFailure: true,
@@ -104,7 +104,7 @@ describe("list endpoint contract", () => {
         const second = await harness.client.get<Page>(`/bus/${entity.route}?page=2&limit=2`, {
           allowFailure: true,
         });
-        if (!first.ok || !second.ok) return;
+        if (!first.ok || !second.ok) throw new Error(`${entity.name}: a page of the list was refused`);
 
         const firstIds = new Set((first.data.data ?? []).map((row) => row.id));
         const overlap = (second.data.data ?? []).filter((row) => firstIds.has(row.id));
@@ -124,9 +124,9 @@ describe("list endpoint contract", () => {
       });
 
       it("sorts ascending and descending differently", async () => {
-        if ((counts.get(entity.route) ?? 0) < 3) return;
+        if ((counts.get(entity.route) ?? 0) < 3) return skipped(`${entity.name}: fewer than three records`);
         const text = firstTextField(entity);
-        if (!text) return;
+        if (!text) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
         const ascending = await harness.client.get<Page>(
           `/bus/${entity.route}?limit=10&orderBy=${text.name}&orderDir=asc`,
@@ -136,11 +136,11 @@ describe("list endpoint contract", () => {
           `/bus/${entity.route}?limit=10&orderBy=${text.name}&orderDir=desc`,
           { allowFailure: true }
         );
-        if (!ascending.ok || !descending.ok) return;
+        if (!ascending.ok || !descending.ok) throw new Error(`${entity.name}: a sorted list was refused`);
 
         const up = (ascending.data.data ?? []).map((row) => String(row[text.name] ?? ""));
         const down = (descending.data.data ?? []).map((row) => String(row[text.name] ?? ""));
-        if (up.length < 2 || down.length < 2) return;
+        if (up.length < 2 || down.length < 2) return skipped(`${entity.name}: fewer than two records`);
 
         // Not a full sort assertion — collation is the database's business —
         // but the two orders must not be identical, which is what a sort
@@ -150,17 +150,19 @@ describe("list endpoint contract", () => {
 
       it("filters to rows that match", async () => {
         const text = firstTextField(entity);
-        if (!text) return;
+        if (!text) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
         const created = await harness.createWithParents(entity);
         const marker = created?.[text.name];
-        if (!created || marker === null || marker === undefined || marker === "") return;
+        if (!created || marker === null || marker === undefined || marker === "") {
+          return skipped(`${entity.name}: the text column is empty`);
+        }
 
         const response = await harness.client.get<Page>(
           `/bus/${entity.route}?limit=25&${text.name}=${encodeURIComponent(String(marker))}`,
           { allowFailure: true }
         );
-        if (!response.ok) return;
+        if (!response.ok) throw new Error(`${entity.name}: the list was refused`);
 
         const wrong = (response.data.data ?? []).filter(
           (row) => String(row[text.name] ?? "") !== String(marker)
@@ -170,20 +172,22 @@ describe("list endpoint contract", () => {
 
       it("finds a record it just wrote by search", async () => {
         const text = firstTextField(entity);
-        if (!text) return;
+        if (!text) return skipped(`${entity.name}: no text column a rule leaves alone`);
 
         const marker = `e2e-find-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
         const created = await harness.createWithParents(entity, { [text.name]: marker });
-        if (!created) return;
+        if (!created) throw new Error(`no ${entity.name} could be created`);
         // The factory may have refused the override and fallen back; only
         // assert on a record that actually carries the marker.
-        if (String(created[text.name] ?? "") !== marker) return;
+        if (String(created[text.name] ?? "") !== marker) {
+          return skipped(`${entity.name}: the model writes over the text column`);
+        }
 
         const response = await harness.client.get<Page>(
           `/bus/${entity.route}?limit=25&search=${encodeURIComponent(marker)}`,
           { allowFailure: true }
         );
-        if (!response.ok) return;
+        if (!response.ok) throw new Error(`${entity.name}: the list was refused`);
 
         const ids = (response.data.data ?? []).map((row) => row.id);
         expect(ids.includes(created.id as string)).toBe(true);

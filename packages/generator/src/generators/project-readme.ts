@@ -565,12 +565,16 @@ ${table(
 ${
   tests
     ? `
-The project carries its own tests. With Docker, they run against the running application and leave test
-records behind, so do not run them on real data:
+The project carries its own tests, written from the same model: every record type, business rule, workflow
+and status flow, through the API and in a browser. This starts everything, tests it and stops it again. The
+tests leave test records behind, so do not run them on real data:
 
 \`\`\`bash
-docker compose run --rm e2e
+./start.sh --docker --test     # with Docker
+./start.sh --test              # with Bun and PostgreSQL
 \`\`\`
+
+\`tests/README.md\` says what is covered and how to run a part of it.
 `
     : ""
 }

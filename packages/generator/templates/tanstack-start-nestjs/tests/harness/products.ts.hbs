@@ -1,0 +1,59 @@
+/**
+ * The applications of this project, and where each one answers.
+ *
+ * `E2E_PRODUCTS` lists the ones this run started (`./start.sh --test` and the compose
+ * services set it): one of those that does not answer fails its test. Without it a product is
+ * tested when it answers, and the coverage says when it did not.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { config } from "./config.ts";
+import { skipped } from "./coverage.ts";
+import { reportConfig, reportingGenerated } from "./reporting.ts";
+
+export type ProductKey = "web" | "reporting" | "chat" | "phone";
+
+export interface Product {
+  key: ProductKey;
+  label: string;
+  /** The page a person opens. */
+  url: string;
+  /** The address a browser would have opened, where the tests reach it by another one (compose). */
+  origin: string;
+}
+
+const address = (variable: string, fallback: string): string =>
+  (process.env[variable] || fallback).replace(/\/+$/, "");
+
+const project = { reporting: reportingGenerated, chat: {{#if hasChat}}true{{else}}false{{/if}}, phone: {{#if hasMobile}}true{{else}}false{{/if}} };
+
+/** Every application generated with this project. */
+export const products: Product[] = ([
+  { key: "web" as const, label: "the web application", url: address("E2E_APP_URL", config.origin) },
+  ...(project.reporting
+    ? [{ key: "reporting" as const, label: "the reporting platform", url: reportConfig.baseUrl }]
+    : []),
+  ...(project.chat
+    ? [{ key: "chat" as const, label: "the chat assistant", url: address("E2E_CHAT_URL", "http://localhost:4080") }]
+    : []),
+  ...(project.phone
+    ? [{ key: "phone" as const, label: "the phone app", url: address("E2E_PHONE_URL", "http://localhost:4090") }]
+    : []),
+] as Array<Omit<Product, "origin">>).map((product) => ({
+  ...product,
+  origin: address(`E2E_${product.key.toUpperCase()}_ORIGIN`, product.url),
+}));
+
+const started = (process.env.E2E_PRODUCTS ?? "").split(",").filter(Boolean);
+
+/** Is it there to be tested? One this run started and that does not answer is an error. */
+export async function answers(product: Product): Promise<boolean> {
+  const response = await fetch(product.url, { signal: AbortSignal.timeout(60_000) }).catch(() => null);
+  if (response && response.status < 500) return true;
+  const why = `${product.label} does not answer at ${product.url}`;
+  if (started.includes(product.key)) throw new Error(why);
+  skipped(started.length > 0 ? `${product.label} was left out of this run` : why);
+  return false;
+}

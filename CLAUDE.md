@@ -446,7 +446,7 @@ formatting, not just after a change you think of as behavioural.
 | Auth | Better Auth + custom session routes |
 | Backend (generated) | NestJS 10+, Fastify, Kysely |
 | Database | PostgreSQL via Kysely + `pg`; LibSQL/SQLite for Mastra |
-| Testing | Vitest 4, Playwright 1.62, `node:test` (generated apps) |
+| Testing | Vitest 4, Playwright 1.62, `bun test` (generated apps) |
 | Static checks | `bun check`, `bun lint`, `bun fmt` — Bun's own type checker, linter and formatter |
 
 ---
@@ -2512,7 +2512,23 @@ Three things to know before adding to it:
 **Type-checking this repo says nothing about whether a generated app compiles** — templates are `.hbs` until rendered. Changing a template means generating an app and building it, not just `bun run type-check`.
 
 ### The generated app's own suite
-Every generated application gets a `tests/` project driving its HTTP API — run it with `appwithai generate … --run-tests`, or `bun run test:e2e` inside the output. Suites are ordered by filename prefix: health, auth, dictionary (`02`, `02b` layout, `02c` references), CRUD per entity (`03`), bulk seed (`04`), rules per entity (`05`), workflows (`06`–`09`), benchmark and budgets (`10`, `11`).
+Every generated application carries `tests/`, written from the same model, on `bun test` only. **`./start.sh --test`**
+starts every product (the front end as a production build), runs all of it and stops it again; `--test-fast` leaves out the
+volume test, `--docker --test` does it in containers, and `appwithai generate … --run-tests` calls it. A product that does not
+start fails the run. `--no-tests` is ignored. Design: `docs/plans/generated-e2e-tests.md`.
+
+- **One file per entity**: `03-crud`, `05-rules`, `35-status-flow`, `36-workflows`; then `24-field-logic`, `25-triggers`,
+  `01b-applications` (every front door), and `ui/`, a real browser through `Bun.WebView` (`ui/page.ts`; no Playwright).
+- **`harness/coverage.ts` lists one id per thing the model declares**, from `generators/tests/coverage-plan.ts`. A suite says
+  `proved(id)` after its assertion or `notTested(id, reason)` from a fixed list; `99-coverage` fails for an id with neither.
+  **No reason does for a rule, workflow, hook, status move or trigger**: test it, or mend the model that makes it impossible. A
+  case that cannot run says so: never `if (…) return;`.
+- **One reading of which entity a foreign key names**: `common/language/foreign-keys.ts`, for the checker, both stacks, the
+  manual and the tests.
+- The browser (WASM) edition has no Bun: the overlay swaps `harness/testing.ts` for a `node:test` one, so the harness holds only
+  TypeScript Node can strip.
+
+Suites are ordered by filename prefix: health, auth, dictionary (`02`, `02b` layout, `02c` references), CRUD per entity (`03`), bulk seed (`04`), rules per entity (`05`), workflows (`06`–`09`), benchmark and budgets (`10`, `11`).
 
 `harness/model.ts` carries the model's own `%%enum` values and state-machine edges into the suites. Assert against **that**, not against the dictionary the same generator wrote — otherwise a suite only proves the application is self-consistent, and passes just as happily when the generator dropped something.
 
@@ -2530,8 +2546,7 @@ status flow — by the administrator and by each role `%%rbac` names, with the u
 other roles refused, the log, `<state>_at` and the lock at the end checked — and
 `36-model-workflows` runs every saga, every `prevent` and `transform` row and every hook the model
 declares, on a record built for it, then holds the tables to what the steps say. What a suite could
-not set off is **printed with its reason** ("not pressed", "not set off", "not judged"): read those
-lines, they are the coverage. `harness/flows.ts` finds the values (`readyFor`), presses and reads.
+not set off **fails `99-coverage`**, which names it. `harness/flows.ts` finds the values (`readyFor`), presses and reads.
 Run on the published models they found, all in the templates: a rule whose message has an apostrophe
 refused nothing (zen has no escape inside a string, so `zenLiteral` picks the other quote mark);
 a flow drawing its own `reopen` got a second one and neither could be pressed; `beforeQuery` and

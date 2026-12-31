@@ -1,0 +1,53 @@
+/**
+ * One browser page for a file of tests, and the rule every one of them keeps: nothing may
+ * break behind the screen while it runs.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { config } from "../harness/config.ts";
+import { harness } from "../harness/index.ts";
+import { afterAll, beforeAll, expect, it } from "../harness/testing.ts";
+import { Page } from "./page.ts";
+
+/** A page has more to wait for than a request. */
+export const UI_TIMEOUT_MS = Math.max(config.suiteTimeoutMs, 300_000);
+
+let open: Page | null = null;
+export const page = (): Page => {
+  if (!open) throw new Error("no page is open: call withPage() in the describe");
+  return open;
+};
+
+/** Open the page for this block, do `before` on it, and close it afterwards. */
+export function withPage(before?: (page: Page) => Promise<void>): void {
+  beforeAll(async () => {
+    await harness.setup();
+    open = await Page.open();
+    await before?.(open);
+  }, UI_TIMEOUT_MS);
+  afterAll(async () => {
+    open?.close();
+    open = null;
+    await harness.teardown();
+  }, UI_TIMEOUT_MS);
+}
+
+const run = (name: string, test: (page: Page) => Promise<void>) => async () => {
+  const at = page();
+  at.watched();
+  try {
+    await test(at);
+    expect(at.watched(), "went wrong behind the screen").toEqual([]);
+  } catch (error) {
+    for (const problem of at.watched()) console.log(`  behind the screen: ${problem}`);
+    await at.picture(name).catch(() => {});
+    throw error;
+  }
+};
+
+/** A case on the page. It fails for an error in the page or the server too, and leaves a picture. */
+export function onPage(name: string, test: (page: Page) => Promise<void>, unless = false): void {
+  it.skipIf(unless)(name, run(name, test), UI_TIMEOUT_MS);
+}

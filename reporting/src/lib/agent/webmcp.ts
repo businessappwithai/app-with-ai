@@ -25,7 +25,7 @@ export interface WebMcpResult {
 }
 
 interface ModelContextLike {
-  registerTool: (tool: WebMcpTool) => unknown;
+  registerTool: (tool: WebMcpTool, options?: { signal?: AbortSignal }) => unknown;
   unregisterTool?: (name: string) => void;
 }
 
@@ -46,12 +46,18 @@ export function toolNameFor(capabilityName: string): string {
 /**
  * Offer the tool until the returned function is called. Does nothing, and returns a function
  * that does nothing, where there is no `modelContext`.
+ *
+ * Aborting the signal is how the draft withdraws a tool; the other two are its earlier shapes.
  */
 export function registerFormTool(tool: WebMcpTool): () => void {
   const context = getModelContext();
   if (!context) return () => {};
-  const handle = context.registerTool(tool);
+  const offered = new AbortController();
+  const handle = context.registerTool(tool, { signal: offered.signal });
+  // Registering answers with a promise now, and a refusal must not surface as a page error.
+  if (handle instanceof Promise) handle.catch(() => {});
   return () => {
+    offered.abort();
     if (handle && typeof (handle as { unregister?: unknown }).unregister === "function") {
       (handle as { unregister: () => void }).unregister();
     } else {

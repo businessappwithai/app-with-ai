@@ -15,15 +15,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
 import {
   entities,
+  type EntityMeta,
   harness,
+  type NamedRow,
   reportAccount,
   reportingPack,
   reportingReachable,
-  signInToReports,
-  waitForSeededPlatform,
-  type EntityMeta,
-  type NamedRow,
   type ReportSession,
+  signInToReports,
+  skipped,
+  waitForSeededPlatform,
 } from "../harness/index.ts";
 
 const pack = reportingPack;
@@ -85,10 +86,7 @@ describe("application and reporting, together", () => {
   }
 
   it("reports the records the application writes", async () => {
-    if (!pack || !live) {
-      console.log("  no reporting pack, or no platform to compare it with");
-      return;
-    }
+    if (!pack || !live) return skipped("the reporting platform is not running");
     let checked = 0;
     for (const entity of entities) {
       const register = registerFor(entity);

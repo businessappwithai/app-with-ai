@@ -9,7 +9,7 @@
 
 import { labelOf, say } from '../../common/say';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException, Inject, } from '@nestjs/common';
-import type { Kysely } from 'kysely';
+import { type Expression, type Kysely, type SqlBool, sql } from 'kysely';
 import { randomUUID } from 'crypto';
 import { KYSELY_CONNECTION } from '../../database/database.constants';
 import { DatabaseService } from '../../database/database.service';
@@ -308,12 +308,13 @@ export class BusService {
   /**
    * A list as the API serves it: the caller's filters checked against computed
    * fields (400 COMPUTED_FIELD_NOT_QUERYABLE rather than a database error), and
-   * a text search over the grid's text columns. GET /bus/:entity and the MCP
+   * a search over the grid's text columns and over the name the record is shown by,
+   * which may be its parents'. GET /bus/:entity and the MCP
    * server's `list_<entity>` both call this, so the two cannot list differently.
    */
   async list(
     entity: string,
-    options: Omit<PaginationOptions, 'searchFields'>,
+    options: Omit<PaginationOptions, 'searchFields' | 'searchNames'>,
     filters: Record<string, any> = {},
   ): Promise<PaginatedResult<any>> {
     const { page, limit, orderBy, orderDir, search, only } = options;
@@ -323,15 +324,17 @@ export class BusService {
     ]);
 
     let searchFields: string[] | undefined;
+    let searchNames: PaginationOptions['searchNames'];
     if (search) {
       const meta = await this.getEntityMetadata(entity);
       const TEXT_REFS = new Set([10, 14, 24, 30, 31]);
       searchFields = meta.columns
         .filter(c => TEXT_REFS.has(c.sys_reference_id) && c.is_displayed_grid)
         .map(c => c.column_name);
+      searchNames = await this.nameSearch(this.getTableName(entity), 2);
     }
 
-    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields, only }, filters);
+    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields, searchNames, only }, filters);
   }
 
   /**
@@ -1235,11 +1238,11 @@ export class BusService {
       )
     );
     const resolveRef = (col: any): string | undefined => {
-      const name = this.resolveRefTableName(col.column_name, col.sys_reference_id);
+      const name = this.resolveRefTableName(table.table_name, col.column_name, col.sys_reference_id);
       return name && registeredTables.has(name) ? name : undefined;
     };
     const isDanglingRef = (col: any): boolean =>
-      !!this.resolveRefTableName(col.column_name, col.sys_reference_id) && !resolveRef(col);
+      !!this.resolveRefTableName(table.table_name, col.column_name, col.sys_reference_id) && !resolveRef(col);
 
     // Pre-resolve identifier fields for all referenced tables in this entity
     const refTableNames = [...new Set(
@@ -1410,7 +1413,12 @@ export class BusService {
       for (const refTable of refTableNames) {
         for (const refFkCol of refFkRows.filter((row) => row.table_name === refTable)) {
           const fkColName = refFkCol.column_name;
-          if (ownFkColumnNames.has(fkColName)) {
+          // The same word for the same record: an appointment's `parent_id` is an appointment,
+          // and filtering departments by theirs left a list nobody could open.
+          const own = columns.find((c: any) => c.column_name === fkColName);
+          const sameTarget =
+            own && resolveRef(own) === this.resolveRefTableName(refTable, fkColName, 18);
+          if (ownFkColumnNames.has(fkColName) && sameTarget) {
             const childCol = columns.find((c: any) => {
               const t = resolveRef(c);
               return t === refTable;
@@ -1520,6 +1528,15 @@ export class BusService {
   }
 
   /**
+   * The columns a request may name. `id` is on every table, also where the model names a key of its
+   * own (`patient_id PK`) and the dictionary therefore lists none: a new record's form sends one,
+   * and the grids look up a reference's label by it.
+   */
+  private columnNames(metadata: EntityMetadata): Set<string> {
+    return new Set(['id', ...metadata.columns.map((c) => c.column_name)]);
+  }
+
+  /**
    * Refuse a create or update body naming a key that is not one of the table's
    * real columns, before it ever reaches Kysely's `.set()` / `.values()`. A
    * column the database does not have surfaces there as a raw driver error
@@ -1531,7 +1548,7 @@ export class BusService {
    * to be a real column.
    */
   private assertKnownFields(metadata: EntityMetadata, data: Record<string, any>): void {
-    const known = new Set(metadata.columns.map((c) => c.column_name));
+    const known = this.columnNames(metadata);
     const unknown = Object.keys(data).filter((key) => !known.has(key));
     if (unknown.length) {
       throw new BadRequestException({
@@ -1552,7 +1569,7 @@ export class BusService {
   async assertQueryable(entity: string, columns: string[]): Promise<void> {
     if (!columns.length) return;
     const metadata = await this.getEntityMetadata(entity);
-    const known = new Set(metadata.columns.map((c) => c.column_name));
+    const known = this.columnNames(metadata);
     const unknown = columns.filter((c) => !known.has(c));
     if (unknown.length) {
       throw new BadRequestException(
@@ -1796,9 +1813,10 @@ export class BusService {
     return null;
   }
 
-  private static readonly COLUMN_TABLE_ALIASES: Record<string, string> = {
-{{#each fkOverrides}}
-    '{{column}}': '{{table}}',
+  /** The table a reference points at where its name does not say, by the table it is on. */
+  private static readonly REFERENCE_TARGETS: Record<string, string> = {
+{{#each fkTargets}}
+    '{{table}}.{{column}}': '{{target}}',
 {{/each}}
   };
 
@@ -1875,13 +1893,13 @@ export class BusService {
     const resolved = new Map<string, Map<string, string>>();
     // Every parent's identifier columns in one query, not one lookup per reference.
     const parents = fields
-      .map((field) => this.resolveRefTableName(field, 18))
+      .map((field) => this.resolveRefTableName(tableName, field, 18))
       .filter((parent): parent is string => !!parent && registered.has(parent));
-    const nameless = hops < 1 && fields.every((field) => this.resolveRefTableName(field, 18));
+    const nameless = hops < 1 && fields.every((field) => this.resolveRefTableName(tableName, field, 18));
     const follow = hops > BusService.LABEL_HOPS_LIMIT && (hops >= 1 || nameless);
     const parentFieldsByTable = follow ? await this.refLabelFieldsFor(parents) : new Map<string, string[]>();
     for (const field of fields) {
-      const parent = this.resolveRefTableName(field, 18);
+      const parent = this.resolveRefTableName(tableName, field, 18);
       if (!parent || !registered.has(parent) || !follow) continue;
       if (nameless && rows.every((row) => fields.some((f) => resolved.get(f)?.has(String(row[f]))))) break;
       const ids = [...new Set(rows.map((row) => row[field]).filter((v) => v != null && v !== ''))];
@@ -1910,7 +1928,7 @@ export class BusService {
           const value = row[field];
           if (value == null || value === '') return undefined;
           // A reference that could not be followed is left out, never shown as its uuid.
-          if (this.resolveRefTableName(field, 18)) {
+          if (this.resolveRefTableName(tableName, field, 18)) {
             // Inside another record's name, two references can lead to one name (a session's
             // offering, and its schedule's): said once. The record's own parts are all kept —
             // a patient and a practitioner may both be James Smith.
@@ -1924,6 +1942,44 @@ export class BusService {
         .filter((part): part is string => !!part);
       return parts.length ? parts.join(names ? ' ' : ' · ') : undefined;
     });
+  }
+
+  /**
+   * The condition under which a record is called something like the pattern, by the columns
+   * `buildLabels` names it from and as many references deep: an enrolment, shown as its student
+   * and its course, is found by either. Its own parts are matched together as well as they are
+   * shown, so "Ada Lovelace" finds the first name and the last. Undefined for a record with no name.
+   */
+  private async nameSearch(tableName: string, hops: number): Promise<PaginationOptions['searchNames']> {
+    const fields = await this.resolveRefLabelFields(tableName);
+    const registered = await this.registeredTableNames();
+    const parentOf = (field: string) => this.resolveRefTableName(tableName, field, 18);
+    const own = fields.filter((field) => !parentOf(field));
+    const follow = hops > BusService.LABEL_HOPS_LIMIT && (hops >= 1 || own.length === 0);
+    const parents: Array<{ field: string; parent: string; named: NonNullable<PaginationOptions['searchNames']> }> = [];
+    for (const field of follow ? fields : []) {
+      const parent = parentOf(field);
+      if (!parent || !registered.has(parent)) continue;
+      const named = await this.nameSearch(parent, hops - 1);
+      if (named) parents.push({ field, parent, named });
+    }
+    if (!own.length && !parents.length) return undefined;
+
+    const separator = fields.every((field) => /(^|_)name$/.test(field)) ? ' ' : ' · ';
+    const column = (field: string) => sql.ref(`${tableName}.${field}`);
+    return (pattern) => {
+      const either: Array<Expression<SqlBool>> = [];
+      if (own.length) {
+        const text = sql.join(own.map((field) => sql`${column(field)}::text`));
+        either.push(sql<SqlBool>`concat_ws(${separator}::text, ${text}) ilike ${pattern}`);
+      }
+      for (const { field, parent, named } of parents) {
+        either.push(
+          sql<SqlBool>`${column(field)} in (select ${sql.ref(`${parent}.id`)} from ${sql.table(parent)} where ${named(pattern)!})`,
+        );
+      }
+      return sql<SqlBool>`(${sql.join(either, sql` or `)})`;
+    };
   }
 
   private registeredTables?: { at: number; names: Set<string> };
@@ -1990,11 +2046,14 @@ export class BusService {
     return result;
   }
 
-  private resolveRefTableName(columnName: string, sysReferenceId: number): string | undefined {
+  private resolveRefTableName(
+    tableName: string,
+    columnName: string,
+    sysReferenceId: number
+  ): string | undefined {
     if (sysReferenceId !== 18 && sysReferenceId !== 19) return undefined;
-    if (BusService.COLUMN_TABLE_ALIASES[columnName]) {
-      return BusService.COLUMN_TABLE_ALIASES[columnName];
-    }
+    const target = BusService.REFERENCE_TARGETS[`${tableName}.${columnName}`];
+    if (target) return target;
     if (columnName.endsWith('_by_id') || columnName.endsWith('_by')) return undefined;
     if (!columnName.endsWith('_id') || columnName === 'id') return undefined;
     const baseName = columnName.slice(0, -3);

@@ -106,6 +106,7 @@ export function ADToolbar({
                 variant="outline"
                 size="sm"
                 onClick={onNew}
+                data-testid="toolbar-new"
                 className="h-9 gap-2 px-3 text-sm font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/30"
               >
                 <Plus className="h-4 w-4" />
@@ -142,6 +143,7 @@ export function ADToolbar({
               <Button
                 size="sm"
                 onClick={onEdit}
+                data-testid="toolbar-edit"
                 disabled={!canEdit}
                 className="h-9 gap-2 px-4 text-sm font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
               >
@@ -162,6 +164,7 @@ export function ADToolbar({
                 <Button
                   size="sm"
                   onClick={onSave}
+                  data-testid="toolbar-save"
                   disabled={isSaving || !hasChanges}
                   className="h-9 gap-2 px-4 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
                 >
@@ -193,6 +196,7 @@ export function ADToolbar({
                     <AlertDialogTrigger asChild>
                       <Button
                         size="sm"
+                        data-testid="toolbar-delete"
                         disabled={isDeleting}
                         className="h-9 gap-2 px-4 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm disabled:opacity-50"
                       >
@@ -214,6 +218,7 @@ export function ADToolbar({
                     <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                     <AlertDialogAction
                       onClick={onDelete}
+                      data-testid="toolbar-delete-confirm"
                       className="bg-red-600 hover:bg-red-700 text-white"
                     >
                       {t("common.delete")}

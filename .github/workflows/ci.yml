@@ -285,19 +285,15 @@ jobs:
           expected=$(printf '%s\n' ./.appwithai.json ./README.md ./backend/.env ./backend/.env.example \
             ./backend/package.json ./backend/run-app.sh \
             ./backend/src/modules/audit/immudb.service.ts ./docker-start.sh \
-            ./frontend/package.json ./package.json ./tests/package.json | sort)
+            ./frontend/package.json ./package.json ./tests/harness/runtime.ts \
+            ./tests/harness/testing.ts ./tests/package.json ./tests/tsconfig.json | sort)
           if [ "$changed" != "$expected" ]; then
             echo "::error::The overlay's footprint changed. Expected:"; echo "$expected"
             exit 1
           fi
 
-      # The application — backend and front end. `tests/` is deliberately not in
-      # this list: the generated E2E suite is written against `bun:test`, and
-      # porting it would mean rewriting the suite rather than overlaying the
-      # application.
-      # `tests/` is in this list now. It used to be excluded because the
-      # generated E2E suite was written against `bun:test`; it is `node:test`
-      # now, so a wasm application has no Bun in it anywhere.
+      # The application, back end and front end, and its tests: the suites are written
+      # on `bun:test`, and the overlay's own `testing.ts` and `runtime.ts` put them on Node.
       - name: No Bun left in the generated application
         run: |
           if grep -rn '"[^"]*\bbunx\?\b[^"]*"' wasm-app/package.json \
@@ -306,7 +302,7 @@ jobs:
             echo "::error::A generated script still calls bun"; exit 1
           fi
 
-      # Type-checked as well as loaded: the `bun:test` port's failures were all
+      # Type-checked as well as loaded: the Node vocabulary's failures were all
       # type errors that Node happily ran anyway — a timeout silently dropped,
       # an `it.skipIf` that is not there until it is called.
       - name: The generated test suite type-checks and runs on Node
@@ -773,3 +769,67 @@ jobs:
           echo "::group::backend.log (last 200 lines)"
           tail -n 200 "$LOG"
           echo "::endgroup::"
+
+  generated-app-tests:
+    name: Generate every behaviour and test it
+    # What a person gets from `generate --run-tests`: the generator writes the application, starts
+    # all of it (API, web, reports, chat, phone) and runs the tests it wrote from the model. The
+    # fixture is the model that uses every directive with behaviour, so nothing the language can
+    # say goes untested. The job above builds a larger model and tests its API.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: generated
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      APP_DIR: generated-app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install
+        run: |
+          bun install --frozen-lockfile
+          bun run build:core
+          bun run build:generator
+
+      - name: The browser the tests drive
+        run: |
+          bunx --bun playwright install --with-deps chromium
+          echo "BUN_CHROME_PATH=$(bun -e 'console.log(require("playwright").chromium.executablePath())')" >> "$GITHUB_ENV"
+
+      - name: Generate it, start all of it and test it
+        run: |
+          bun packages/generator/src/cli/generate.ts generate \
+            --input tests/test-data/dance-studio-workflows.eml.mmd \
+            --output "$APP_DIR" --name ci-behaviour --force --with-chat \
+            --database-url postgresql://app:app@127.0.0.1:5432/generated \
+            --records-per-entity 25 --run-tests
+
+      - name: The reports and logs, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-app-tests
+          path: |
+            generated-app/test-results
+            generated-app/.*.log
+          include-hidden-files: true
+          if-no-files-found: ignore

@@ -111,7 +111,11 @@ export function WidgetCard({ widget, onFilterApply }: WidgetCardProps) {
   });
 
   // Fetch chart data (server-side or WASM)
-  const { data: chartData, error: chartError } = useQuery({
+  const {
+    data: chartData,
+    isLoading: isLoadingChartData,
+    error: chartError,
+  } = useQuery({
     queryKey: ["chart-data-for-widget", widget.chart_id, filteredQuery],
     queryFn: async () => {
       if (!widget.chart_id) return null;
@@ -133,7 +137,9 @@ export function WidgetCard({ widget, onFilterApply }: WidgetCardProps) {
     staleTime: 30000,
   });
 
-  const isLoading = widget.widget_type === "chart" ? isLoadingChart : isLoadingReport;
+  // "No chart data available" is for a chart that has none, not for one still on its way.
+  const isLoading =
+    widget.widget_type === "chart" ? isLoadingChart || isLoadingChartData : isLoadingReport;
 
   // Render loading state
   if (isLoading) {

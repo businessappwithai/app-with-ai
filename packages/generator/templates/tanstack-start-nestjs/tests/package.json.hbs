@@ -1,7 +1,7 @@
 {
   "name": "{{kebabCase project.name}}-tests",
   "version": "{{project.version}}",
-  "description": "{{project.description}} - end-to-end tests (node:test)",
+  "description": "{{project.description}} - end-to-end tests",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,11 +20,11 @@
     "test:seed": "bun run.ts --only bulk-seed",
     "test:rules": "bun run.ts --only rules",
     "test:workflows": "bun run.ts --only workflow",
-    "test:status": "bun run.ts --only status-flows",
+    "test:status": "bun run.ts --only status-flow",
     "test:reporting": "bun run.ts --only reporting",
     "test:together": "bun run.ts --only together",
 {{#if hasMcp}}    "test:mcp": "bun run.ts --only reporting-mcp",
-{{/if}}    "test:ui": "bun --bun playwright test -c ui/playwright.config.ts",
+{{/if}}    "test:ui": "bun run.ts --ui",
     "test:users": "bun test suites/08-users-roles.test.ts",
     "test:watch": "bun test --watch suites",
     "typecheck": "bun check"
@@ -33,8 +33,7 @@
     "@faker-js/faker": "^9.3.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.0",
-    "@types/node": "^22.10.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.3.0"
   },
   "engines": {

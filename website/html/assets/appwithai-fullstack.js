@@ -6085,6 +6085,72 @@ var require_handlebars = __commonJS(function(exports, module) {
   module.exports = exports["default"];
 });
 
+// common/language/foreign-keys.ts
+function isPersonRoleColumn(column) {
+  return column.endsWith("_by") || column.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(column);
+}
+function foreignKeyTargets(entities, lines) {
+  const named = new Map(entities.map((entity) => [fold(entity.name), entity]));
+  const find = (words) => named.get(fold(words))?.name;
+  const people = PERSON_ENTITIES.map(find).find((name) => name !== undefined);
+  const parentsOf = new Map;
+  for (const line of lines) {
+    const parent = find(line.parent);
+    const child = find(line.child);
+    if (!parent || !child)
+      continue;
+    parentsOf.set(child, (parentsOf.get(child) ?? new Set).add(parent));
+  }
+  return new Map(entities.map((entity) => {
+    const targets = new Map;
+    const parents = parentsOf.get(entity.name) ?? new Set;
+    const spare = new Set(parents);
+    const settle = (column, target) => {
+      if (!target || targets.has(column))
+        return;
+      targets.set(column, target);
+      spare.delete(target);
+    };
+    const columns = entity.attributes.filter((attribute) => attribute.isForeignKey).map((attribute) => attribute.name).filter((column) => column.endsWith("_id") || isPersonRoleColumn(column));
+    const open = (role) => columns.filter((column) => !targets.has(column) && isPersonRoleColumn(column) === role);
+    const stem = (column) => column.replace(/_id$/, "");
+    for (const column of columns)
+      settle(column, find(stem(column)));
+    for (const column of open(false)) {
+      if (/^parent(_|$)/.test(column) && parents.has(entity.name))
+        settle(column, entity.name);
+    }
+    for (const column of open(false)) {
+      const words = stem(column).split("_");
+      const endings = words.map((_, at) => find(words.slice(at).join("_"))).filter((name) => name !== undefined);
+      settle(column, endings.find((name) => parents.has(name)) ?? endings[0]);
+    }
+    const other = () => [...spare].find((name) => name !== entity.name);
+    for (const column of open(false))
+      settle(column, other());
+    const drawn = people !== undefined && parents.has(people);
+    for (const column of open(true))
+      settle(column, (drawn ? undefined : other()) ?? people);
+    return [entity.name, targets];
+  }));
+}
+var PERSON_ROLE_COLUMN_NAMES, PERSON_ENTITIES, fold = (name) => name.toLowerCase().replace(/_/g, "");
+var init_foreign_keys = __esm(() => {
+  PERSON_ROLE_COLUMN_NAMES = new Set([
+    "assigned_to",
+    "assigned_to_id",
+    "author_id",
+    "lab_manager_id",
+    "manager_id",
+    "owner_id",
+    "pi_id",
+    "remediation_owner",
+    "remediation_owner_id",
+    "user_id"
+  ]);
+  PERSON_ENTITIES = ["User", "Staff", "Employee"];
+});
+
 // common/language/sections.ts
 function parseKeys(body) {
   const keys = new Map;
@@ -9253,9 +9319,6 @@ function sagaPropsFromAutomation2(type, props) {
   }
   return out;
 }
-function isPersonRoleColumn(columnName) {
-  return columnName.endsWith("_by") || columnName.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(columnName);
-}
 function escapeRe(literal) {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -9406,6 +9469,11 @@ class CheckEngine {
     const base = fkAttr.slice(0, -3);
     return base.replace(/(^|_)([a-z])/g, (_, _sep, ch) => ch.toUpperCase());
   }
+  targetOf(entity, column) {
+    this.targets ??= foreignKeyTargets(this.model.entities, this.model.relationships.map((line) => ({ parent: line.source, child: line.target })));
+    return this.targets.get(entity.name)?.get(column) ?? this.fkToEntityName(column);
+  }
+  targets;
   personEntity() {
     const names = new Set(this.model.entities.map((e) => e.name));
     if (names.has("User"))
@@ -9485,9 +9553,10 @@ class CheckEngine {
         });
       }
       if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
+        const page = entity.name.toLowerCase();
+        this.info("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${page}), so its own list is at /bus-${page}.`, {
           line: entityLine,
-          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
+          hint: `Nothing has to change. A longer name (for example Institution${entity.name}) keeps the two apart in the menu as well.`
         });
       }
       this.checkAttributes(entity, entityLine);
@@ -10271,7 +10340,7 @@ class CheckEngine {
       const attribute = entity?.attributes.find((candidate) => candidate.name === column);
       if (!attribute?.isForeignKey || !column.endsWith("_id"))
         return;
-      return declared.get(key(this.fkToEntityName(column)))?.name;
+      return declared.get(key(this.targetOf(entity, column)))?.name;
     };
     for (const { what, line, trigger, entity, column, value } of this.fixedWrites) {
       const target = declared.get(key(entity));
@@ -12722,14 +12791,22 @@ class CheckEngine {
     if (!section)
       return;
     const steps = new Map;
+    const loops = new Set;
     const nodes = new Map;
     const edges = [];
     for (const [index, raw] of section.lines.entries()) {
       const text = raw.trim();
       const line = section.start + index;
       const step = /^%%step\s+(\w+)\s/.exec(text);
-      if (step)
+      if (step) {
         steps.set(step[1], line);
+        const repeat = /\sin:\s*(\w+)/.exec(text);
+        if (repeat)
+          edges.push([repeat[1], step[1]]);
+      }
+      const loop = /^%%loop\s+(\w+)\s/.exec(text);
+      if (loop)
+        loops.add(loop[1]);
       if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text))
         continue;
       for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
@@ -12746,7 +12823,7 @@ class CheckEngine {
     const targets = new Set(edges.map((edge) => edge[1]));
     for (const [id, node] of nodes) {
       const terminal = node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
-      if (terminal || steps.has(id))
+      if (terminal || steps.has(id) || loops.has(id))
         continue;
       this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
         line: node.line,
@@ -12922,18 +12999,12 @@ class CheckEngine {
         }
       }
     }
-    const declaredNames = new Set(this.model.entities.map((candidate) => candidate.name));
     for (const entity of this.model.entities) {
-      const claimed = new Set(entity.attributes.filter((candidate) => candidate.isForeignKey && candidate.name.endsWith("_id")).map((candidate) => this.fkToEntityName(candidate.name)).filter((name) => declaredNames.has(name)));
-      const spareParents = this.model.relationships.filter((r) => r.target === entity.name && r.source !== entity.name).map((r) => r.source).filter((name) => declaredNames.has(name) && !claimed.has(name));
       for (const attr of entity.attributes) {
         if (attr.isForeignKey && attr.name.endsWith("_id")) {
-          const parentEntityName = this.fkToEntityName(attr.name);
+          const parentEntityName = this.targetOf(entity, attr.name);
           const hasRelationship = this.model.relationships.some((r) => (r.source === entity.name || r.target === entity.name) && (r.source === parentEntityName || r.target === parentEntityName));
-          const resolvedByRelationship = !declaredNames.has(parentEntityName) && spareParents.length > 0;
-          if (resolvedByRelationship)
-            spareParents.shift();
-          if (!hasRelationship && !resolvedByRelationship) {
+          if (!hasRelationship) {
             this.info("EML502", `FK attribute "${entity.name}.${attr.name}" has no relationship to "${parentEntityName}".`, {
               hint: `Add:  ${parentEntityName} ||--o{ ${entity.name} : "..."  (or reverse for manyToOne).`
             });
@@ -12985,7 +13056,7 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, GENERIC_EVENTS, FAILED_OUTCOMES, FINISHED_STATES, NEVER_HAPPENED, SUCCESS_STATES, FREE_STATES, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES2, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, GENERIC_EVENTS, FAILED_OUTCOMES, FINISHED_STATES, NEVER_HAPPENED, SUCCESS_STATES, FREE_STATES, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES2, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
   init_help();
   init_report_aliases();
@@ -12995,6 +13066,7 @@ var init_checker = __esm(() => {
   init_parser();
   init_language();
   init_cron();
+  init_foreign_keys();
   init_icons();
   init_field_logic();
   init_field_properties();
@@ -13068,17 +13140,15 @@ var init_checker = __esm(() => {
   AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
   AUTO_TYPE_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
   AUTO_PROP_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
-  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
-  PERSON_ROLE_COLUMN_NAMES = new Set([
-    "assigned_to",
-    "author_id",
-    "lab_manager_id",
-    "manager_id",
-    "owner_id",
-    "pi_id",
-    "remediation_owner",
-    "remediation_owner_id",
-    "user_id"
+  RESERVED_PAGE_NAMES = new Set([
+    "admin",
+    "api",
+    "auth",
+    "chat",
+    "dashboard",
+    "index",
+    "login",
+    "report"
   ]);
   SAGA_GUARD_OPERATORS = [
     "eq",
@@ -13800,7 +13870,7 @@ var init_fixer = __esm(() => {
   init_quoted_check();
   init_memory_fs();
   init_node_path();
-  init_checker();
+  init_foreign_keys();
   init_move_facts();
   init_field_properties();
   init_sections();
@@ -14105,20 +14175,22 @@ var appwithai_language_default = {
     }
   },
   foreignKeys: {
-    description: "How an FK column name resolves to the table it points at. The generator derives the target from the column name alone — there is no explicit target syntax on the attribute — so the name has to carry the reference.",
+    description: "How an FK column resolves to the entity it points at: from its name, and from the relationship lines drawn into its entity. There is no explicit target syntax on the attribute. The answer belongs to the entity and the column together, so parent_id on Department and parent_id on Appointment are two references. One reading: common/language/foreign-keys.ts.",
     suffix: "_id",
     resolution: [
-      "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
-      "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
-      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+      "1. <entity>_id resolves to that entity: patient_id finds Patient.",
+      "2. parent_id, and parent_<anything>_id, on an entity with a line to itself resolves to the entity itself.",
+      "3. A name whose last words are an entity's resolves to that entity: head_doctor_id finds Doctor, ledger_account_id finds Account. One the model draws a line from comes first.",
+      "4. Any other name takes a parent the model draws into the entity that no other foreign key on it accounts for: ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport.",
+      "5. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee). Where the model draws no line from the person entity and one from another parent that no column accounts for, it is that parent: Procedure.performed_by_id finds Doctor.",
+      "6. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
     ],
-    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
     personRoleColumns: {
       description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
       suffixes: ["_by", "_by_id"],
       names: [
         "assigned_to",
+        "assigned_to_id",
         "author_id",
         "lab_manager_id",
         "manager_id",
@@ -14230,7 +14302,7 @@ var appwithai_language_default = {
       description: "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
       declare: {
         display: "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
-        readonly: "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
+        readonly: "%%field <Entity>.<column> readonly: <logic> - the field of a saved record cannot be changed while the logic is true; a new record is filled in freely. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
         mandatory: "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
       },
       syntax: {
@@ -14718,7 +14790,7 @@ var appwithai_language_default = {
     actions: {
       description: "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act — the action vocabulary existed solely in the app's decision-table editor.",
       directive: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
+      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. `today` and `now` are the day and the moment of the write: `due_on < today`. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
       types: [
         {
           name: "trigger-workflow",
@@ -16437,12 +16509,16 @@ ${table(["What you see", "What to do"], [
     ]
   ])}
 ${tests ? `
-The project carries its own tests. With Docker, they run against the running application and leave test
-records behind, so do not run them on real data:
+The project carries its own tests, written from the same model: every record type, business rule, workflow
+and status flow, through the API and in a browser. This starts everything, tests it and stops it again. The
+tests leave test records behind, so do not run them on real data:
 
 \`\`\`bash
-docker compose run --rm e2e
+./start.sh --docker --test     # with Docker
+./start.sh --test              # with Bun and PostgreSQL
 \`\`\`
+
+\`tests/README.md\` says what is covered and how to run a part of it.
 ` : ""}
 `)}`;
   return `${overview}## Working on the code
@@ -17232,6 +17308,200 @@ legacy-peer-deps=true
 # of a scaffold is noise nobody acts on.
 audit=false
 fund=false
+`,
+  "tests/harness/runtime.ts": `/**
+ * The two commands the runner starts: one suite, and the application's API.
+ *
+ * This edition has no Bun: Node runs the TypeScript suites by stripping their types, and
+ * npm starts the API with the backend's own \`start\` script.
+ */
+
+export const suiteCommand = (file: string, timeoutMs: number): string[] => [
+  process.execPath,
+  "--test",
+  \`--test-timeout=\${timeoutMs}\`,
+  file,
+];
+
+export const startCommand: string[] = ["npm", "run", "start"];
+`,
+  "tests/harness/testing.ts": `/**
+ * The test vocabulary these suites are written in, for the edition that has no Bun.
+ *
+ * Everywhere else the suites run on \`bun:test\`. This application runs on Node with
+ * PostgreSQL compiled to WebAssembly, so the overlay puts this file where the one that
+ * names \`bun:test\` was, and every suite stays as it is.
+ *
+ * \`node:test\` supplies the runner. What it does not supply is \`expect\`, so this is
+ * \`expect\` with exactly the matchers the suites use, and it fails loudly on any matcher
+ * it does not have, rather than quietly passing.
+ */
+
+import { after, before, beforeEach, describe, it as nodeIt } from "node:test";
+
+// \`before\`/\`after\` in node:test run once per file, which is what \`beforeAll\`
+// and \`afterAll\` meant in bun:test. Re-exported under both names so the suites
+// read the same as they did.
+export { describe, beforeEach, before as beforeAll, after as afterAll, before, after };
+
+type TestBody = () => void | Promise<void>;
+
+/**
+ * \`it\`, in the two shapes these suites already use.
+ *
+ * bun:test takes a timeout as a third positional argument and offers
+ * \`it.skipIf(condition)\`; node:test takes an options object and offers neither.
+ * Translating here rather than rewriting sixty call sites keeps the suites
+ * readable and keeps the difference between the two runners in one place — and
+ * a suite that quietly lost its timeout would not fail, it would flake.
+ */
+interface It {
+  (name: string, body: TestBody, timeoutMs?: number): void;
+  skip: (name: string, body?: TestBody, timeoutMs?: number) => void;
+  only: (name: string, body: TestBody, timeoutMs?: number) => void;
+  todo: (name: string, body?: TestBody) => void;
+  /** \`it.skipIf(cond)("…", fn)\` — skip when the condition holds. */
+  skipIf: (condition: unknown) => It;
+}
+
+function make(runner: typeof nodeIt, skipAll: boolean): It {
+  const call = ((name: string, body: TestBody, timeoutMs?: number) => {
+    const options = {
+      ...(typeof timeoutMs === "number" ? { timeout: timeoutMs } : {}),
+      ...(skipAll ? { skip: true } : {}),
+    };
+    runner(name, options, body);
+  }) as It;
+
+  call.skip = (name, body, timeoutMs) =>
+    runner(name, { skip: true, ...(typeof timeoutMs === "number" ? { timeout: timeoutMs } : {}) },
+      body ?? (() => {}));
+  call.only = (name, body, timeoutMs) =>
+    runner(name, { only: true, ...(typeof timeoutMs === "number" ? { timeout: timeoutMs } : {}) },
+      body);
+  call.todo = (name, body) => runner(name, { todo: true }, body ?? (() => {}));
+  call.skipIf = (condition) => (condition ? make(runner, true) : call);
+  return call;
+}
+
+export const it: It = make(nodeIt, false);
+/** Some suites spell it \`test\`; both are the same thing. */
+export const test: It = it;
+
+/** node:test sets no limit of its own, so there is none to change. */
+export const setDefaultTimeout = (_timeoutMs: number): void => {};
+
+export { sleep } from "./sleep.ts";
+
+function show(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (value instanceof Error) return value.message;
+  try {
+    const text = JSON.stringify(value);
+    return text === undefined ? String(value) : text.length > 300 ? \`\${text.slice(0, 300)}…\` : text;
+  } catch {
+    return String(value);
+  }
+}
+
+function fail(
+  actual: unknown,
+  matcher: string,
+  expected?: unknown,
+  negated = false,
+  message?: string
+): never {
+  const not = negated ? "not " : "";
+  const tail = expected === undefined ? "" : \` \${show(expected)}\`;
+  const because = message ? \`\${message}: \` : "";
+  throw new Error(\`\${because}expected \${show(actual)} \${not}\${matcher}\${tail}\`);
+}
+
+/** Structural equality, deep enough for JSON the API returned. */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const [ka, kb] = [Object.keys(a as object), Object.keys(b as object)];
+  if (ka.length !== kb.length) return false;
+  return ka.every((key) =>
+    deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
+  );
+}
+
+function has(container: unknown, item: unknown): boolean {
+  if (typeof container === "string") return container.includes(String(item));
+  if (Array.isArray(container)) return container.some((entry) => deepEqual(entry, item));
+  return false;
+}
+
+function lengthOf(value: unknown): number | null {
+  if (typeof value === "string" || Array.isArray(value)) return value.length;
+  return null;
+}
+
+function build(actual: unknown, negated: boolean, message?: string) {
+  const check = (ok: boolean, matcher: string, expected?: unknown) => {
+    if (ok === negated) fail(actual, matcher, expected, negated, message);
+  };
+  const asNumber = (matcher: string): number => {
+    if (typeof actual !== "number") fail(actual, \`be a number to \${matcher}\`, undefined, false, message);
+    return actual;
+  };
+
+  return {
+    toBe: (expected: unknown) => check(Object.is(actual, expected), "to be", expected),
+    toEqual: (expected: unknown) => check(deepEqual(actual, expected), "to equal", expected),
+    toBeTruthy: () => check(Boolean(actual), "to be truthy"),
+    toBeFalsy: () => check(!actual, "to be falsy"),
+    toBeNull: () => check(actual === null, "to be null"),
+    toBeUndefined: () => check(actual === undefined, "to be undefined"),
+    toBeDefined: () => check(actual !== undefined, "to be defined"),
+    toContain: (item: unknown) => check(has(actual, item), "to contain", item),
+    toMatch: (pattern: RegExp | string) =>
+      check(
+        typeof pattern === "string"
+          ? String(actual).includes(pattern)
+          : pattern.test(String(actual)),
+        "to match",
+        String(pattern)
+      ),
+    toContainEqual: (item: unknown) =>
+      check(Array.isArray(actual) && has(actual, item), "to contain an entry equal to", item),
+    toHaveLength: (length: number) =>
+      check(lengthOf(actual) === length, "to have length", length),
+    toBeGreaterThan: (n: number) => check(asNumber("compare") > n, "to be greater than", n),
+    toBeGreaterThanOrEqual: (n: number) =>
+      check(asNumber("compare") >= n, "to be greater than or equal to", n),
+    toBeLessThan: (n: number) => check(asNumber("compare") < n, "to be less than", n),
+    toBeLessThanOrEqual: (n: number) =>
+      check(asNumber("compare") <= n, "to be less than or equal to", n),
+    toBeInstanceOf: (constructor: abstract new (...args: never) => unknown) =>
+      check(actual instanceof constructor, "to be an instance of", constructor.name),
+    toThrow: () => {
+      if (typeof actual !== "function") fail(actual, "be a function to throw");
+      let threw = false;
+      try {
+        (actual as () => unknown)();
+      } catch {
+        threw = true;
+      }
+      check(threw, "to throw");
+    },
+  };
+}
+
+/**
+ * \`expect(value)\`, optionally with a sentence saying what was being asserted.
+ *
+ * The message is the difference between "expected false to be true" — which
+ * names neither the entity nor the property — and a line a reader can act on
+ * without opening the suite. The signature matches the one every other runner
+ * uses, so a case moved here from Vitest or Playwright keeps its message.
+ */
+export function expect(actual: unknown, message?: string) {
+  return { ...build(actual, false, message), not: build(actual, true, message) };
+}
 `
 });
 
@@ -17345,6 +17615,11 @@ async function applyWasmOverlay(options) {
         debunned.push(`root: ${name}`);
       }
     }
+    for (const name of ["test:e2e", "test:e2e:fast"]) {
+      if (root.scripts?.[name]) {
+        root.scripts[name] = `cd tests && npm run ${name === "test:e2e" ? "test" : "test:fast"}`;
+      }
+    }
     if (root.engines?.bun) {
       delete root.engines.bun;
       root.engines.node = root.engines.node ?? ">=20";
@@ -17364,9 +17639,21 @@ async function applyWasmOverlay(options) {
         debunned.push(`tests: ${name}`);
       }
     }
+    if (tests.scripts)
+      delete tests.scripts["test:ui"];
+    await rm(join(outputDir, "tests/ui"), { recursive: true, force: true });
+    await rm(join(outputDir, "tests/Dockerfile.ui"), { force: true });
+    if (tests.devDependencies) {
+      delete tests.devDependencies["@types/bun"];
+      tests.devDependencies["@types/node"] = "^22.10.0";
+    }
     tests.engines = { node: ">=22.18" };
     await writeJson(testsManifest, tests);
     rewritten.push("tests/package.json");
+    const tsconfig = join(outputDir, "tests/tsconfig.json");
+    const source = await readFile(tsconfig, "utf-8");
+    await writeFile(tsconfig, source.replace('"types": ["bun"]', '"types": ["node"]').replace(', "ui/**/*.ts"', ""));
+    rewritten.push("tests/tsconfig.json");
   }
   for (const file of ["run-app.sh", "backend/run-app.sh", "docker-start.sh", "README.md"]) {
     const target = join(outputDir, file);
@@ -25934,6 +26221,28 @@ function buildFkConstraints(busEntities, relationships) {
   return constraints;
 }
 
+// packages/generator/src/generators/foreign-key-targets.ts
+init_foreign_keys();
+function entityTargets(entities, relationships) {
+  return foreignKeyTargets(entities.map((entity) => ({
+    name: entity.originalName || entity.name,
+    attributes: (entity.attributes ?? []).map((attribute) => ({
+      name: attribute.columnName || attribute.name,
+      isForeignKey: attribute.isForeignKey
+    }))
+  })), relationships.map((line) => line.cardinality === "manyToOne" ? { parent: line.targetEntity, child: line.sourceEntity } : { parent: line.sourceEntity, child: line.targetEntity }));
+}
+function foreignKeyTargets2(entities, relationships) {
+  const targets = entityTargets(entities, relationships);
+  const tableOf = new Map(entities.map((entity) => [entity.originalName || entity.name, entity.tableName]));
+  return entities.flatMap((entity) => [...targets.get(entity.originalName || entity.name) ?? []].flatMap(([column, name]) => {
+    const target = tableOf.get(name);
+    if (!target || target === `bus_${column.replace(/_id$/, "")}`)
+      return [];
+    return [{ table: entity.tableName, column, target }];
+  }));
+}
+
 // packages/generator/src/naming/tables.ts
 var snake = (value) => value.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 function tableNameFor(entity) {
@@ -26588,7 +26897,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       entities: busEntities.map((entity) => entity.name)
     });
     const dbUser = this.options.databaseType === "postgresql" ? process.env.USER || process.env.USERNAME || "postgres" : "postgres";
-    const fkOverrides = this.buildFkOverrides(busEntities, relationships);
+    const fkTargets = foreignKeyTargets2(busEntities, relationships);
     const fkConstraints = buildFkConstraints(busEntities, relationships);
     return {
       project: {
@@ -26614,7 +26923,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       entities: busEntities,
       relationships,
       fkConstraints,
-      fkOverrides,
+      fkTargets,
       sysTables,
       sysColumns,
       modelEnums,
@@ -26679,78 +26988,6 @@ class NestJsBackendGenerator extends BaseGenerator {
       isDefault: category.isDefault,
       tables: category.entities.map((entityName) => tableByName.get(entityName.toLowerCase())).filter((tableName) => !!tableName)
     }));
-  }
-  buildFkOverrides(busEntities, relationships) {
-    const tableSet = new Set(busEntities.map((e) => e.tableName));
-    const entityToTable = new Map(busEntities.map((e) => [(e.originalName || e.name).toLowerCase(), e.tableName]));
-    const overrides = [];
-    const seen = new Set;
-    for (const entity of busEntities) {
-      const entityName = (entity.originalName || entity.name).toLowerCase();
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      const parentRels = relationships.filter((r) => r.targetEntity.toLowerCase() === entityName);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col))
-          continue;
-        const base = col.replace(/_id$/, "");
-        if (tableSet.has(`bus_${base}`))
-          continue;
-        for (const rel of parentRels) {
-          const srcTable = entityToTable.get(rel.sourceEntity.toLowerCase());
-          if (!srcTable)
-            continue;
-          const srcBase = srcTable.replace(/^bus_/, "");
-          if (base === srcBase)
-            continue;
-          const alreadyResolved = fkAttrs.some((a) => {
-            const b = (a.columnName || a.name).replace(/_id$/, "");
-            return b === srcBase;
-          });
-          if (alreadyResolved)
-            continue;
-          overrides.push({ column: col, table: srcTable });
-          seen.add(col);
-          break;
-        }
-      }
-    }
-    const personTable = tableSet.has("bus_user") ? "bus_user" : tableSet.has("bus_staff") ? "bus_staff" : tableSet.has("bus_employee") ? "bus_employee" : null;
-    const personRoleColumns = [
-      "pi_id",
-      "lab_manager_id",
-      "assigned_to",
-      "owner_id",
-      "author_id",
-      "manager_id",
-      "user_id",
-      "created_by_user",
-      "remediation_owner",
-      "remediation_owner_id"
-    ];
-    for (const col of personRoleColumns) {
-      if (seen.has(col))
-        continue;
-      if (!personTable)
-        continue;
-      if (tableSet.has(`bus_${col.replace(/_id$/, "")}`))
-        continue;
-      overrides.push({ column: col, table: personTable });
-      seen.add(col);
-    }
-    for (const entity of busEntities) {
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col))
-          continue;
-        if (personTable && (col.endsWith("_by_id") || col.endsWith("_by"))) {
-          overrides.push({ column: col, table: personTable });
-          seen.add(col);
-        }
-      }
-    }
-    return overrides;
   }
   async generateCoreFiles(outputDir, context) {
     const mainContent = await this.renderTemplate("src/main.ts.hbs", context);
@@ -28456,6 +28693,20 @@ function resolveTemplateDir2(subpath) {
   console.error(`Using fallback: ${fallbackPath}`);
   return fallbackPath;
 }
+var OWN_PAGES = new Set([
+  "admin",
+  "api",
+  "auth",
+  "chat",
+  "dashboard",
+  "index",
+  "login",
+  "report"
+]);
+function entitySlug(name) {
+  const slug = kebabCase(name);
+  return OWN_PAGES.has(slug) ? `bus-${slug}` : slug;
+}
 
 class TanStackStartFrontendGenerator extends BaseGenerator {
   options;
@@ -28691,7 +28942,7 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/csv.ts"), csvContent);
     const sheetContent = await this.component("src/lib/translation-sheet.ts");
     await writeFile(join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
-    for (const file of ["logger.ts", "api-error.ts"]) {
+    for (const file of ["logger.ts", "api-error.ts", "new-id.ts"]) {
       const content = await this.component(`src/lib/${file}`);
       await writeFile(join(outputDir, "src/lib", file), content);
     }
@@ -29074,34 +29325,34 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
   }
   async generateSingleEntityRoutes(busEntity, context, outputDir) {
     const displayName = busEntity.displayName || formatDisplayName(busEntity.name);
-    const entityContext = { ...context, entity: { ...busEntity, displayName } };
+    const slug = entitySlug(busEntity.name);
+    const entityContext = { ...context, entity: { ...busEntity, displayName, slug } };
     await mkdir(join(outputDir, "src/routes"), { recursive: true });
     if (busEntity.parentEntity) {
       const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
       if (parentBus) {
-        const parentKebab = kebabCase(parentBus.name);
-        const childKebab = kebabCase(busEntity.name);
+        const parentSlug = entitySlug(parentBus.name);
         const parentContext = {
           ...entityContext,
           parentEntity: {
             ...parentBus,
-            kebab: parentKebab,
+            slug: parentSlug,
             displayName: parentBus.displayName || formatDisplayName(parentBus.name)
           }
         };
-        const listFilename = `${parentKebab}.$parentId.${childKebab}.tsx`;
+        const listFilename = `${parentSlug}.$parentId.${slug}.tsx`;
         const listContent = await this.renderTemplate("src/routes/$entity/child-index.tsx.hbs", parentContext);
         await writeFile(join(outputDir, "src/routes", listFilename), listContent);
-        const detailFilename = `${parentKebab}.$parentId.${childKebab}.$id.tsx`;
+        const detailFilename = `${parentSlug}.$parentId.${slug}.$id.tsx`;
         const detailContent = await this.renderTemplate("src/routes/$entity/child-$id.tsx.hbs", parentContext);
         await writeFile(join(outputDir, "src/routes", detailFilename), detailContent);
         return;
       }
     }
-    const listPageFilename = `${kebabCase(busEntity.name)}.tsx`;
+    const listPageFilename = `${slug}.tsx`;
     const listPageContent = await this.renderTemplate("src/routes/$entity/index.tsx.hbs", entityContext);
     await writeFile(join(outputDir, "src/routes", listPageFilename), listPageContent);
-    const detailPageFilename = `${kebabCase(busEntity.name)}.$id.tsx`;
+    const detailPageFilename = `${slug}.$id.tsx`;
     const detailPageContent = await this.renderTemplate("src/routes/$entity/$id.tsx.hbs", entityContext);
     await writeFile(join(outputDir, "src/routes", detailPageFilename), detailPageContent);
   }
@@ -29110,8 +29361,8 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const busEntities = context.entities;
     const busEntity = busEntities.find((e) => e.originalName === entity.name || e.name === entity.name) ?? busEntities[0];
     await this.generateSingleEntityRoutes(busEntity, context, outputDir);
-    const listFile = `${kebabCase(entity.name)}.tsx`;
-    const detailFile = `${kebabCase(entity.name)}.$id.tsx`;
+    const listFile = `${entitySlug(entity.name)}.tsx`;
+    const detailFile = `${entitySlug(entity.name)}.$id.tsx`;
     console.log(`  ✓ frontend/src/routes/${listFile}`);
     console.log(`  ✓ frontend/src/routes/${detailFile}`);
   }
@@ -29119,6 +29370,13 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const routesDir = join(outputDir, "src/routes");
     for (const busEntity of context.entities) {
       await this.generateSingleEntityRoutes(busEntity, context, outputDir);
+      const kebab = kebabCase(busEntity.name);
+      if (entitySlug(busEntity.name) !== kebab) {
+        for (const file of await readdir(routesDir)) {
+          if (file.startsWith(`${kebab}.$`))
+            await rm(join(routesDir, file), { force: true });
+        }
+      }
       if (busEntity.parentEntity) {
         const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
         if (parentBus) {
@@ -29394,6 +29652,306 @@ PORT=${context.config.frontendPort}
 init_memory_fs();
 init_node_path();
 init_state_field();
+
+// packages/generator/src/generators/tests/coverage-plan.ts
+function coveragePlan(model) {
+  const items = new Map;
+  const byTable = new Map(model.entities.map((entity) => [entity.tableName, entity]));
+  const add = (entity, kind, what, notTested) => {
+    const id = `${entity}/${kind}/${what}`;
+    if (!items.has(id))
+      items.set(id, { id, entity, kind, ...notTested ? { notTested } : {} });
+  };
+  const on = (table, kind, what, notTested) => {
+    const entity = byTable.get(table);
+    if (entity)
+      add(entity.name, kind, what, entity.locked ? "lockedTab" : notTested);
+  };
+  for (const entity of model.entities) {
+    for (const operation of ["create", "read", "update", "delete"]) {
+      add(entity.name, "operation", operation);
+    }
+    for (const screen of ["list", "form", "create", "record", "edit", "delete"]) {
+      add(entity.name, "screen", screen, entity.locked && screen !== "list" ? "lockedTab" : undefined);
+    }
+    if (entity.locked)
+      continue;
+    for (const field of entity.fields) {
+      add(entity.name, "column", field.name);
+      if (field.updatable === false)
+        add(entity.name, "constraint", `${field.name} fixed`);
+      if (field.hasDefault)
+        add(entity.name, "constraint", `${field.name} default`);
+      else if (field.required)
+        add(entity.name, "constraint", `${field.name} required`);
+      if (field.unique)
+        add(entity.name, "constraint", `${field.name} unique`);
+      if (field.enumValues?.length)
+        add(entity.name, "constraint", `${field.name} list`);
+      if (isTextWithLimit(field))
+        add(entity.name, "constraint", `${field.name} length`);
+      if (field.bounds?.min !== undefined)
+        add(entity.name, "constraint", `${field.name} min`);
+      if (field.bounds?.max !== undefined)
+        add(entity.name, "constraint", `${field.name} max`);
+      for (const kind of ["display", "readonly", "mandatory"]) {
+        if (field.logic?.[kind])
+          add(entity.name, "logic", `${field.name} ${kind}`);
+      }
+    }
+    for (const column of entity.computed)
+      add(entity.name, "column", `${column} computed`);
+    for (const columns of entity.uniqueTogether) {
+      add(entity.name, "constraint", `${columns.join("+")} unique`);
+    }
+  }
+  for (const key of model.foreignKeys) {
+    const parent = byTable.get(key.parentTable);
+    on(key.childTable, "constraint", `${key.column} reference`);
+    if (parent && !parent.locked && key.onDelete === "RESTRICT") {
+      on(key.childTable, "constraint", `${key.column} holds its parent`);
+    }
+  }
+  const perRule = new Map;
+  for (const action of model.actions) {
+    const key = `${action.tableName}.${action.rule}`;
+    const number = (perRule.get(key) ?? 0) + 1;
+    perRule.set(key, number);
+    on(action.tableName, "rule", `${action.rule} ${number}`);
+  }
+  for (const graph of model.graphs) {
+    on(graph.tableName, "rule", graph.rule);
+  }
+  for (const machine of model.machines) {
+    for (const edge of machine.edges)
+      on(machine.tableName, "flow", `${edge.from} -> ${edge.to}`);
+    for (const end of machine.ends)
+      on(machine.tableName, "flow", `${end} locks the record`);
+  }
+  for (const workflow of model.workflows)
+    on(workflow.tableName, "workflow", workflow.name);
+  for (const hook of model.hooks)
+    on(hook.tableName, "hook", hookName(hook));
+  for (const rule of model.access) {
+    const entity = byTable.get(rule.tableName);
+    if (entity)
+      add(entity.name, "role", rule.operation);
+  }
+  for (const move of model.moves)
+    on(move.tableName, "role", `${move.from} -> ${move.to}`);
+  for (const trigger of model.triggers)
+    add(trigger.entity, "trigger", trigger.key);
+  for (const report of model.reports) {
+    add(report.entity || "Reports", "report", report.name);
+  }
+  return [...items.values()];
+}
+var hookName = (hook) => `${hook.type}${hook.status ? `@${hook.status}` : ""} ${hook.handler}`;
+var isTextWithLimit = (field) => (field.type === "string" || field.type === "text") && !field.isForeignKey && !field.name.endsWith("_id") && !field.enumValues?.length && typeof field.maxLength === "number" && field.maxLength > 0;
+
+// packages/generator/src/generators/tests/graph-outcomes.ts
+var ACTS = new Set(["prevent", "transform", "trigger-workflow"]);
+var QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+var LITERAL = /^(?:"[^"]*"|'[^']*'|-?\d+(?:\.\d+)?|true|false|null)$/;
+function split(source, separator) {
+  const hidden = source.replace(QUOTED, (text) => "_".repeat(text.length));
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0;at < hidden.length; at++) {
+    const char = hidden[at];
+    if ("([{".includes(char))
+      depth++;
+    else if (")]}".includes(char))
+      depth--;
+    if (depth !== 0)
+      continue;
+    const match = new RegExp(separator.source, "y");
+    match.lastIndex = at;
+    const found = match.exec(hidden)?.[0];
+    if (!found)
+      continue;
+    parts.push(source.slice(from, at).trim());
+    from = at + found.length;
+    at = from - 1;
+  }
+  return [...parts, source.slice(from).trim()];
+}
+function isPlain(source) {
+  const rest = source.replace(QUOTED, " 0 ");
+  return !/[?:[\]{},]|\b(?!(?:and|or|not)\b)[A-Za-z_]\w*\s*\(/.test(rest);
+}
+function branches(source) {
+  const [condition, ...rest] = split(source, /\?/);
+  if (rest.length === 0)
+    return [{ when: [], value: unwrap(source) }];
+  const tail = source.slice(source.indexOf("?", (condition ?? "").length) + 1);
+  const parts = split(tail, /:/);
+  let open = 0;
+  let at = 0;
+  for (;at < parts.length - 1; at++) {
+    open += split(parts[at], /\?/).length - 1;
+    if (open === 0)
+      break;
+    open--;
+  }
+  const yes = parts.slice(0, at + 1).join(" : ");
+  const no = parts.slice(at + 1).join(" : ");
+  const when = unwrap(condition ?? "");
+  return [
+    ...branches(yes).map((each) => ({ ...each, when: [when, ...each.when] })),
+    ...branches(no).map((each) => ({ ...each, when: [`not (${when})`, ...each.when] }))
+  ];
+}
+function unwrap(source) {
+  const text = source.trim();
+  if (!text.startsWith("(") || !text.endsWith(")"))
+    return text;
+  const inner = text.slice(1, -1);
+  let depth = 0;
+  for (const char of inner.replace(QUOTED, "")) {
+    if (char === "(")
+      depth++;
+    if (char === ")" && --depth < 0)
+      return text;
+  }
+  return unwrap(inner);
+}
+function cellCondition(field, cell) {
+  const text = String(cell ?? "").trim();
+  if (text === "" || text === "-")
+    return "";
+  const either = split(text, /,|\s+or\s+/);
+  const read = either.map((choice) => {
+    const all = split(choice, /\s+and\s+/).map((part) => {
+      const compared = /^(==|!=|<=|>=|<|>)\s*(.+)$/s.exec(part);
+      if (compared && LITERAL.test(compared[2].trim())) {
+        return `${field} ${compared[1]} ${compared[2]}`;
+      }
+      return LITERAL.test(part) ? `${field} == ${part}` : null;
+    });
+    return all.includes(null) ? null : all.join(" and ");
+  });
+  return read.includes(null) ? null : `(${read.join(" or ")})`;
+}
+function expressionAnswers(content) {
+  let answers = [{ when: [], values: new Map }];
+  for (const { key, value } of content.expressions ?? []) {
+    const read = branches(String(value ?? ""));
+    answers = answers.flatMap((answer) => read.filter(({ when }) => !when.some((each) => answer.when.includes(opposite(each)))).map(({ when, value: chosen }) => ({
+      when: [...new Set([...answer.when, ...when])],
+      values: new Map([...answer.values, [key, chosen]])
+    })));
+  }
+  return answers;
+}
+var opposite = (when) => /^not \((.*)\)$/s.exec(when)?.[1] ?? `not (${when})`;
+function tableAnswers(content) {
+  const above = [];
+  let blind = false;
+  return (content.rules ?? []).map((row) => {
+    const cells = (content.inputs ?? []).map((input) => cellCondition(String(input.field ?? "").trim(), row[input.id]));
+    const when = cells.includes(null) ? null : cells.filter(Boolean).join(" and ");
+    const before = content.hitPolicy === "collect" ? [] : above.map((each) => `not (${each})`);
+    const unread = when === null || blind && content.hitPolicy !== "collect";
+    if (when === null)
+      blind = true;
+    else
+      above.push(when || "true");
+    if (unread)
+      return null;
+    return {
+      when: [...before, when].filter(Boolean),
+      values: new Map((content.outputs ?? []).map((output) => [
+        String(output.field ?? ""),
+        String(row[output.id] ?? "").trim()
+      ]))
+    };
+  });
+}
+var text = (cell) => /^(["'])(.*)\1$/s.exec((cell ?? "").trim())?.[2] ?? (cell ?? "").trim();
+function readGraph(jdmContent) {
+  const graph = JSON.parse(jdmContent);
+  const nodes = new Map((graph.nodes ?? []).map((node) => [node.id, node]));
+  const outcomes = [];
+  let complete = true;
+  const arrive = (when, values) => {
+    const said = text(values.get("action"));
+    const action = said === "validation-error" ? "prevent" : said;
+    if (!values.has("action") || !(ACTS.has(action) || /^[\w-]*$/.test(action))) {
+      if (values.has("action"))
+        complete = false;
+      return;
+    }
+    if (!ACTS.has(action))
+      return;
+    if (!when.every(isPlain)) {
+      complete = false;
+      return;
+    }
+    const data = values.get("transformData") ?? "";
+    outcomes.push({
+      action,
+      when: when.map((each) => `(${unwrap(each)})`).join(" and ") || "true",
+      workflow: text(values.get("workflowName")),
+      columns: action === "transform" ? [
+        ...new Set([
+          text(values.get("field")),
+          ...[...data.matchAll(/["']?([A-Za-z_]\w*)["']?\s*:/g)].map((found) => found[1] ?? "")
+        ])
+      ].filter(Boolean) : []
+    });
+  };
+  const walk = (id, when, values, seen) => {
+    const node = nodes.get(id);
+    if (!node || seen.includes(id))
+      return;
+    const next = (more, written, handle) => {
+      for (const edge of graph.edges ?? []) {
+        if (edge.sourceId !== id || handle && edge.sourceHandle !== handle)
+          continue;
+        walk(edge.targetId, [...when, ...more], written, [...seen, id]);
+      }
+    };
+    const content = typeof node.content === "object" ? node.content : null;
+    if (node.type === "outputNode")
+      return arrive(when, values);
+    if (node.type === "inputNode")
+      return next([], values);
+    if (node.type === "switchNode") {
+      const above = [];
+      for (const statement of content?.statements ?? []) {
+        const condition = (statement.condition ?? "").trim();
+        if (values.size > 0 && condition)
+          complete = false;
+        else {
+          const before = content?.hitPolicy === "collect" ? [] : above.map((each) => `not (${each})`);
+          next([...before, ...condition ? [condition] : []], values, statement.id);
+        }
+        if (condition)
+          above.push(condition);
+      }
+      return;
+    }
+    const isTable = node.type === "decisionTableNode";
+    if (!isTable && node.type !== "expressionNode" || !content || values.size > 0) {
+      complete = false;
+      return;
+    }
+    for (const answer of isTable ? tableAnswers(content) : expressionAnswers(content)) {
+      if (answer)
+        next(answer.when, answer.values);
+      else
+        complete = false;
+    }
+  };
+  for (const node of nodes.values())
+    if (node.type === "inputNode")
+      walk(node.id, [], new Map, []);
+  return { outcomes, complete };
+}
+
+// packages/generator/src/generators/tests/bun-e2e.generator.ts
 function resolveTemplateDir3(subpath) {
   const cwd = process.cwd();
   const candidates = [
@@ -29419,9 +29977,16 @@ var HARNESS_FILES = [
   "entities.ts",
   "model.ts",
   "reporting.ts",
+  "products.ts",
   "factory.ts",
   "rules.ts",
   "workflows.ts",
+  "plan.ts",
+  "coverage.ts",
+  "columns.ts",
+  "model-rules.ts",
+  "status-flow.ts",
+  "model-workflow.ts",
   "flows.ts",
   "manifest.ts",
   "metrics.ts",
@@ -29429,9 +29994,12 @@ var HARNESS_FILES = [
   "harness.ts",
   "index.ts"
 ];
+var STATIC_HARNESS_FILES = ["testing.ts", "runtime.ts", "sleep.ts"];
+var PER_ENTITY_SUITE = /^(03-crud|05-rules|35-status-flow|36-workflows)\..+\.test\.ts$|^(35-status-flows-complete|36-model-workflows)\.test\.ts$/;
 var SHARED_SUITES = [
   "00-health.test.ts",
   "01-auth.test.ts",
+  "01b-applications.test.ts",
   "02-dictionary.test.ts",
   "02b-dictionary-layout.test.ts",
   "02c-dictionary-references.test.ts",
@@ -29461,11 +30029,12 @@ var SHARED_SUITES = [
   "29-app-and-reports-together.test.ts",
   "33-i18n.test.ts",
   "34-record-sends.test.ts",
-  "35-status-flows-complete.test.ts",
-  "36-model-workflows.test.ts",
+  "24-field-logic.test.ts",
+  "25-triggers.test.ts",
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
-  "11-performance-budget.test.ts"
+  "11-performance-budget.test.ts",
+  "99-coverage.test.ts"
 ];
 var HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 var APP_MCP_SUITES = ["31-app-mcp.test.ts"];
@@ -29480,7 +30049,13 @@ var ROOT_FILES2 = [
   "Dockerfile.ui",
   ".dockerignore"
 ];
-var UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
+var UI_FILES = [
+  "page.ts",
+  "testing.ts",
+  "application.test.ts",
+  "entities.test.ts",
+  "reporting.test.ts"
+];
 function modelSizedLimits(recordTypes) {
   return {
     chaosTimeoutMs: Math.max(150000, recordTypes * 1e4),
@@ -29491,16 +30066,38 @@ function modelSizedLimits(recordTypes) {
 function decisionRows(rule) {
   try {
     const graph = JSON.parse(rule.jdmContent);
-    return (graph.nodes ?? []).filter((node) => node.type === "decisionTableNode").flatMap((node) => node.content?.rules ?? []);
+    return (graph.nodes ?? []).filter((node) => node.type === "decisionTableNode" && node.content?.inputs?.[0]?.field === "").flatMap((node) => node.content?.rules ?? []);
   } catch {
     return [];
   }
 }
+function actionRows(rule) {
+  return decisionRows(rule).filter((row) => ["'prevent'", "'transform'", "'trigger-workflow'"].includes(row.o1 ?? ""));
+}
+var SERVER_MANAGED = new Set([
+  "id",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "created_by",
+  "updated_by",
+  "version",
+  "doc_status"
+]);
 function literal(cell) {
   const text = (cell ?? "").trim();
   return /^(['"]).*\1$/s.test(text) ? text.slice(1, -1) : text;
 }
 var EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
+function graphDecides(jdmContent) {
+  const { nodes } = JSON.parse(jdmContent);
+  return nodes.some(({ content }) => {
+    if (!content || typeof content === "string")
+      return Boolean(content);
+    const { source, rules, expressions, statements } = content;
+    return Boolean(source) || [rules, expressions].some((list) => Array.isArray(list) && list.length > 0) || Array.isArray(statements) && statements.some((each) => each.condition);
+  });
+}
 
 class BunE2ETestGenerator extends BaseGenerator {
   options;
@@ -29520,33 +30117,19 @@ class BunE2ETestGenerator extends BaseGenerator {
     await this.writeUi(testsDir, context);
     await this.writeSharedSuites(testsDir, context);
     await this.writePerEntitySuites(testsDir, busEntities, context);
-    const perEntity = busEntities.length * 2;
-    console.log(`   ✓ tests/ — ${SHARED_SUITES.length + perEntity} suites, ` + `${HARNESS_FILES.length + 1} harness modules`);
+    const suites = (await promises.readdir(node_path_default.join(testsDir, "suites"))).length;
+    console.log(`   ✓ tests/ — ${suites} suites, ` + `${HARNESS_FILES.length + STATIC_HARNESS_FILES.length} harness modules`);
   }
   withValueCeilings(entities) {
     const ceilings = new Map;
-    for (const rule of this.options.compiledRules ?? []) {
-      let graph;
-      try {
-        graph = JSON.parse(rule.jdmContent);
-      } catch {
+    for (const refusal of this.refusals()) {
+      const match = /^[\s(]*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)[\s)]*$/.exec(refusal.when);
+      if (!match)
         continue;
-      }
-      for (const node of graph.nodes ?? []) {
-        if (node.type !== "decisionTableNode")
-          continue;
-        for (const row of node.content?.rules ?? []) {
-          if (row.o1 !== "'prevent'")
-            continue;
-          const match = /^\s*([A-Za-z_]\w*)\s*(>=|>)\s*(-?\d+(?:\.\d+)?)\s*$/.exec(row.i1 ?? "");
-          if (!match)
-            continue;
-          const [, column, operator, bound] = match;
-          const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
-          const key = `${rule.tableName}.${column}`;
-          ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
-        }
-      }
+      const [, column, operator, bound] = match;
+      const ceiling = operator === ">=" ? Number(bound) - 0.01 : Number(bound);
+      const key = `${refusal.tableName}.${column}`;
+      ceilings.set(key, Math.min(ceilings.get(key) ?? ceiling, ceiling));
     }
     return entities.map((entity) => ({
       ...entity,
@@ -29583,10 +30166,22 @@ class BunE2ETestGenerator extends BaseGenerator {
     }));
   }
   refusals() {
-    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'prevent'").map((row) => ({ tableName: rule.tableName, when: (row.i1 ?? "").trim() })).filter(({ when }) => when && when !== "true"));
+    return (this.options.compiledRules ?? []).flatMap((rule) => this.outcomes(rule).filter(({ action, when }) => action === "prevent" && when !== "true").map(({ when }) => ({ tableName: rule.tableName, operation: rule.operation, when })));
+  }
+  outcomes(rule) {
+    const rows = actionRows(rule);
+    if (rows.length === 0)
+      return readGraph(rule.jdmContent).outcomes;
+    return rows.map((row) => ({
+      action: literal(row.o1),
+      when: (row.i1 ?? "").trim() || "true",
+      workflow: literal(row.o4),
+      columns: [literal(row.o5)].filter(Boolean)
+    }));
   }
   modelActions() {
-    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'prevent'" || row.o1 === "'transform'").map((row) => ({
+    return (this.options.compiledRules ?? []).flatMap((rule) => actionRows(rule).map((row, index) => ({
+      number: index + 1,
       rule: rule.name,
       tableName: rule.tableName,
       operation: rule.operation,
@@ -29594,15 +30189,28 @@ class BunE2ETestGenerator extends BaseGenerator {
       when: (row.i1 ?? "").trim() || "true",
       message: literal(row.o2),
       field: literal(row.o5),
-      value: literal(row.o6)
+      value: literal(row.o6),
+      workflow: literal(row.o4)
     })));
   }
+  modelGraphs() {
+    return (this.options.compiledRules ?? []).filter((rule) => actionRows(rule).length === 0).map((rule) => {
+      const { outcomes, complete } = readGraph(rule.jdmContent);
+      return {
+        rule: rule.name,
+        tableName: rule.tableName,
+        operation: rule.operation,
+        decides: graphDecides(rule.jdmContent),
+        refusesWhen: complete ? outcomes.filter(({ action }) => action === "prevent").map(({ when }) => when) : null
+      };
+    });
+  }
   transforms() {
-    return (this.options.compiledRules ?? []).flatMap((rule) => decisionRows(rule).filter((row) => row.o1 === "'transform'").map((row) => ({ tableName: rule.tableName, column: literal(row.o5) })).filter(({ column }) => column));
+    return (this.options.compiledRules ?? []).flatMap((rule) => this.outcomes(rule).filter(({ action }) => action === "transform").flatMap(({ columns }) => columns.map((column) => ({ tableName: rule.tableName, column }))));
   }
   buildContext(entities, relationships) {
     entities = this.withCopiedIntoUnique(this.withComputedFields(this.withUniqueTogether(this.withValueCeilings(entities))));
-    return {
+    const context = {
       project: {
         name: this.options.projectName,
         version: this.options.projectVersion,
@@ -29618,7 +30226,7 @@ class BunE2ETestGenerator extends BaseGenerator {
       },
       entities,
       relationships,
-      fkOverrides: this.buildFkOverrides(entities, relationships),
+      fkTargets: foreignKeyTargets2(entities, relationships),
       modelEnums: this.options.modelEnums ?? [],
       modelReports: (this.options.compiledReports ?? []).map((report) => ({
         name: report.name,
@@ -29631,15 +30239,52 @@ class BunE2ETestGenerator extends BaseGenerator {
       refusals: this.refusals(),
       transforms: this.transforms(),
       modelActions: this.modelActions(),
+      modelGraphs: this.modelGraphs(),
+      modelTriggers: this.modelTriggers(entities),
+      foreignKeys: buildFkConstraints(entities, relationships).map(({ childTable, column, parentTable, onDelete }) => ({
+        childTable,
+        column,
+        parentTable,
+        onDelete
+      })),
       stateMachines: this.stateMachines(entities),
       modelWorkflows: this.modelWorkflows(entities),
       modelHooks: this.modelHooks(entities),
       moveGrants: this.moveGrants(entities),
       hasReporting: this.options.reportingPack !== undefined,
+      hasChat: this.options.chat === true,
+      hasMobile: this.options.mobile === true,
       hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
       now: new Date().toISOString()
     };
+    return { ...context, coveragePlan: this.coveragePlan(context) };
+  }
+  coveragePlan(context) {
+    const stateFields = new Set(context.stateMachines.map((machine) => `${machine.tableName}.${machine.statusField}`));
+    return coveragePlan({
+      entities: context.entities.map((entity) => {
+        const { tab, computedFields, uniqueTogether } = entity;
+        return {
+          name: entity.name,
+          tableName: entity.tableName,
+          locked: Boolean(tab?.readOnly) || tab?.insert === false,
+          fields: (entity.attributes ?? []).map((attribute) => ({ ...attribute, name: attribute.columnName ?? attribute.name })).filter(({ name }) => !SERVER_MANAGED.has(name) && !stateFields.has(`${entity.tableName}.${name}`)),
+          computed: (computedFields ?? []).map((field) => field.name),
+          uniqueTogether: uniqueTogether ?? []
+        };
+      }),
+      foreignKeys: context.foreignKeys,
+      actions: context.modelActions,
+      graphs: context.modelGraphs,
+      workflows: context.modelWorkflows,
+      hooks: context.modelHooks,
+      machines: context.stateMachines,
+      access: context.rbacRules,
+      moves: context.moveGrants,
+      triggers: context.modelTriggers,
+      reports: context.modelReports
+    });
   }
   accessContext(entities) {
     const compiled = this.options.compiledRbac;
@@ -29671,78 +30316,6 @@ class BunE2ETestGenerator extends BaseGenerator {
       isAdmin: user.isAdmin === true
     }));
     return { rbacRules, roleAccounts };
-  }
-  buildFkOverrides(busEntities, relationships) {
-    const tableSet = new Set(busEntities.map((e) => e.tableName));
-    const entityToTable = new Map(busEntities.map((e) => [(e.originalName || e.name).toLowerCase(), e.tableName]));
-    const overrides = [];
-    const seen = new Set;
-    for (const entity of busEntities) {
-      const entityName = (entity.originalName || entity.name).toLowerCase();
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      const parentRels = relationships.filter((r) => r.targetEntity.toLowerCase() === entityName);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col))
-          continue;
-        const base = col.replace(/_id$/, "");
-        if (tableSet.has(`bus_${base}`))
-          continue;
-        for (const rel of parentRels) {
-          const srcTable = entityToTable.get(rel.sourceEntity.toLowerCase());
-          if (!srcTable)
-            continue;
-          const srcBase = srcTable.replace(/^bus_/, "");
-          if (base === srcBase)
-            continue;
-          const alreadyResolved = fkAttrs.some((a) => {
-            const b = (a.columnName || a.name).replace(/_id$/, "");
-            return b === srcBase;
-          });
-          if (alreadyResolved)
-            continue;
-          overrides.push({ column: col, table: srcTable });
-          seen.add(col);
-          break;
-        }
-      }
-    }
-    const personTable = tableSet.has("bus_user") ? "bus_user" : tableSet.has("bus_staff") ? "bus_staff" : tableSet.has("bus_employee") ? "bus_employee" : null;
-    const personRoleColumns = [
-      "pi_id",
-      "lab_manager_id",
-      "assigned_to",
-      "owner_id",
-      "author_id",
-      "manager_id",
-      "user_id",
-      "created_by_user",
-      "remediation_owner",
-      "remediation_owner_id"
-    ];
-    for (const col of personRoleColumns) {
-      if (seen.has(col))
-        continue;
-      if (!personTable)
-        continue;
-      if (tableSet.has(`bus_${col.replace(/_id$/, "")}`))
-        continue;
-      overrides.push({ column: col, table: personTable });
-      seen.add(col);
-    }
-    for (const entity of busEntities) {
-      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
-      for (const attr of fkAttrs) {
-        const col = attr.columnName || attr.name;
-        if (seen.has(col))
-          continue;
-        if (personTable && (col.endsWith("_by_id") || col.endsWith("_by"))) {
-          overrides.push({ column: col, table: personTable });
-          seen.add(col);
-        }
-      }
-    }
-    return overrides;
   }
   stateMachines(entities) {
     const byEntity = new Map;
@@ -29815,16 +30388,15 @@ class BunE2ETestGenerator extends BaseGenerator {
     const tableOf = this.tableResolver(entities);
     const starters = new Map;
     for (const rule of this.options.compiledRules ?? []) {
-      for (const row of decisionRows(rule)) {
-        if (row.o1 !== "'trigger-workflow'")
+      for (const { action, workflow, when } of this.outcomes(rule)) {
+        if (action !== "trigger-workflow")
           continue;
-        const workflow = literal(row.o4);
         const list = starters.get(workflow) ?? [];
         list.push({
           rule: rule.name,
           tableName: rule.tableName,
           operation: rule.operation,
-          when: (row.i1 ?? "").trim() || "true"
+          when
         });
         starters.set(workflow, list);
       }
@@ -29860,6 +30432,21 @@ class BunE2ETestGenerator extends BaseGenerator {
       return [{ tableName, type: hook.type, handler: hook.handler, status: hook.status ?? "" }];
     });
   }
+  modelTriggers(entities) {
+    const tableOf = this.tableResolver(entities);
+    const sagas = this.options.compiledSagas ?? [];
+    return (this.options.compiledTriggers ?? []).map((trigger) => {
+      const tableName = tableOf(trigger.entity) ?? "";
+      return {
+        key: trigger.key,
+        kind: trigger.kind,
+        spec: trigger.spec,
+        handler: trigger.handler,
+        entity: entities.find((entity) => entity.tableName === tableName)?.name ?? trigger.entity,
+        workflow: sagas.some((saga) => saga.name === trigger.handler) ? trigger.handler : ""
+      };
+    });
+  }
   moveGrants(entities) {
     const tables = new Set(entities.map((entity) => entity.tableName));
     return (this.options.compiledRbac?.transitions ?? []).filter((grant) => tables.has(grant.tableName)).flatMap((grant) => grant.edges.map((edge) => ({
@@ -29891,7 +30478,13 @@ class BunE2ETestGenerator extends BaseGenerator {
       const content = await this.renderTemplate(`harness/${file}.hbs`, context);
       await promises.writeFile(node_path_default.join(testsDir, "harness", file), content);
     }
-    await promises.writeFile(node_path_default.join(testsDir, "harness", "testing.ts"), await this.component("harness/testing.ts"));
+    for (const file of ["cron.ts", "field-logic.ts"]) {
+      const source = node_path_default.join(this.templateDir, "../../common", file);
+      await promises.copyFile(source, node_path_default.join(testsDir, "harness", file));
+    }
+    for (const file of STATIC_HARNESS_FILES) {
+      await promises.writeFile(node_path_default.join(testsDir, "harness", file), await this.component(`harness/${file}`));
+    }
   }
   async writeSharedSuites(testsDir, context) {
     for (const file of SHARED_SUITES) {
@@ -29924,6 +30517,14 @@ class BunE2ETestGenerator extends BaseGenerator {
     }
   }
   async writePerEntitySuites(testsDir, entities, context) {
+    const suitesDir = node_path_default.join(testsDir, "suites");
+    for (const name of await promises.readdir(suitesDir)) {
+      if (PER_ENTITY_SUITE.test(name))
+        await promises.rm(node_path_default.join(suitesDir, name));
+    }
+    const tables = (list) => new Set(list.map((item) => item.tableName));
+    const flows = tables(context.stateMachines);
+    const workflows = new Set([...tables(context.modelWorkflows), ...tables(context.modelHooks)]);
     for (const entity of entities) {
       const slug = entity.tableName.replace(/^bus_/, "").replace(/[^a-z0-9]+/gi, "-");
       const entityContext = { ...context, entity };
@@ -29937,6 +30538,15 @@ class BunE2ETestGenerator extends BaseGenerator {
       await promises.writeFile(node_path_default.join(testsDir, "suites", `03-crud.${slug}.test.ts`), crud);
       const rules = await this.renderTemplate("suites/rules-entity.test.ts.hbs", entityContext);
       await promises.writeFile(node_path_default.join(testsDir, "suites", `05-rules.${slug}.test.ts`), rules);
+      for (const [name, template, wanted] of [
+        ["35-status-flow", "status-flow-entity", flows],
+        ["36-workflows", "workflows-entity", workflows]
+      ]) {
+        if (!wanted.has(entity.tableName))
+          continue;
+        const text = await this.renderTemplate(`suites/${template}.test.ts.hbs`, entityContext);
+        await promises.writeFile(node_path_default.join(suitesDir, `${name}.${slug}.test.ts`), text);
+      }
     }
   }
 }
@@ -29948,22 +30558,39 @@ function createdFields(fields) {
     return {};
   }
 }
+var FORMATS = {
+  [ReferenceType.EMAIL]: "email",
+  [ReferenceType.PHONE]: "phone",
+  [ReferenceType.URL]: "url",
+  [ReferenceType.COLOR]: "color"
+};
 function withDeclaredBounds(busEntity, entity) {
   const bounds = new Map;
   for (const attribute of entity.attributes ?? []) {
-    const props = attribute.fieldProperties;
-    if (!props)
-      continue;
+    const props = attribute.fieldProperties ?? {};
+    const logic = {
+      ...attribute.displayLogic ? { display: attribute.displayLogic } : {},
+      ...attribute.readOnlyLogic ? { readonly: attribute.readOnlyLogic } : {},
+      ...attribute.mandatoryLogic ? { mandatory: attribute.mandatoryLogic } : {}
+    };
     const min = typeof props.min === "number" ? props.min : undefined;
     const max = typeof props.max === "number" ? props.max : undefined;
     const fixed = props.updatable === false;
-    if (min === undefined && max === undefined && !fixed)
-      continue;
-    bounds.set(attribute.name, {
+    const ruled = Object.keys(logic).length > 0;
+    const noInput = props.active === false || props.heading === true;
+    const format = FORMATS[attributeReferenceId(attribute, entity.primaryKey)];
+    const found = {
       ...min === undefined ? {} : { minValue: min },
       ...max === undefined ? {} : { maxValue: max },
-      ...fixed ? { updatable: false } : {}
-    });
+      ...min === undefined && max === undefined ? {} : { bounds: { min, max } },
+      ...fixed ? { updatable: false } : {},
+      ...ruled ? { logic } : {},
+      ...noInput ? { noInput: true } : {},
+      ...props.default === undefined ? {} : { hasDefault: true },
+      ...format ? { format } : {}
+    };
+    if (Object.keys(found).length > 0)
+      bounds.set(attribute.name, found);
   }
   if (bounds.size === 0)
     return busEntity;
@@ -30070,12 +30697,14 @@ class FullStackGenerator {
         compiledWorkflows: this.options.compiledWorkflows,
         compiledSagas: this.options.compiledSagas,
         compiledHooks: this.options.compiledHooks,
+        compiledTriggers: this.options.compiledTriggers,
         compiledRbac: this.options.compiledRbac,
         compiledReports: this.options.compiledReports,
         compiledRules: this.options.compiledRules,
         reportingPack: this.options.reportingPack,
         headless: this.options.headless,
-        mobile: Boolean(this.options.mobile)
+        mobile: Boolean(this.options.mobile),
+        chat: this.options.chat === true
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -30100,8 +30729,8 @@ class FullStackGenerator {
         test: "bun run test:backend && bun run test:frontend",
         "test:backend": "cd backend && bun run test",
         "test:frontend": "cd frontend && bun run test",
-        "test:e2e": "cd tests && bun run test",
-        "test:e2e:fast": "cd tests && bun run test:fast",
+        "test:e2e": "./start.sh --test",
+        "test:e2e:fast": "./start.sh --test-fast",
         "test:e2e:attach": "cd tests && bun run test:attach",
         "test:all": "bun run test && bun run test:e2e"
       },
@@ -30385,40 +31014,24 @@ reporting/password_list.txt
           }
         }
       }
-      try {
-        const frontendWorkflowsSource = join(templatesDir, "tanstack-start-nestjs/frontend/.github/workflows");
-        if (await this.directoryExists(frontendWorkflowsSource)) {
-          const entries = await readdir(frontendWorkflowsSource);
-          for (const entry of entries) {
-            if (entry.endsWith(".hbs")) {
-              const source = join(frontendWorkflowsSource, entry);
-              const destName = entry.replace(".hbs", "");
-              const dest = join(workflowsDir, destName);
-              const content = await readFile(source, "utf-8");
-              const rendered = this.renderWorkflowTemplate(content);
-              await writeFile(dest, rendered);
-              console.log(`   ✓ Created frontend workflow: ${destName}`);
-            }
-          }
+      const sources = [
+        { directory: "frontend/.github/workflows", prefix: "" },
+        { directory: "backend/.github/workflows", prefix: "backend-" },
+        ...this.options.skipTests ? [] : [{ directory: ".github/workflows", prefix: "" }]
+      ];
+      for (const { directory, prefix } of sources) {
+        const from = join(templatesDir, "tanstack-start-nestjs", directory);
+        if (!await this.directoryExists(from))
+          continue;
+        for (const entry of await readdir(from)) {
+          if (!entry.endsWith(".hbs"))
+            continue;
+          const name = `${prefix}${entry.replace(".hbs", "")}`;
+          const content = await readFile(join(from, entry), "utf-8");
+          await writeFile(join(workflowsDir, name), this.renderWorkflowTemplate(content));
+          console.log(`   ✓ Created workflow: ${name}`);
         }
-      } catch (_e) {}
-      try {
-        const backendWorkflowsSource = join(templatesDir, "tanstack-start-nestjs/backend/.github/workflows");
-        if (await this.directoryExists(backendWorkflowsSource)) {
-          const entries = await readdir(backendWorkflowsSource);
-          for (const entry of entries) {
-            if (entry.endsWith(".hbs")) {
-              const source = join(backendWorkflowsSource, entry);
-              const destName = `backend-${entry.replace(".hbs", "")}`;
-              const dest = join(workflowsDir, destName);
-              const content = await readFile(source, "utf-8");
-              const rendered = this.renderWorkflowTemplate(content);
-              await writeFile(dest, rendered);
-              console.log(`   ✓ Created backend workflow: ${destName}`);
-            }
-          }
-        }
-      } catch (_e) {}
+      }
     }
   }
   async directoryExists(dir) {
@@ -31583,17 +32196,6 @@ var GRID_NOISE = new Set([
   "deleted_at",
   "version"
 ]);
-var PERSON_ROLE_COLUMNS = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id"
-]);
 
 // packages/generator/src/manual/index.ts
 function escapeHtml(value) {
@@ -31647,39 +32249,6 @@ function computedSentence(attribute) {
   }
   return null;
 }
-function referenceTarget(column, declared) {
-  const name = column.toLowerCase();
-  if (name.endsWith("_by") || name.endsWith("_by_id"))
-    return "User";
-  if (!name.endsWith("_id"))
-    return null;
-  const stem = name.slice(0, -3);
-  return declared.get(stem.replace(/_/g, "")) ?? title(stem).replace(/\s+/g, "");
-}
-function declaredNames(model) {
-  return new Map(model.entities.map((entity) => [entity.name.toLowerCase().replace(/_/g, ""), entity.name]));
-}
-function referenceTargets(model, entity, declared) {
-  const declaredNames = new Set(declared.values());
-  const targets = new Map;
-  const unresolved = [];
-  for (const attribute of entity.attributes) {
-    if (!attribute.isForeignKey)
-      continue;
-    const target = referenceTarget(attribute.name, declared);
-    if (target && declaredNames.has(target))
-      targets.set(attribute.name, target);
-    else
-      unresolved.push(attribute.name);
-  }
-  const parents = model.relationships.filter((relationship) => relationship.targetEntity === entity.name && relationship.cardinality === "oneToMany" || relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne").map((relationship) => relationship.targetEntity === entity.name ? relationship.sourceEntity : relationship.targetEntity);
-  const claimed = new Set(targets.values());
-  const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
-  if (unresolved.length === 1 && unclaimed.length === 1) {
-    targets.set(unresolved[0], unclaimed[0]);
-  }
-  return targets;
-}
 function prose(text) {
   return text.split(/\n{2,}/).map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`).join(`
       `);
@@ -31722,10 +32291,9 @@ function fieldEntry(entity, attribute, label, targets, labels) {
           <dd>${attribute.description ? prose(attribute.description) : '<p class="missing">The model gives this field no help.</p>'}${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
         </div>`;
 }
-function fieldReference(model, entity, layout, declared) {
+function fieldReference(model, entity, layout, targets) {
   if (!layout)
     return "";
-  const targets = referenceTargets(model, entity, declared);
   const attributes = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
   const labelsOf = (attribute) => model.enums.find((list) => list.referenceId === attribute.enumReferenceId)?.labels ?? {};
   const groups = new Map(layout.sections.map((section) => [section.name, []]));
@@ -31999,7 +32567,7 @@ function renderManual(model, options) {
       categoryOf.set(name, category.name);
   }
   const entities = [...model.entities].sort((a, b) => a.name.localeCompare(b.name));
-  const declared = declaredNames(model);
+  const targets = entityTargets(model.entities, model.relationships);
   const dictionary = manualDictionary(model);
   const headingOf = (entity) => entity.parentEntity ? title(entity.name) : dictionary.get(entity.name)?.window ?? title(entity.name);
   const grouped = new Map;
@@ -32038,7 +32606,7 @@ ${list.map((entity) => `      <li><a href="#entity-${slug2(entity.name)}">${esca
       ${prose(entity.tabHelp)}` : ""}
 ${[
       atAGlance(model, entity, layout),
-      fieldReference(model, entity, layout, declared),
+      fieldReference(model, entity, layout, targets.get(entity.name) ?? new Map),
       workflowFor(model, entity),
       rulesFor(model, entity),
       accessFor(model, entity, access.entityVisibility),
@@ -32266,7 +32834,7 @@ ${reportsSection(model)}
 init_state_field();
 var SKILLS_DIRECTORY = "assistant-skills";
 var REPORTS_PER_ENTITY = 12;
-function text(value) {
+function text2(value) {
   return String(value ?? "").replace(/\s+/g, " ").replace(/\|/g, "/").replace(/^#+\s*/, "").trim();
 }
 function code(value) {
@@ -32274,7 +32842,7 @@ function code(value) {
 }
 var article = (label) => /^[aeiou]/i.test(label) ? "An" : "A";
 function words(value) {
-  const spaced = text(value).replace(/_+/g, " ").toLowerCase();
+  const spaced = text2(value).replace(/_+/g, " ").toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 function skillFileName(entity) {
@@ -32288,7 +32856,7 @@ function reportsByTable(pack) {
   const add = (kind, name, queryKey) => {
     for (const table of tablesOf.get(queryKey) ?? []) {
       const list = byTable.get(table) ?? [];
-      list.push(`${kind}: ${text(name)}`);
+      list.push(`${kind}: ${text2(name)}`);
       byTable.set(table, list);
     }
   };
@@ -32304,7 +32872,7 @@ function renderSkills(model, options) {
     entities: model.entities.map((entity) => entity.name)
   });
   const dictionary = manualDictionary(model);
-  const declared = declaredNames(model);
+  const references = entityTargets(model.entities, model.relationships);
   const categoryOf = new Map;
   for (const category of model.categories) {
     for (const name of category.entities)
@@ -32334,9 +32902,9 @@ function renderSkills(model, options) {
     const byColumn = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
     const labelOf = new Map((layout?.fields ?? []).map((field) => [field.column, field.label]));
     const fieldLabel = (column) => labelOf.get(column) ?? title(column);
-    const targets = referenceTargets(model, entity, declared);
+    const targets = references.get(entity.name) ?? new Map;
     const lines = [];
-    lines.push("---", `object: ${object}`, `entity: ${entity.name}`, `label: ${label}`, `category: ${text(categoryOf.get(entity.name) ?? "General")}`, `identifiers: [${identifiers.join(", ")}]`, `readers: [${readers.join(", ")}]`, "---", "", `# ${label}`, "", entity.description ? text(entity.description) : "The model gives this record type no description.", "");
+    lines.push("---", `object: ${object}`, `entity: ${entity.name}`, `label: ${label}`, `category: ${text2(categoryOf.get(entity.name) ?? "General")}`, `identifiers: [${identifiers.join(", ")}]`, `readers: [${readers.join(", ")}]`, "---", "", `# ${label}`, "", entity.description ? text2(entity.description) : "The model gives this record type no description.", "");
     lines.push("## Finding one");
     if (identifiers.length > 0) {
       lines.push(`${forPerson ? article(label) : "A"} ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}**${forPerson ? "" : ` (${code(column)})`}`).join(" and ")}. ` + (forPerson ? `Ask to find ${label} and give that value, then open the match.` : `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`));
@@ -32348,7 +32916,7 @@ function renderSkills(model, options) {
     ], "");
     lines.push("## The form");
     if (layout) {
-      lines.push(`Opened in the **${text(layout.window)}** window, on the **${text(layout.tab)}** tab.`, "");
+      lines.push(`Opened in the **${text2(layout.window)}** window, on the **${text2(layout.tab)}** tab.`, "");
       const sectionNames = new Set(layout.sections.map((section) => section.name));
       const sections = layout.sections.length > 0 ? [...layout.sections, { name: "Other fields", unplaced: true }] : [{ name: "" }];
       for (const section of sections) {
@@ -32356,12 +32924,12 @@ function renderSkills(model, options) {
         if (fields.length === 0)
           continue;
         if (section.name) {
-          lines.push(`### ${text(section.name)}${section.help ? ` — ${text(section.help)}` : ""}`);
+          lines.push(`### ${text2(section.name)}${section.help ? ` — ${text2(section.help)}` : ""}`);
         }
         for (const field of fields) {
           const attribute = byColumn.get(field.column);
           const parts = [
-            `**${text(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`
+            `**${text2(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`
           ];
           if (attribute) {
             const isPrimary = attribute.name === primaryKey;
@@ -32382,9 +32950,9 @@ function renderSkills(model, options) {
             parts.push("read only");
           const computed = attribute ? computedSentence(attribute) : null;
           if (computed) {
-            parts.push(forPerson ? text(computed) : `${text(computed)} The API does not return this value and records cannot be searched by it`);
+            parts.push(forPerson ? text2(computed) : `${text2(computed)} The API does not return this value and records cannot be searched by it`);
           }
-          const help = attribute?.description ? ` — ${text(attribute.description)}` : "";
+          const help = attribute?.description ? ` — ${text2(attribute.description)}` : "";
           lines.push(`- ${parts.join(", ")}${help}`);
         }
         lines.push("");
@@ -32413,7 +32981,7 @@ function renderSkills(model, options) {
       if (forPerson) {
         lines.push(`## How to move ${article(label).toLowerCase()} ${label} on: its buttons`);
         lines.push(`${article(label)} ${label} starts at ${words(machine.initial ?? "Draft")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => words(state)).join(" or ")}` : ""}. Open the record and press one of its buttons; you see the ones you may press.`, "");
-        const step = (event, from, to, who) => `- **${moveLabel(event, to)}** (${text(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
+        const step = (event, from, to, who) => `- **${moveLabel(event, to)}** (${text2(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
         for (const transition of machine.transitions) {
           if (transition.from === "[*]" || transition.to === "[*]")
             continue;
@@ -32427,7 +32995,7 @@ function renderSkills(model, options) {
         lines.push("");
         continue;
       }
-      lines.push(`## Lifecycle — ${text(machine.name)}`);
+      lines.push(`## Lifecycle — ${text2(machine.name)}`);
       lines.push(`A record starts at ${code(machine.initial ?? "—")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => code(state)).join(" or ")}` : ""}. It moves only by its buttons: read the ones open to this person with ${code("get_record_actions")}, then propose one with ${code("propose_move")} — the person confirms it.`, "", "| From | Button | To | Who may press |", "|---|---|---|---|");
       for (const transition of machine.transitions) {
         if (transition.from === "[*]" || transition.to === "[*]")
@@ -32446,7 +33014,7 @@ function renderSkills(model, options) {
     if (rules.length > 0) {
       lines.push("## What can refuse a change");
       for (const rule of rules)
-        lines.push(`- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
+        lines.push(`- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text2(rule.event)} (${text2(rule.operation)}).`);
       lines.push(forPerson ? "When a change is refused, the application says why." : "When a change is refused, report the application's own words; do not retry another way.", "");
     }
     lines.push("## Who may read it");
@@ -32465,11 +33033,11 @@ function renderSkills(model, options) {
     files[skillFileName(entity)] = `${lines.join(`
 `).trimEnd()}
 `;
-    const about140 = text(entity.description ?? "").slice(0, 140);
-    indexRows.push(forPerson ? `- **${label}** (${text(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}` : `| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${about140} |`);
+    const about140 = text2(entity.description ?? "").slice(0, 140);
+    indexRows.push(forPerson ? `- **${label}** (${text2(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}` : `| ${code(object)} | ${label} | ${text2(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${about140} |`);
   }
   files["index.md"] = `${[
-    `# ${text(options.name)} — record types`,
+    `# ${text2(options.name)} — record types`,
     "",
     forPerson ? "Every record type this application keeps." : `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
     "",

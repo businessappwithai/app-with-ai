@@ -1604,6 +1604,72 @@ var init_cron = __esm(() => {
   ];
 });
 
+// common/language/foreign-keys.ts
+function isPersonRoleColumn(column) {
+  return column.endsWith("_by") || column.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(column);
+}
+function foreignKeyTargets(entities, lines) {
+  const named = new Map(entities.map((entity) => [fold(entity.name), entity]));
+  const find = (words) => named.get(fold(words))?.name;
+  const people = PERSON_ENTITIES.map(find).find((name) => name !== undefined);
+  const parentsOf = new Map;
+  for (const line of lines) {
+    const parent = find(line.parent);
+    const child = find(line.child);
+    if (!parent || !child)
+      continue;
+    parentsOf.set(child, (parentsOf.get(child) ?? new Set).add(parent));
+  }
+  return new Map(entities.map((entity) => {
+    const targets = new Map;
+    const parents = parentsOf.get(entity.name) ?? new Set;
+    const spare = new Set(parents);
+    const settle = (column, target) => {
+      if (!target || targets.has(column))
+        return;
+      targets.set(column, target);
+      spare.delete(target);
+    };
+    const columns = entity.attributes.filter((attribute) => attribute.isForeignKey).map((attribute) => attribute.name).filter((column) => column.endsWith("_id") || isPersonRoleColumn(column));
+    const open = (role) => columns.filter((column) => !targets.has(column) && isPersonRoleColumn(column) === role);
+    const stem = (column) => column.replace(/_id$/, "");
+    for (const column of columns)
+      settle(column, find(stem(column)));
+    for (const column of open(false)) {
+      if (/^parent(_|$)/.test(column) && parents.has(entity.name))
+        settle(column, entity.name);
+    }
+    for (const column of open(false)) {
+      const words = stem(column).split("_");
+      const endings = words.map((_, at) => find(words.slice(at).join("_"))).filter((name) => name !== undefined);
+      settle(column, endings.find((name) => parents.has(name)) ?? endings[0]);
+    }
+    const other = () => [...spare].find((name) => name !== entity.name);
+    for (const column of open(false))
+      settle(column, other());
+    const drawn = people !== undefined && parents.has(people);
+    for (const column of open(true))
+      settle(column, (drawn ? undefined : other()) ?? people);
+    return [entity.name, targets];
+  }));
+}
+var PERSON_ROLE_COLUMN_NAMES, PERSON_ENTITIES, fold = (name) => name.toLowerCase().replace(/_/g, "");
+var init_foreign_keys = __esm(() => {
+  PERSON_ROLE_COLUMN_NAMES = new Set([
+    "assigned_to",
+    "assigned_to_id",
+    "author_id",
+    "lab_manager_id",
+    "manager_id",
+    "owner_id",
+    "pi_id",
+    "remediation_owner",
+    "remediation_owner_id",
+    "user_id"
+  ]);
+  PERSON_ENTITIES = ["User", "Staff", "Employee"];
+});
+
 // common/language/icons.ts
 function iconId(name) {
   const trimmed = name.trim();
@@ -3399,9 +3465,6 @@ function sagaPropsFromAutomation(type, props) {
   }
   return out;
 }
-function isPersonRoleColumn(columnName) {
-  return columnName.endsWith("_by") || columnName.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(columnName);
-}
 function escapeRe(literal) {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -3552,6 +3615,11 @@ class CheckEngine {
     const base = fkAttr.slice(0, -3);
     return base.replace(/(^|_)([a-z])/g, (_, _sep, ch) => ch.toUpperCase());
   }
+  targetOf(entity, column) {
+    this.targets ??= foreignKeyTargets(this.model.entities, this.model.relationships.map((line) => ({ parent: line.source, child: line.target })));
+    return this.targets.get(entity.name)?.get(column) ?? this.fkToEntityName(column);
+  }
+  targets;
   personEntity() {
     const names = new Set(this.model.entities.map((e) => e.name));
     if (names.has("User"))
@@ -3631,9 +3699,10 @@ class CheckEngine {
         });
       }
       if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
+        const page = entity.name.toLowerCase();
+        this.info("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${page}), so its own list is at /bus-${page}.`, {
           line: entityLine,
-          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
+          hint: `Nothing has to change. A longer name (for example Institution${entity.name}) keeps the two apart in the menu as well.`
         });
       }
       this.checkAttributes(entity, entityLine);
@@ -4417,7 +4486,7 @@ class CheckEngine {
       const attribute = entity?.attributes.find((candidate) => candidate.name === column);
       if (!attribute?.isForeignKey || !column.endsWith("_id"))
         return;
-      return declared.get(key(this.fkToEntityName(column)))?.name;
+      return declared.get(key(this.targetOf(entity, column)))?.name;
     };
     for (const { what, line, trigger, entity, column, value } of this.fixedWrites) {
       const target = declared.get(key(entity));
@@ -6868,14 +6937,22 @@ class CheckEngine {
     if (!section)
       return;
     const steps = new Map;
+    const loops = new Set;
     const nodes = new Map;
     const edges = [];
     for (const [index, raw] of section.lines.entries()) {
       const text = raw.trim();
       const line = section.start + index;
       const step = /^%%step\s+(\w+)\s/.exec(text);
-      if (step)
+      if (step) {
         steps.set(step[1], line);
+        const repeat = /\sin:\s*(\w+)/.exec(text);
+        if (repeat)
+          edges.push([repeat[1], step[1]]);
+      }
+      const loop = /^%%loop\s+(\w+)\s/.exec(text);
+      if (loop)
+        loops.add(loop[1]);
       if (text.startsWith("%%") || /^(flowchart|graph)\b/.test(text))
         continue;
       for (const found of text.matchAll(/(\w+)\s*(\(\[|\[|\{|\(\()/g)) {
@@ -6892,7 +6969,7 @@ class CheckEngine {
     const targets = new Set(edges.map((edge) => edge[1]));
     for (const [id, node] of nodes) {
       const terminal = node.shape === "([" || node.shape === "((" || !sources.has(id) || !targets.has(id);
-      if (terminal || steps.has(id))
+      if (terminal || steps.has(id) || loops.has(id))
         continue;
       this.warn("EML431", `Workflow "${wf.name}": box "${id}" has no %%step, so it does nothing.`, {
         line: node.line,
@@ -7068,18 +7145,12 @@ class CheckEngine {
         }
       }
     }
-    const declaredNames = new Set(this.model.entities.map((candidate) => candidate.name));
     for (const entity of this.model.entities) {
-      const claimed = new Set(entity.attributes.filter((candidate) => candidate.isForeignKey && candidate.name.endsWith("_id")).map((candidate) => this.fkToEntityName(candidate.name)).filter((name) => declaredNames.has(name)));
-      const spareParents = this.model.relationships.filter((r) => r.target === entity.name && r.source !== entity.name).map((r) => r.source).filter((name) => declaredNames.has(name) && !claimed.has(name));
       for (const attr of entity.attributes) {
         if (attr.isForeignKey && attr.name.endsWith("_id")) {
-          const parentEntityName = this.fkToEntityName(attr.name);
+          const parentEntityName = this.targetOf(entity, attr.name);
           const hasRelationship = this.model.relationships.some((r) => (r.source === entity.name || r.target === entity.name) && (r.source === parentEntityName || r.target === parentEntityName));
-          const resolvedByRelationship = !declaredNames.has(parentEntityName) && spareParents.length > 0;
-          if (resolvedByRelationship)
-            spareParents.shift();
-          if (!hasRelationship && !resolvedByRelationship) {
+          if (!hasRelationship) {
             this.info("EML502", `FK attribute "${entity.name}.${attr.name}" has no relationship to "${parentEntityName}".`, {
               hint: `Add:  ${parentEntityName} ||--o{ ${entity.name} : "..."  (or reverse for manyToOne).`
             });
@@ -7131,7 +7202,7 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, GENERIC_EVENTS, FAILED_OUTCOMES, FINISHED_STATES, NEVER_HAPPENED, SUCCESS_STATES, FREE_STATES, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, GENERIC_EVENTS, FAILED_OUTCOMES, FINISHED_STATES, NEVER_HAPPENED, SUCCESS_STATES, FREE_STATES, HELP_WORDS, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
   init_help();
   init_report_aliases();
@@ -7141,6 +7212,7 @@ var init_checker = __esm(() => {
   init_parser();
   init_language();
   init_cron();
+  init_foreign_keys();
   init_icons();
   init_field_logic();
   init_field_properties();
@@ -7214,17 +7286,15 @@ var init_checker = __esm(() => {
   AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
   AUTO_TYPE_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
   AUTO_PROP_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
-  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
-  PERSON_ROLE_COLUMN_NAMES = new Set([
-    "assigned_to",
-    "author_id",
-    "lab_manager_id",
-    "manager_id",
-    "owner_id",
-    "pi_id",
-    "remediation_owner",
-    "remediation_owner_id",
-    "user_id"
+  RESERVED_PAGE_NAMES = new Set([
+    "admin",
+    "api",
+    "auth",
+    "chat",
+    "dashboard",
+    "index",
+    "login",
+    "report"
   ]);
   SAGA_GUARD_OPERATORS = [
     "eq",
@@ -7946,7 +8016,7 @@ var init_fixer = __esm(() => {
   init_quoted_check();
   init_node_fs();
   init_node_path();
-  init_checker();
+  init_foreign_keys();
   init_move_facts();
   init_field_properties();
   init_sections();
@@ -9295,20 +9365,22 @@ var appwithai_language_default = {
     }
   },
   foreignKeys: {
-    description: "How an FK column name resolves to the table it points at. The generator derives the target from the column name alone — there is no explicit target syntax on the attribute — so the name has to carry the reference.",
+    description: "How an FK column resolves to the entity it points at: from its name, and from the relationship lines drawn into its entity. There is no explicit target syntax on the attribute. The answer belongs to the entity and the column together, so parent_id on Department and parent_id on Appointment are two references. One reading: common/language/foreign-keys.ts.",
     suffix: "_id",
     resolution: [
-      "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
-      "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
-      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+      "1. <entity>_id resolves to that entity: patient_id finds Patient.",
+      "2. parent_id, and parent_<anything>_id, on an entity with a line to itself resolves to the entity itself.",
+      "3. A name whose last words are an entity's resolves to that entity: head_doctor_id finds Doctor, ledger_account_id finds Account. One the model draws a line from comes first.",
+      "4. Any other name takes a parent the model draws into the entity that no other foreign key on it accounts for: ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport.",
+      "5. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee). Where the model draws no line from the person entity and one from another parent that no column accounts for, it is that parent: Procedure.performed_by_id finds Doctor.",
+      "6. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
     ],
-    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
     personRoleColumns: {
       description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
       suffixes: ["_by", "_by_id"],
       names: [
         "assigned_to",
+        "assigned_to_id",
         "author_id",
         "lab_manager_id",
         "manager_id",
@@ -9420,7 +9492,7 @@ var appwithai_language_default = {
       description: "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
       declare: {
         display: "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
-        readonly: "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
+        readonly: "%%field <Entity>.<column> readonly: <logic> - the field of a saved record cannot be changed while the logic is true; a new record is filled in freely. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
         mandatory: "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
       },
       syntax: {
@@ -9908,7 +9980,7 @@ var appwithai_language_default = {
     actions: {
       description: "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act — the action vocabulary existed solely in the app's decision-table editor.",
       directive: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
+      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. `today` and `now` are the day and the moment of the write: `due_on < today`. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
       types: [
         {
           name: "trigger-workflow",

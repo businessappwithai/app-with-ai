@@ -70,9 +70,11 @@ describe("the reporting suites are registered", () => {
     expect(e2e).toContain("e2e-ui:");
     expect(e2e).toContain("dockerfile: Dockerfile.ui");
     const ui = readFileSync(join(TEMPLATES, "tests/Dockerfile.ui.hbs"), "utf8");
-    // Playwright's Chromium needs glibc, which the Alpine image has not.
+    // `bun test` drives Debian's Chromium through Bun.WebView, and nothing is installed for it.
     expect([...ui.matchAll(/^FROM (.+)$/gm)].map((m) => m[1])).toEqual(["oven/bun:1.5.0"]);
-    expect(ui).toContain("playwright install --with-deps chromium");
+    expect(ui).toMatch(/apt-get install .*chromium/);
+    expect(ui).toContain("BUN_CHROME_PATH=/usr/bin/chromium");
+    expect(ui).not.toMatch(/playwright/i);
   });
 
   it("ships the reporting harness module and the tests Dockerfile", () => {

@@ -1,0 +1,111 @@
+/**
+ * The application in a browser: signing in, the dashboard and every screen it offers, the
+ * administrator's rules screen, a record moved by its button, and a record sent to somebody.
+ * Each entity's own screens are in `entities.test.ts`.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import {
+  entities,
+  entityByTable,
+  modelAllows,
+  modelMovesRecords,
+  newRow,
+  readRow,
+  readyFor,
+  roleAccounts,
+  sameState,
+  skipped,
+  stateMachines,
+} from "../harness/index.ts";
+import { describe, expect } from "../harness/testing.ts";
+import { appUrl, byTestId, signInToApp } from "./page.ts";
+import { onPage, withPage } from "./testing.ts";
+
+const flow = stateMachines.find((machine) => entityByTable(machine.tableName));
+const reader = roleAccounts.find(
+  (account) => !account.isAdmin && entities.some((entity) => modelAllows(account, entity.route, "read"))
+);
+
+describe("the application, in a browser", () => {
+  withPage(signInToApp);
+
+  onPage("the dashboard offers every category of entities", async (page) => {
+    await page.goto(`${appUrl}/dashboard`);
+    // An administrator's dashboard keeps the business entities behind a button.
+    await page.until(
+      "the categories, or the button that shows them",
+      `document.querySelector('${byTestId("dashboard-categories")}') || document.querySelector('${byTestId("show-business-entities")}')`
+    );
+    if (!(await page.visible(byTestId("dashboard-categories")))) await page.click(byTestId("show-business-entities"));
+    await page.see(byTestId("dashboard-categories"));
+    const groups = await page.evaluate<number>(`document.querySelectorAll('[data-testid^="category-group-"]').length`);
+    expect(groups).toBeGreaterThan(0);
+  });
+
+  onPage("the administrator's rules and workflows open", async (page) => {
+    for (const path of ["/admin/rules-list", "/admin/automations"]) {
+      await page.goto(`${appUrl}${path}`);
+      await page.see("h1, h2, h3", `a heading at ${path}`);
+      expect(await page.text()).not.toContain("Something went wrong");
+    }
+  });
+
+  onPage("a button moves a record along the flow", async (page) => {
+    if (!flow) throw new Error("the model draws no flow");
+    const entity = entityByTable(flow.tableName);
+    if (!entity) throw new Error(`${flow.tableName} is not one of the entities`);
+    const record = await newRow(entity);
+    const edge = flow.edges.find((candidate) => sameState(candidate.from, record[flow.statusField]));
+    if (!edge) throw new Error(`no arrow leaves ${record[flow.statusField]}`);
+    const ready = await readyFor(entity, flow, record, edge.to);
+    if (!ready) return skipped(`${entity.name}: the model's rules accept no record in ${edge.to}`);
+
+    await page.goto(`${appUrl}/${entity.route}/${ready.id}`);
+    await page.see(byTestId("record-lifecycle"));
+    const button = byTestId(`record-action-${edge.trigger || edge.to}`);
+    await page.until(
+      "the record's buttons",
+      `document.querySelector('${button}') || document.querySelector('${byTestId("record-actions-menu")}')`
+    );
+    // One move is a button; several are a menu.
+    if (!(await page.visible(button))) await page.click(byTestId("record-actions-menu"));
+    await page.click(button);
+    await page.until(
+      "what the press did",
+      `document.querySelector('${byTestId("press-moved")}') || document.querySelector('${byTestId("press-refused")}')`
+    );
+    expect(await page.visible(byTestId("press-refused")), await page.text()).toBe(false);
+    const after = await readRow(entity, String(ready.id));
+    if (!modelMovesRecords(flow)) expect(String(after[flow.statusField]).toLowerCase()).toBe(edge.to.toLowerCase());
+    expect(Number(after.version)).toBeGreaterThan(Number(ready.version));
+  }, !flow);
+
+  onPage("a record is sent to somebody, and the list has a Pending tab", async (page) => {
+    if (!reader) throw new Error("the model declares no role to send to");
+    const entity = entities.find((candidate) => modelAllows(reader, candidate.route, "read"));
+    if (!entity) throw new Error(`${reader.roleName} may read nothing`);
+    const record = await newRow(entity);
+
+    await page.goto(`${appUrl}/${entity.route}/${record.id}`);
+    await page.click(byTestId("record-send"));
+    const panel = byTestId("record-send-panel");
+    await page.fill(`${panel} input:not([type="radio"])`, reader.email);
+    await page.clickText(`${panel} ${byTestId("record-send-person")}`, reader.email);
+    await page.fill(`${panel} textarea`, "Please look at this.");
+    await page.click(byTestId("record-send-confirm"));
+    await page.until("the panel to close", `!document.querySelector('${panel}')`);
+
+    await page.goto(`${appUrl}/${entity.route}`);
+    await page.click(byTestId("list-tab-pending"));
+    await page.until("the Pending tab", `document.querySelector('${byTestId("list-tab-pending")}')?.getAttribute('aria-selected') === 'true'`);
+  }, !reader);
+
+  onPage("signed out, a screen asks who is there", async (page) => {
+    await page.forget();
+    await page.goto(`${appUrl}/${entities[0]?.route ?? "dashboard"}`);
+    await page.see('input[type="password"]', "the sign-in form");
+  });
+});

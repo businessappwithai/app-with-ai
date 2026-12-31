@@ -38,6 +38,7 @@ import type { ParsedModel } from "../../pipeline/generate-application";
 import { deriveAccess } from "../../rbac/roles";
 import { buildReportingPack } from "../../reporting/pack";
 import { DictionaryGenerator } from "../dictionary.generator";
+import { entityTargets } from "../foreign-key-targets";
 
 export interface WasmProjectSettings {
   name: string;
@@ -115,7 +116,7 @@ export function referenceIdFor(attribute: EntityAttribute, isPrimaryKey: boolean
   if (isPrimaryKey) return ReferenceType.ID;
   /* Both conditions, as `attributeReferenceId` in @appwithai/core requires and
      as the specification states: the modifier says the column is a reference,
-     and the `_id`/`_by` ending is what `refTableFor` resolves the parent table
+     and the `_id`/`_by` ending is what `entityTargets` resolves the parent table
      from. A column marked FK that ends in neither would take the lookup
      control and have no table to look anything up in. */
   if (attribute.isForeignKey && /(_id|_by)$/.test(attribute.name)) {
@@ -437,6 +438,16 @@ export function buildModelBundle(
     };
   });
 
+  const targets = entityTargets(parsed.entities, parsed.relationships);
+  const tableOf = new Map(parsed.entities.map((entity) => [entity.name, tableNameFor(entity)]));
+  const refTable = new Map(
+    [...targets].flatMap(([owner, columns]) =>
+      [...columns].map(([column, target]): [string, string | undefined] => [
+        `${tableOf.get(owner)}.${column}`,
+        tableOf.get(target),
+      ])
+    )
+  );
   const tableByTemp = new Map(
     dictionary.sysTables.map((table) => [table._tempId, table.table_name])
   );
@@ -617,11 +628,7 @@ export function buildModelBundle(
         isSelectionColumn: column.is_selection_column,
         fieldLength: column.field_length,
         defaultValue: column.default_value,
-        refTableName: refTableFor(
-          entities,
-          tableByTemp.get(column._tableRef) ?? "",
-          column.column_name
-        ),
+        refTableName: refTable.get(`${tableByTemp.get(column._tableRef)}.${column.column_name}`),
         seqNo: column.seq_no,
         /* `%%field … readonly: | mandatory:` — Compiere's column logic. */
         readOnlyLogic: column.read_only_logic,
@@ -725,60 +732,4 @@ const isNoise = (column: string) => GRID_NOISE.has(column);
 
 function entityNameFor(entities: Array<{ name: string; tableName: string }>, tableName: string) {
   return entities.find((entity) => entity.tableName === tableName)?.name ?? tableName;
-}
-
-const PERSON_ROLE_COLUMNS = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id",
-]);
-
-/** Mirrors isForeignKeyColumnName's person half in @appwithai/core. */
-function isPersonRoleColumn(columnName: string): boolean {
-  return (
-    columnName.endsWith("_by") ||
-    columnName.endsWith("_by_id") ||
-    PERSON_ROLE_COLUMNS.has(columnName)
-  );
-}
-
-/** The table a foreign-key column points at, for the form's lookup control. */
-export function refTableFor(
-  entities: Array<{
-    name: string;
-    tableName: string;
-    attributes: Array<{ columnName: string; isForeignKey: boolean }>;
-  }>,
-  tableName: string,
-  columnName: string
-): string | undefined {
-  const owner = entities.find((entity) => entity.tableName === tableName);
-  const attribute = owner?.attributes.find((item) => item.columnName === columnName);
-  if (!attribute?.isForeignKey) return undefined;
-
-  /* A person-role column names the role, not a table: `owner_id` and
-     `approved_by_id` point at the user entity, and resolving them by prefix
-     would look for `bus_owner` and find nothing — which is why those columns
-     used to reach the form with no reference table and render as a text box
-     asking for a uuid. */
-  if (isPersonRoleColumn(columnName)) {
-    /* The person entity is the first of User, Staff, Employee the model declares —
-       the same order the checker uses (common/language/checker.ts, personEntityName). A
-       model with only Staff (a car wash, a clinic) must still get its lookup. */
-    for (const name of ["User", "Staff", "Employee"]) {
-      const person = entities.find(
-        (entity) => entity.name === name || entity.tableName === `bus_${name.toLowerCase()}`
-      );
-      if (person) return person.tableName;
-    }
-  }
-
-  const base = columnName.replace(/_id$/, "");
-  return entities.find((entity) => entity.tableName === `bus_${base}`)?.tableName;
 }

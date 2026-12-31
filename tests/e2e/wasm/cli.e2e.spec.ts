@@ -382,7 +382,8 @@ test.describe("@cli the generated test suite", () => {
     // argument while the property it stands for — `.not` is the inverted
     // build — is untouched.
     expect(shim).toMatch(/not:\s*build\(actual,\s*true/);
-    expect(shim).toContain("export const sleep");
+    const sleeping = await readFile(join(nest(), "tests/harness/sleep.ts"), "utf-8");
+    expect(sleeping).toMatch(/export (const|function) sleep\b/);
     // The runner itself is Node's, not a reimplementation.
     expect(shim).toContain('from "node:test"');
   });
@@ -438,11 +439,13 @@ test.describe("@cli the WebAssembly overlay", () => {
       "backend/pg-wasm/package.json",
       "frontend/.npmrc",
     ]);
-    // And nothing removed.
-    expect(before.filter((file) => !after.includes(file))).toEqual([]);
+    // And nothing removed but the tests' browser layer, which drives Chromium through Bun.
+    const removed = before.filter((file) => !after.includes(file));
+    expect(removed).toContain("tests/Dockerfile.ui");
+    expect(removed.filter((file) => !/^tests\/(ui\/|Dockerfile\.ui$)/.test(file))).toEqual([]);
 
     const changed: string[] = [];
-    for (const file of before) {
+    for (const file of before.filter((candidate) => after.includes(candidate))) {
       const [a, b] = await Promise.all([
         readFile(join(plain(), file), "utf-8").catch(() => ""),
         readFile(join(wasm(), file), "utf-8").catch(() => ""),
@@ -464,7 +467,10 @@ test.describe("@cli the WebAssembly overlay", () => {
       "docker-start.sh",
       "frontend/package.json",
       "package.json",
+      "tests/harness/runtime.ts",
+      "tests/harness/testing.ts",
       "tests/package.json",
+      "tests/tsconfig.json",
     ]);
     // Exactly one of them is application source. That is the claim the whole
     // approach rests on: the backend never knew what was behind its `Pool`.

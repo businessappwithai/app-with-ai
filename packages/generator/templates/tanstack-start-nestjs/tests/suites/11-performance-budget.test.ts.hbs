@@ -23,7 +23,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, firstTextField, harness, scalarFields } from "../harness/index.ts";
+import { entities, firstTextField, harness, scalarFields, skipped } from "../harness/index.ts";
 
 /** Samples per shape. Enough for a median to mean something, cheap enough to run. */
 const REPS = Number(process.env.E2E_BUDGET_REPS ?? 15);
@@ -166,19 +166,19 @@ describe("performance budgets", () => {
   });
 
   it("serves the first page inside the ceiling", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const sample = await measure("first page", () => `/bus/${target!.route}?page=1&limit=${PAGE}`);
     expect(sample.ok).toBe(REPS);
     expect(sample.p95).toBeLessThan(CEILING_MS);
   });
 
   it("serves a single record inside the ceiling", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const first = await harness.client.get<ListResponse>(`/bus/${target.route}?page=1&limit=1`, {
       allowFailure: true,
     });
     const id = first.data?.data?.[0]?.id;
-    if (typeof id !== "string") return;
+    if (typeof id !== "string") return skipped("no record to read");
 
     const sample = await measure("single record", () => `/bus/${target!.route}/${id}`);
     expect(sample.ok).toBe(REPS);
@@ -186,7 +186,7 @@ describe("performance budgets", () => {
   });
 
   it("serves a count inside the ceiling", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const sample = await measure("count", () => `/bus/${target!.route}?page=1&limit=1`);
     expect(sample.ok).toBe(REPS);
     expect(sample.p95).toBeLessThan(CEILING_MS);
@@ -196,7 +196,7 @@ describe("performance budgets", () => {
   // first one; the only difference is how many rows the database had to pass
   // over to find them.
   it("reaches a deep page without walking the table", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const lastPage = Math.max(1, Math.floor(total / PAGE));
     const first = measured.get("first page") ?? (await measure("first page", () => `/bus/${target!.route}?page=1&limit=${PAGE}`));
     const deep = await measure(
@@ -217,7 +217,7 @@ describe("performance budgets", () => {
   });
 
   it("sorts by an indexed column inside the ceiling", async () => {
-    if (!target || !sortField) return;
+    if (!target || !sortField) return skipped("no column to sort by");
     const sample = await measure(
       "sorted page",
       () => `/bus/${target!.route}?page=1&limit=${PAGE}&orderBy=${sortField}&orderDir=asc`
@@ -227,7 +227,7 @@ describe("performance budgets", () => {
   });
 
   it("filters without scanning the table", async () => {
-    if (!target || !textField || !exactValue) return;
+    if (!target || !textField || !exactValue) return skipped("no text to filter on");
     const encoded = encodeURIComponent(exactValue);
     const first = measured.get("first page");
     const sample = await measure(
@@ -238,12 +238,12 @@ describe("performance budgets", () => {
     expect(sample.ok).toBe(REPS);
     expect(sample.p95).toBeLessThan(CEILING_MS);
 
-    if (!first || total < MIN_ROWS_FOR_RATIOS) return;
+    if (!first || total < MIN_ROWS_FOR_RATIOS) return skipped("too few rows to compare the two");
     expect(sample.median / Math.max(first.median, 1)).toBeLessThan(FILTER_RATIO);
   });
 
   it("searches without scanning the table", async () => {
-    if (!target || !exactValue) return;
+    if (!target || !exactValue) return skipped("no text to search for");
     const needle = encodeURIComponent(exactValue.slice(0, Math.min(5, exactValue.length)));
     const first = measured.get("first page");
     const sample = await measure(
@@ -254,14 +254,14 @@ describe("performance budgets", () => {
     expect(sample.ok).toBe(REPS);
     expect(sample.p95).toBeLessThan(CEILING_MS);
 
-    if (!first || total < MIN_ROWS_FOR_RATIOS) return;
+    if (!first || total < MIN_ROWS_FOR_RATIOS) return skipped("too few rows to compare the two");
     expect(sample.median / Math.max(first.median, 1)).toBeLessThan(FILTER_RATIO);
   });
 
   // The dictionary is read on the way into every screen, so it is on the
   // critical path for the whole application and not just for one entity.
   it("serves the dictionary a screen needs inside the ceiling", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const meta = await measure("entity metadata", () => `/bus/${target!.route}/meta`);
     expect(meta.ok).toBe(REPS);
     expect(meta.p95).toBeLessThan(CEILING_MS);
@@ -272,14 +272,14 @@ describe("performance budgets", () => {
   });
 
   it("reads one record by key no slower than a page of them", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
 
     const page = await harness.client.get<ListResponse>(
       `/bus/${target.route}?page=1&limit=${PAGE}`,
       { allowFailure: true }
     );
     const id = page.ok ? (page.data?.data?.[0]?.id as string | undefined) : undefined;
-    if (!id) return;
+    if (!id) return skipped("no record to read");
 
     const first = await measure("list first page", () => `/bus/${target!.route}?page=1&limit=${PAGE}`);
     const byId = await measure("read by key", () => `/bus/${target!.route}/${id}`);
@@ -290,20 +290,20 @@ describe("performance budgets", () => {
     // Below the volume where a ratio means anything, the numbers are reported
     // and not asserted — the same rule the other ratios follow.
     const total = Number(page.data?.meta?.total ?? 0);
-    if (total < MIN_ROWS_FOR_RATIOS) return;
-    if (first.median <= 0) return;
+    if (total < MIN_ROWS_FOR_RATIOS) return skipped("too few rows to compare the two");
+    if (first.median <= 0) return skipped("too fast to compare the two");
 
     expect(byId.median / first.median).toBeLessThan(BY_ID_RATIO);
   });
 
   it("writes a record inside the ceiling", async () => {
-    if (!target) return;
+    if (!target) return skipped("no entity holds a record");
     const timings: number[] = [];
     for (let index = 0; index < Math.min(REPS, 5); index++) {
       const started = performance.now();
       const record = await harness.createWithParents(target);
       timings.push(performance.now() - started);
-      if (!record) return;
+      if (!record) throw new Error("no record could be created");
     }
     const sorted = [...timings].sort((a, b) => a - b);
     const sample: Sample = {
