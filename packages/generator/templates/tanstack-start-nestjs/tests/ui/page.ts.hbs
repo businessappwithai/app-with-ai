@@ -48,6 +48,8 @@ export class Page {
   /** What this page asked for and has not had yet, and what never came: said when a wait runs out. */
   private readonly asked = new Map<string, { what: string; at: number }>();
   private lost: string[] = [];
+  /** The last few changes it sent and how they were answered, whichever document sent them. */
+  private readonly sent = new Map<string, string>();
   private document = "";
   private readonly view: Bun.WebView;
 
@@ -60,8 +62,10 @@ export class Page {
     await page.view.navigate("about:blank");
     await page.view.cdp("Network.enable");
     await page.view.cdp("Runtime.enable");
-    page.view.addEventListener<{ response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
+    page.view.addEventListener<{ requestId: string; response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
       const { status, url } = data.response;
+      const change = page.sent.get(data.requestId);
+      if (change) page.sent.set(data.requestId, `${change} (${status})`);
       if (status >= 500 && !expected(status, url)) page.problems.push(`${status} from ${new URL(url).pathname}`);
     });
     page.view.addEventListener<{
@@ -76,6 +80,10 @@ export class Page {
           page.asked.clear();
           page.lost = [];
           page.document = data.loaderId;
+        }
+        if (data.request.method !== "GET") {
+          page.sent.set(data.requestId, `${data.request.method} ${new URL(data.request.url).pathname}`);
+          for (const old of [...page.sent.keys()].slice(0, -3)) page.sent.delete(old);
         }
         // The page being left may still ask for something; nobody waits for that.
         if (data.loaderId !== page.document) return;
@@ -143,24 +151,29 @@ export class Page {
         `(async () => { const value = await (${expression}); return value instanceof Node ? true : value; })()`
       );
       if (value) return value;
-      if (Date.now() > deadline) {
-        const path = await this.evaluate<string>("location.pathname + location.search");
-        const text = await this.evaluate<string>("(document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 400)");
-        throw new Error(
-          `waited ${patience / 1000}s for ${what}, at ${path}. ${await this.state()} It shows: ${text || "no words"}`
-        );
-      }
+      if (Date.now() > deadline) throw new Error(`waited ${patience / 1000}s for ${what}, at ${await this.standing()}`);
       await sleep(50);
     }
   }
 
-  /** Why a page may be standing still, in one line. */
-  private async state(): Promise<string> {
+  /** Where the page is and why it may be standing still: what a person looking at it would say. */
+  private async standing(): Promise<string> {
     const page = await this.evaluate<string>(
-      `'The document is ' + document.readyState + ', its script ' + (Object.keys(document).some((key) => key.startsWith('__reactContainer')) ? 'runs' : 'never started') + (document.querySelector('.animate-spin') ? ', a spinner is on it' : '')`
+      `(() => {
+        const said = (selector, most) => [...document.querySelectorAll(selector)]
+          .map((node) => (node.innerText ?? '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(0, most);
+        const script = Object.keys(document).some((key) => key.startsWith('__reactContainer')) ? 'runs' : 'never started';
+        return location.pathname + location.search
+          + '. The document is ' + document.readyState + ', opened ' + Math.round(performance.now() / 1000) + 's ago, its script ' + script
+          + (document.querySelector('.animate-spin') ? ', a spinner is on it' : '')
+          + '. Open over it: ' + (said('[role="dialog"], [role="alertdialog"]', 200) || 'nothing')
+          + '. Messages: ' + (said('[data-sonner-toast], [role="alert"]', 300) || 'none')
+          // The menu beside every page is long and always the same: the page itself is in <main>.
+          + '. It shows: ' + (said('main', 600) || said('body', 600) || 'no words');
+      })()`
     );
     const waiting = [...this.asked.values()].map(({ what, at }) => `${what} for ${Math.round((Date.now() - at) / 1000)}s`);
-    return `${page}. Unanswered: ${waiting.join(", ") || "nothing"}. Failed: ${this.lost.join(", ") || "nothing"}.`;
+    return `${page}. Last sent: ${[...this.sent.values()].join(", ") || "nothing"}. Unanswered: ${waiting.join(", ") || "nothing"}. Failed: ${this.lost.join(", ") || "nothing"}.`;
   }
 
   /** Is it on the page and drawn? */
@@ -191,22 +204,43 @@ export class Page {
       `${selector} to be there and enabled`,
       `(() => { const at = document.querySelector(${js(selector)}); return at && !at.disabled && at.getClientRects().length; })()`
     );
-    await this.view.scrollTo(selector);
-    await this.view.click(selector, { timeout: PATIENCE_MS });
+    try {
+      await this.view.scrollTo(selector);
+      await this.view.click(selector, { timeout: PATIENCE_MS });
+    } catch (error) {
+      throw new Error(`could not press ${selector}, at ${await this.standing()}`, { cause: error });
+    }
   }
 
-  /** Press the first element that matches and holds these words. */
+  /**
+   * Press the first element that matches and holds these words.
+   *
+   * It is found by a mark put on it, and a list drawn again (a search that has just been answered)
+   * takes the mark away with the element. So it is looked for anew until the press is made. A
+   * press that runs out of time was never made: nothing is pressed twice.
+   */
   async clickText(selector: string, words: string): Promise<void> {
-    await this.until(
-      `${selector} saying "${words}"`,
-      `(() => {
-        document.querySelectorAll('[data-e2e-here]').forEach((old) => old.removeAttribute('data-e2e-here'));
-        const at = [...document.querySelectorAll(${js(selector)})].find((node) => (node.textContent ?? '').includes(${js(words)}));
-        at?.setAttribute('data-e2e-here', '');
-        return Boolean(at);
-      })()`
-    );
-    await this.click("[data-e2e-here]");
+    const deadline = Date.now() + PATIENCE_MS;
+    for (;;) {
+      await this.until(
+        `${selector} saying "${words}"`,
+        `(() => {
+          document.querySelectorAll('[data-e2e-here]').forEach((old) => old.removeAttribute('data-e2e-here'));
+          const at = [...document.querySelectorAll(${js(selector)})].find((node) => (node.textContent ?? '').includes(${js(words)}));
+          at?.setAttribute('data-e2e-here', '');
+          return Boolean(at && !at.disabled && at.getClientRects().length);
+        })()`
+      );
+      try {
+        await this.view.scrollTo("[data-e2e-here]", { timeout: 1_000 });
+        await this.view.click("[data-e2e-here]", { timeout: 1_000 });
+        return;
+      } catch (error) {
+        if (Date.now() > deadline) {
+          throw new Error(`could not press ${selector} saying "${words}", at ${await this.standing()}`, { cause: error });
+        }
+      }
+    }
   }
 
   /**
