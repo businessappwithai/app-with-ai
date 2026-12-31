@@ -37,6 +37,9 @@ const backend = {
   argv: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-component-update"],
 };
 
+/** A browser started for the first time on a machine is read from the disk, which can take a while. */
+const START_MS = Math.max(PATIENCE_MS, 60_000);
+
 /** How long a picture may take. It is only made of a test that has failed already. */
 const PICTURE_MS = 10_000;
 
@@ -66,7 +69,7 @@ export class Page {
 
   static async open(): Promise<Page> {
     const page = new Page();
-    await page.answer("opening the browser", () => page.view.navigate("about:blank"));
+    await page.answer("opening the browser", () => page.view.navigate("about:blank"), START_MS);
     await page.cdp("Network.enable");
     await page.cdp("Runtime.enable");
     page.view.addEventListener<{ requestId: string; response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {

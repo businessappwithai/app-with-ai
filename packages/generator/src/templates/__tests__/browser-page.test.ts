@@ -119,19 +119,17 @@ export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
         env: { ...process.env, E2E_UI_PATIENCE_MS: patience },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 50_000,
+        timeout: 110_000,
       });
       return Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
     };
-    const [[out, err], both] = await Promise.all([
-      run(["drive.ts"], "8000"),
-      run(["test", "./ui/silent.test.ts"], "3000"),
-    ]);
-    silent = both.join("");
+    // One after the other: a machine that has never started this browser is slow enough with one.
+    const [out, err] = await run(["drive.ts"], "8000");
+    silent = (await run(["test", "./ui/silent.test.ts"], "5000")).join("");
     const line = out.split("\n").find((text) => text.startsWith("RESULT "));
     if (!line) throw new Error(`the page driver did not finish: ${out}${err}`);
     result = JSON.parse(line.slice("RESULT ".length));
-  }, 60_000);
+  }, 240_000);
 
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -153,12 +151,12 @@ export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
     ["busy", "document.body?.innerText"],
   ])("ends a test the browser gives no answer to, and names the step: %s", (name, step) => {
     expect(silent).toContain(`(fail) a browser > ${name} [`);
-    expect(silent).toContain(`the browser gave no answer in 3s to: ${step}`);
+    expect(silent).toContain(`the browser gave no answer in 5s to: ${step}`);
   });
 
   it("says what was still unanswered then", () => {
     expect(silent).toMatch(
-      /no answer in 3s to: is there the reply\?.*Unanswered: POST \S+\/never for \ds/
+      /no answer in 5s to: is there the reply\?.*Unanswered: POST \S+\/never for \ds/
     );
   });
 
