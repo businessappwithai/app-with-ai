@@ -149,7 +149,9 @@ const BY_NAME: Array<[RegExp, () => unknown]> = [
   [/status|state$/i, () => faker.helpers.arrayElement(["active", "pending", "closed", "draft"])],
   [/priority|severity/i, () => faker.helpers.arrayElement(["low", "medium", "high", "critical"])],
   [/gender/i, () => faker.person.sex()],
-  [/birth|dob/i, () => faker.date.birthdate().toISOString()],
+  // A day, without a time: a date column keeps the day alone, and a time late in it, read back
+  // east of Greenwich, is more than a day from what was sent.
+  [/birth|dob/i, () => faker.date.birthdate().toISOString().slice(0, 10)],
 ];
 
 function byType(field: FieldMeta): unknown {

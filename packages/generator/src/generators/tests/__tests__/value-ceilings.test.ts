@@ -209,3 +209,23 @@ describe("declared %%field updatable: false", () => {
     expect(chosen.writable).toContain("medical_record_number");
   });
 });
+
+describe("dates the factory invents", () => {
+  /*
+   * A birth date was sent with a time of day. The column kept the day, and read back in
+   * India it was more than 24 hours from what was sent, so Patient's update case failed
+   * for about a quarter of the dates.
+   */
+  it("are a day alone for a birth date", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const factory = await readFile(
+      path.join(
+        import.meta.dirname,
+        "../../../../templates/tanstack-start-nestjs/tests/harness/factory.ts.hbs"
+      ),
+      "utf8"
+    );
+    expect(factory).toMatch(/\[\/birth\|dob\/i, \(\) => [^\n]*toISOString\(\)\.slice\(0, 10\)\]/);
+  });
+});
