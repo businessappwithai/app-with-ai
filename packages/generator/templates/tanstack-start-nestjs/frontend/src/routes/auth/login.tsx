@@ -23,6 +23,7 @@ import {
   LINE_ITEM_ENTITIES,
 } from "@/lib/app-meta";
 import { rich, t } from '@/lib/translate';
+import { useLanguage } from '@/lib/translations';
 
 interface DemoAccount {
   email: string;
@@ -57,10 +58,10 @@ function LoginPage() {
   const navigate = useNavigate();
   const { refreshSession, isAuthenticated } = useAuth();
   const [isPending, setIsPending] = useState(false);
-  // False in the HTML the server sends, true once this code runs in the browser. Until then the
-  // form is only a picture: a click on Sign In submitted nothing and the typing was lost.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  // False in the HTML the server sends, true once this code runs in the browser and the page has
+  // its words. Until then the form is a picture: a click on Sign In submitted nothing, and what was
+  // typed went when the page was drawn again in the reader's language.
+  const { settled: ready } = useLanguage();
   // Set once the sign-in answered; the move to the dashboard waits for the
   // session to be in the context (the effect below), not for this handler.
   const [signedIn, setSignedIn] = useState(false);
@@ -319,6 +320,7 @@ function LoginPage() {
                   <li key={account.email}>
                     <button
                       type="button"
+                      disabled={!ready}
                       onClick={() => {
                         setEmail(account.email);
                         setPassword(demoPassword);

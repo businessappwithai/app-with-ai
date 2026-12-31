@@ -14,6 +14,7 @@ import { isEmbedded } from "@/lib/api-client";
 import { useLabels } from "@/lib/labels";
 import { APP_NAME } from "@/lib/app-meta";
 import { t } from "@/lib/translate";
+import { useLanguage } from "@/lib/translations";
 
 /**
  * Keeps the document title naming the screen.
@@ -46,6 +47,7 @@ interface AppLayoutProps {
 export function AppLayout({ children }: AppLayoutProps) {
   const { isAuthenticated, isLoading } = useAuth();
   const labels = useLabels();
+  const { settled } = useLanguage();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -77,10 +79,11 @@ export function AppLayout({ children }: AppLayoutProps) {
   }, [isAuthenticated, isLoading, navigate]);
 
   // Before the early returns: the main element only exists once auth settles.
-  useHeadingTitle(mainRef, !isLoading && isAuthenticated && !labels.isLoading && !labels.failed);
+  useHeadingTitle(mainRef, !isLoading && settled && isAuthenticated && !labels.isLoading && !labels.failed);
 
-  // Until the labels arrive there is nothing to call anything by.
-  if (isLoading || (isAuthenticated && labels.isLoading)) {
+  // Until the labels arrive there is nothing to call anything by, and until the words have, a
+  // screen would be drawn anew under whoever had begun to use it.
+  if (isLoading || !settled || (isAuthenticated && labels.isLoading)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground" />
