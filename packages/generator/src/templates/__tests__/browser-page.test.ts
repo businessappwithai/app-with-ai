@@ -1,21 +1,26 @@
 /**
  * The page driver every generated browser test uses (`tests/ui/page.ts`), run in a real browser.
  *
- * Two things the hospital's and the service desk's runs on GitHub taught:
+ * Three things the runs on GitHub taught:
  * - A list drawn again under `clickText` took away the mark it had put on the element, and the
  *   press waited a minute for an element that could not come back.
  * - A wait that ran out showed 400 letters of the side menu, and not the dialog standing open, the
  *   message on the screen or whether the change had been sent.
+ * - A question the browser never answered had no limit. One test of the construction model stood
+ *   still for 19 minutes, said nothing, and took every later test of the file with it.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const template = readFileSync(
-  join(import.meta.dirname, "../../../templates/tanstack-start-nestjs/tests/ui/page.ts.hbs"),
-  "utf-8"
-);
+const read = (path: string) =>
+  readFileSync(
+    join(import.meta.dirname, "../../../templates/tanstack-start-nestjs/tests", path),
+    "utf-8"
+  )
+    .replace("{{now}}", "")
+    .replace("{{project.name}}", "");
 
 /** A search whose answer draws the list anew, as the recipients of a record are. */
 const SEARCH = `<main><ul></ul><p id="chosen"></p></main><script>
@@ -53,36 +58,76 @@ console.log("RESULT " + JSON.stringify(out));
 process.exit(0);
 `;
 
+/** Five tests as the generated files write them. Three meet a browser that does not answer. */
+const FILE = `
+import { describe, expect } from "bun:test";
+import { onPage, withPage } from "./testing.ts";
+const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch(request) {
+  const { pathname } = new URL(request.url);
+  if (pathname === "/never") return new Promise(() => {});
+  const script = pathname === "/busy" ? "<script>setTimeout(() => { for (;;); }, 200)</script>" : "";
+  return new Response("<!doctype html><body><p>here</p>" + script, { headers: { "content-type": "text/html" } });
+} });
+describe("a browser", () => {
+  withPage((page) => page.goto(server.url + "signed-in"));
+  const works = async (page) => expect(await page.path()).toBe("/signed-in");
+  onPage("question", async (page) => {
+    await page.goto(server.url + "asks");
+    await page.evaluate("void fetch('/never', { method: 'POST' })");
+    await page.until("the reply", "new Promise(() => {})");
+  });
+  onPage("after question", works);
+  onPage("address", (page) => page.goto(server.url + "never"));
+  onPage("after address", works);
+  onPage("busy", async (page) => {
+    await page.goto(server.url + "busy");
+    await Bun.sleep(400);
+    await page.text();
+  });
+  onPage("after busy", works);
+});
+`;
+
 describe("the page driver of the generated browser tests", () => {
   let folder = "";
   let result: { pressed: string; said: string };
+  let silent = "";
 
   beforeAll(async () => {
     folder = mkdtempSync(join(tmpdir(), "browser-page-"));
     for (const name of ["ui", "harness"]) mkdirSync(join(folder, name));
+    writeFileSync(join(folder, "ui/page.ts"), read("ui/page.ts.hbs"));
+    writeFileSync(join(folder, "ui/testing.ts"), read("ui/testing.ts.hbs"));
+    writeFileSync(join(folder, "ui/silent.test.ts"), FILE);
     writeFileSync(
-      join(folder, "ui/page.ts"),
-      template.replace("{{now}}", "").replace("{{project.name}}", "")
+      join(folder, "harness/index.ts"),
+      "export const harness = { setup: async () => {}, teardown: async () => {} };"
     );
     writeFileSync(
       join(folder, "harness/config.ts"),
-      `export const config = { origin: "http://127.0.0.1", admin: { email: "", password: "" } };`
+      `export const config = { origin: "http://127.0.0.1", suiteTimeoutMs: 0, admin: { email: "", password: "" } };`
     );
     writeFileSync(
       join(folder, "harness/testing.ts"),
-      `export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));`
+      `export { afterAll, beforeAll, expect, it } from "bun:test";
+export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));`
     );
     writeFileSync(join(folder, "drive.ts"), DRIVER);
-    const child = Bun.spawn(["bun", "drive.ts"], {
-      cwd: folder,
-      env: { ...process.env, E2E_UI_PATIENCE_MS: "8000" },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [out, err] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
+    const run = async (command: string[], patience: string) => {
+      const child = Bun.spawn(["bun", ...command], {
+        cwd: folder,
+        env: { ...process.env, E2E_UI_PATIENCE_MS: patience },
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 50_000,
+      });
+      return Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    };
+    const [[out, err], both] = await Promise.all([
+      run(["drive.ts"], "8000"),
+      run(["test", "./ui/silent.test.ts"], "3000"),
     ]);
+    silent = both.join("");
     const line = out.split("\n").find((text) => text.startsWith("RESULT "));
     if (!line) throw new Error(`the page driver did not finish: ${out}${err}`);
     result = JSON.parse(line.slice("RESULT ".length));
@@ -100,5 +145,26 @@ describe("the page driver of the generated browser tests", () => {
     expect(result.said).toContain("Last sent: DELETE /api/thing (409)");
     expect(result.said).toContain("It shows: The record of Ann");
     expect(result.said).not.toContain("Menu Menu");
+  });
+
+  it.each([
+    ["question", "is there the reply?"],
+    ["address", "opening the page"],
+    ["busy", "document.body?.innerText"],
+  ])("ends a test the browser gives no answer to, and names the step: %s", (name, step) => {
+    expect(silent).toContain(`(fail) a browser > ${name} [`);
+    expect(silent).toContain(`the browser gave no answer in 3s to: ${step}`);
+  });
+
+  it("says what was still unanswered then", () => {
+    expect(silent).toMatch(
+      /no answer in 3s to: is there the reply\?.*Unanswered: POST \S+\/never for \ds/
+    );
+  });
+
+  it.each(["question", "address", "busy"])("gives the next test a page that works: %s", (name) => {
+    // Bun names the passing tests in some terminals only, and always counts them.
+    expect(silent).not.toContain(`(fail) a browser > after ${name}`);
+    expect(silent).toMatch(/^ *3 pass$/m);
   });
 });
