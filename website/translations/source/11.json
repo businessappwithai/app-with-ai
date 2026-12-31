@@ -1,4 +1,8 @@
 {
+ "8087bbe6a3": "<g1>This chapter needs the network, and a browser that allows cross-origin isolation.</g1> A WebContainer downloads its Node.js runtime from StackBlitz and then installs some two thousand packages from npm, so the first run is minutes rather than seconds and none of it works offline. Chapter 09 has neither requirement — if you want to see an application running quickly, start there.",
+ "20c7c5522f": "Ready",
+ "0c95a04914": "The same models chapter 09 offers, checked the same way.",
+ "c1ef9efd5a": "<g1>Use the CRM example</g1> <g2>Seventeen entities, 10 rules, 37 processes, 132 access restrictions.</g2> <g3>language/examples/crm.eml.mmd</g3>",
  "eb695afa16": "<g1>Use the drug-discovery example</g1> <g2>A regulated-lab model — compounds, experiments, deviations, CAPAs.</g2> <g3>examples/drug-discovery.eml.mmd</g3>",
  "dc6e356051": "<g1>Use the hospital example</g1> <g2>88 entities — patients and admissions, wards and beds, orders and results, medication, stores, billing and claims, payroll, the ledger and assets. 51 state machines, one saga and a lifecycle hook.</g2> <g3>examples/hospital-management-system.mmd</g3>",
  "34bfef6abf": "<g1>Use the dance-studio example</g1> <g2>Nine entities — classes, sessions, bookings, a waitlist and class packs. Five state machines, a saga, and the fastest of the seven to assemble.</g2> <g3>examples/dance-studio.eml.mmd</g3>",
@@ -128,9 +132,5 @@
  "82e70a69a4": "Upload that file and watch it become a working <g1>demo</g1> — PostgreSQL compiled to WebAssembly, an API, an interface, business rules and workflows running. No install. No signup. Nothing leaves your machine.",
  "6fc419acab": "When it looks right, press <g1>Download the deployable app (.zip)</g1> on the same page: the production source of the application, its reporting platform, the chat assistant and the phone app, with one script that starts them all. <g2>What is in it, and how to run it &rarr;</g2>",
  "e612b8ee35": "The prompt — copy it as it is",
- "c49823f607": "Replace only the bracketed part. Starting fresh, attach nothing; changing a model you already have, attach your <x1/> to the same message. One prompt, one document &mdash; <g2>llms.txt</g2> &mdash; for both.",
- "08f28c83cc": "Copy the prompt",
- "7b25c22860": "Then bring the file back",
- "36450ffa32": "Upload the <x1/> and press Generate, then Run. The first time PostgreSQL loads it takes a few seconds; after that it is instant.",
- "11c401eb9d": "The browser run is a demo. The same page&rsquo;s <g1>Download the deployable app (.zip)</g1> gives you the production source of all four applications and one script that starts them, on Docker Desktop or any cloud server with Docker &mdash; <g2>what is in it and how to run it</g2>."
+ "c49823f607": "Replace only the bracketed part. Starting fresh, attach nothing; changing a model you already have, attach your <x1/> to the same message. One prompt, one document &mdash; <g2>llms.txt</g2> &mdash; for both."
 }

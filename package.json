@@ -46,6 +46,7 @@
     "test:wasm": "bun scripts/sync-common.ts && (cd website && bun install --frozen-lockfile --ignore-scripts && bun run build) && playwright test --config tests/e2e/wasm/playwright.config.ts",
     "test:wasm:cli": "playwright test --config tests/e2e/wasm/playwright.config.ts --grep @cli",
     "test:wasm:browser": "playwright test --config tests/e2e/wasm/playwright.config.ts --grep @browser",
+    "vendor:manual-pdf": "bun scripts/build-manual-fonts.ts && bun scripts/vendor-manual-pdf.ts",
     "vendor:editors": "bun scripts/vendor-editors.ts",
     "build:stack-templates": "bun scripts/vendor-editors.ts && bun scripts/build-stack-templates.ts",
     "build:fullstack-browser": "bun scripts/build-fullstack-browser.ts",
@@ -56,6 +57,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.5",
+    "@fontsource-variable/inter": "6.0.2",
+    "@fontsource-variable/newsreader": "6.0.3",
     "@gorules/zen-engine-darwin-arm64": "0.54.0",
     "@libredb/studio": "^1.3.0",
     "@nestjs/common": "^10",
@@ -72,6 +75,7 @@
     "playwright": "^1.62.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "takumi-pdf": "0.26.1",
     "typescript": "^7.0.2"
   },
   "engines": {

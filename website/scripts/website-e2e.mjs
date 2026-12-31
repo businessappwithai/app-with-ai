@@ -773,6 +773,36 @@ console.log("\n9b. The deployable archive holds all four applications");
   }
 }
 
+// 9c. A manual made on this site can be downloaded as a PDF: it names the module the site
+// serves, and that module, loaded from where it is served, makes one.
+console.log("\n9c. The manual's PDF is made with what the site serves");
+{
+  const { generateFromSource } = await import(`file://${p("assets", "js", "appwithai-wasm.js")}`);
+  const server = Bun.serve({ port: 0, fetch: (request) => new Response(Bun.file(p(new URL(request.url).pathname))) });
+  const manualPdfUrl = new URL("/assets/vendor/manual-pdf/index.js", server.url).href;
+  try {
+    const { files } = generateFromSource({ source: STATS["crm.eml.mmd"].src, name: "crm", sampleRecords: 0, manualPdfUrl });
+    const manual = files["manual.html"] ?? "";
+    manual.includes(`data-module="${manualPdfUrl}"`)
+      ? ok("the manual names the site's PDF maker")
+      : fail("the manual names the site's PDF maker", "its button would only print");
+    const { manualPdf } = await import(`file://${p("assets", "vendor", "manual-pdf", "index.js")}`);
+    const pdf = await manualPdf(manual);
+    new TextDecoder().decode(pdf.slice(0, 5)) === "%PDF-" && pdf.length > 100_000
+      ? ok(`the site's PDF maker makes one (${Math.round(pdf.length / 1024)} KB)`)
+      : fail("the site's PDF maker makes one", `${pdf.length} bytes`);
+  } catch (error) {
+    fail("the manual's PDF is made with what the site serves", error.message);
+  } finally {
+    server.stop(true);
+  }
+  for (const [page, script] of [["html/run-in-browser.html", "run-in-browser.js"], ["try-it-yourself.html", "example-actions.js"]]) {
+    readFileSync(p("assets", "js", script), "utf8").includes("vendor/manual-pdf/index.js")
+      ? ok(`${page} gives its manuals that maker`)
+      : fail(`${page} gives its manuals that maker`, `${script} passes no manualPdfUrl`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 10. The archive's seed survives a reference with no parent.
 //

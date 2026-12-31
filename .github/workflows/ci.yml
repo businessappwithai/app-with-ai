@@ -169,6 +169,13 @@ jobs:
       - name: The site's stack templates are current
         run: bun run build:stack-templates --check
 
+      # What makes a manual's PDF: the fonts every generated application carries, and the
+      # module the site serves for its own Download buttons.
+      - name: The manual's fonts and PDF module are current
+        run: |
+          bun scripts/build-manual-fonts.ts --check
+          bun scripts/vendor-manual-pdf.ts --check
+
       # website/llmtext/ is what a language model reads instead of this repository. Its
       # claims about the checker are prose, so they rot in the one direction
       # nobody notices: a renamed diagnostic, a repair that stopped being

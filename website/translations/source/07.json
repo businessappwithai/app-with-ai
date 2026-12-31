@@ -97,7 +97,7 @@
  "1b579a5ba7": "and <x1/> lines",
  "9a93ddc4be": "They name the rule, the workflow and the failure verbatim — quicker than any of the above.",
  "db7e3360ba": "Prove it in a test, not by clicking",
- "ecdbd3ad86": "The generator emits an end-to-end suite alongside the app. <x1/> exercises the API, the rules and the workflows without the bulk-seed volume tests — the fastest way to know a model change did not break a process you already had working.",
+ "486b7bc899": "The generator emits an end-to-end suite alongside the app. <x1/> starts everything and tests every entity, rule, workflow and status flow, in the API and in a browser — the surest way to know a model change did not break a process you already had working.",
  "79addcc069": "What to try next",
  "5a3fdabd64": "<g1>Change a threshold.</g1> Move the strategic band in step B's decision table from 85 to 95, regenerate, re-seed, convert another lead — the tier changes.",
  "d01561aee3": "<g1>Add a step.</g1> Give <x2/> a seventh step that creates an onboarding Activity against the new account, using <x3/>.",
@@ -228,7 +228,7 @@
  "398a1b6d21": "Generate an application.",
  "35bdcb4028": "In a generated app: migrate, then seed.",
  "8109d911ba": "In a generated app: API and web together.",
- "c1a0e4b069": "The generated end-to-end suite, minus the volume tests.",
+ "9e75c773c3": "Starts every application of the project, runs all its end-to-end tests and stops it. <x1/> leaves out the volume test.",
  "7a475a9b43": "Where things live",
  "519e39132b": "Path",
  "7fd5a0fe38": "The canonical language definition — the authority for everything on this page",
@@ -258,6 +258,5 @@
  "7fc8374d81": "Both also attach themselves to <x1/> as <x2/> and <x3/>, so a page that loaded them with a bare <x4/> and no bindings can still call them. They are built against EML <x5/>, and every report says which version produced it.",
  "dc071e1cc9": "Check a model now",
  "31089cf9a6": "Everything below runs in this tab, against those two modules at those two URLs. Nothing is uploaded.",
- "fec2d7abc2": "The document",
- "c58c8c0807": "Start from an example, break one on purpose, or paste your own."
+ "fec2d7abc2": "The document"
 }

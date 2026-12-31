@@ -1,0 +1,101 @@
+/**
+ * The manual the running application writes, for whoever opens it.
+ *
+ * Held here:
+ *   - the administrator's describes every entity, and each role's exactly the ones the
+ *     model lets that role read;
+ *   - it is written in the words on the screens: no table name, no column code, no advice
+ *     meant for whoever wrote the model;
+ *   - `/bus/manual.pdf` answers a PDF to download, and a smaller one to a role that may
+ *     read less;
+ *   - neither answers without a session.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  entities,
+  type EntityMeta,
+  harness,
+  HttpClient,
+  modelAllows,
+  type RoleAccount,
+  roleAccounts,
+  roleSession,
+} from "../harness/index.ts";
+
+const roles = roleAccounts.filter((account) => !account.isAdmin);
+const idOf = (entity: EntityMeta) => `entity-${entity.tableName.replace(/^bus_/, "").replace(/_/g, "-")}`;
+const described = (html: string) => [...html.matchAll(/id="(entity-[^"]+)"/g)].map((match) => match[1] ?? "").sort();
+const expected = (list: EntityMeta[]) => list.map(idOf).sort();
+
+async function signedIn(account: RoleAccount): Promise<HttpClient> {
+  const client = await roleSession(account.email);
+  if (!client) throw new Error(`${account.email} could not sign in`);
+  return client;
+}
+
+/** The page as somebody reads it: no styles, script or tags. */
+const words = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+
+async function manualFor(client: HttpClient): Promise<string> {
+  const { status, headers, data } = await client.get<string>("/bus/manual");
+  expect(status).toBe(200);
+  expect(headers.get("content-type")).toContain("text/html");
+  return data;
+}
+
+/** How long the PDF is in bytes, once it is known to be one. */
+async function pdfFor(client: HttpClient): Promise<number> {
+  const { status, headers, data } = await client.get<string>("/bus/manual.pdf");
+  expect(status).toBe(200);
+  expect(headers.get("content-type")).toContain("application/pdf");
+  expect(headers.get("content-disposition")).toMatch(/^attachment; filename="[a-z0-9-]+\.pdf"$/);
+  expect(data.slice(0, 5)).toBe("%PDF-");
+  return Number(headers.get("content-length") ?? data.length);
+}
+
+describe("the manual", () => {
+  beforeAll(async () => {
+    await harness.setup();
+  });
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it("describes every entity to the administrator", async () => {
+    expect(described(await manualFor(harness.client))).toEqual(expected(entities));
+  });
+
+  it("is written in the words on the screens", async () => {
+    const text = words(await manualFor(harness.client));
+    for (const entity of entities) expect(text).not.toContain(entity.tableName);
+    expect(text).not.toMatch(/%%[a-z]/);
+    expect(text).not.toMatch(/\b[a-z]+_id\b/);
+  });
+
+  for (const account of roles) {
+    it(`describes to ${account.roleName} what that role may read, and nothing else`, async () => {
+      const readable = entities.filter((entity) => modelAllows(account, entity.route, "read"));
+      expect(described(await manualFor(await signedIn(account)))).toEqual(expected(readable));
+    });
+  }
+
+  it("is a PDF to download, and a shorter one for a role that reads less", async () => {
+    const whole = await pdfFor(harness.client);
+    const [fewest] = roles
+      .map((account) => ({ account, reads: entities.filter((e) => modelAllows(account, e.route, "read")).length }))
+      .sort((a, b) => a.reads - b.reads);
+    // Every role that reads everything gets the administrator's, less who may sign in.
+    if (fewest && fewest.reads < entities.length) {
+      expect(await pdfFor(await signedIn(fewest.account))).toBeLessThan(whole);
+    }
+  });
+
+  it("answers nobody who is not signed in", async () => {
+    const stranger = new HttpClient();
+    for (const path of ["/bus/manual", "/bus/manual.pdf"]) expect((await stranger.get(path, { allowFailure: true })).status).toBe(401);
+  });
+});

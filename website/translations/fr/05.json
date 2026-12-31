@@ -78,7 +78,7 @@
  "bcc9984a00": "Exécutez-la",
  "92cb8d3eef": "Connectez-vous avec l’administrateur que le backend crée au premier démarrage : <x1/> et <x2/> dans <x3/>, <x4/> / <x5/> par défaut.",
  "87c5413123": "Options utiles",
- "74d32538e3": "liste les fichiers qu’il écrirait sans les écrire. <x1/> dimensionne les données d’exemple préchargées (1000 par défaut — utilisez 25 pendant vos itérations). <x2/> / <x3/> génèrent une moitié seulement. <x4/> lance ensuite la suite de tests générée, en sautant les tests de volume en masse.",
+ "991dbc05e8": "liste les fichiers qu’il écrirait sans les écrire. <x1/> dimensionne les données d’exemple préchargées (1000 par défaut — utilisez 25 pendant vos itérations). <x2/> / <x3/> génèrent une moitié seulement. <x4/> démarre ensuite toute l’application, exécute tous les tests de bout en bout générés et l’arrête ; <x5/> fait de même sans le test de volume.",
  "6a121c0efc": "Voie B — le navigateur",
  "a515220a36": "Le générateur est lui-même livré comme une application. Lancez <x1/> à la racine du dépôt et ouvrez <x2/>. Il fait suivre à un projet six étapes : définir, découvrir, logique, générer, enrichir, déployer.",
  "a9d59b4991": "<g1>Connectez-vous.</g1> Le premier compte que vous inscrivez doit être promu administrateur : <x2/>.",

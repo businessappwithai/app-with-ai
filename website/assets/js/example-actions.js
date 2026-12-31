@@ -4,7 +4,8 @@
  * Download is a plain link and needs nothing here. "Generate manual" compiles
  * the model with the same vendored generator chapter 09 uses and opens the
  * manual.html it writes in a new tab. No manual logic lives on this site: the
- * page is whatever generateFromSource returned. The bundle is large, so it is
+ * page is whatever generateFromSource returned, with a Download as PDF button
+ * that loads the PDF maker this site carries (scripts/vendor-manual-pdf.ts). The bundle is large, so it is
  * imported on the first click, not on page load.
  */
 let generator = null;
@@ -33,7 +34,12 @@ document.querySelectorAll("[data-model-manual]").forEach((button) => {
         }),
       ]);
       const name = button.dataset.modelPath.split("/").pop().replace(/\.eml\.mmd$/, "");
-      const { files } = mod.generateFromSource({ source, name, sampleRecords: 0 });
+      const { files } = mod.generateFromSource({
+        source,
+        name,
+        sampleRecords: 0,
+        manualPdfUrl: new URL("../vendor/manual-pdf/index.js", import.meta.url).href,
+      });
       const manual = files["manual.html"];
       if (!manual) throw new Error("The generator wrote no manual for this model.");
       if (!win) throw new Error("Your browser blocked the new tab. Allow pop-ups for this site and try again.");

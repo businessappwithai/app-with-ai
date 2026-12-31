@@ -32,6 +32,9 @@ import { checkAndFix } from "../../guide/fixer.js";
 import { generateFromSource } from "./appwithai-wasm.js";
 import { createZip } from "./zip.js";
 
+/** What makes a manual's PDF in the page (scripts/vendor-manual-pdf.ts). */
+const MANUAL_PDF = new URL("../vendor/manual-pdf/index.js", import.meta.url).href;
+
 const BASE = new URL("wasm-app/run/", document.baseURI).pathname;
 const SW_URL = new URL("wasm-app/sw.js", document.baseURI).pathname;
 const SW_SCOPE = new URL("wasm-app/", document.baseURI).pathname;
@@ -349,6 +352,7 @@ function setModel(source, label) {
 
   $("download").disabled = true;
   $("download-stack").disabled = true;
+  $("download-manual").disabled = true;
   $("result").className = "result";
   $("result").innerHTML = "";
   $("diagnostics").hidden = true;
@@ -581,6 +585,7 @@ $("generate").addEventListener("click", () => {
         adminPassword: $("admin-password").value || "admin",
         adminName: ($("admin-email").value.split("@")[0] || "admin").trim(),
         pgliteUrl: state.pgliteUrl,
+        manualPdfUrl: MANUAL_PDF,
         sampleRecords: sampleRecords(),
         /* The seed is the application's name, so two readers who leave the
            field alone see the same records and can talk about row four. */
@@ -592,6 +597,7 @@ $("generate").addEventListener("click", () => {
       showResult(result);
       $("download").disabled = false;
       $("download-stack").disabled = false;
+      $("download-manual").disabled = false;
       setStep("step-generate", "done");
       setStep("step-run", "active");
       build.done(
@@ -753,6 +759,23 @@ $("download").addEventListener("click", () => {
   link.download = `${name}.sh`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/** The manual as a PDF. The module that makes one is about 4 MB, so it is loaded on the press. */
+$("download-manual").addEventListener("click", async () => {
+  const button = $("download-manual");
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Making the PDF…";
+  try {
+    const maker = await import(MANUAL_PDF);
+    await maker.downloadManual(state.files["manual.html"]);
+  } catch (error) {
+    fail(`The PDF could not be made: ${error.message}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
 });
 
 /* --------------------------------------------- the deployable application */

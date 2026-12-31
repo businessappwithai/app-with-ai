@@ -78,7 +78,7 @@
  "bcc9984a00": "Ejecútala",
  "92cb8d3eef": "Inicia sesión con el usuario administrador que el backend crea en el primer arranque: <x1/> y <x2/> en <x3/>, <x4/> / <x5/> por defecto.",
  "87c5413123": "Opciones útiles",
- "74d32538e3": "lista los archivos que escribiría sin escribirlos. <x1/> fija el tamaño de los datos de ejemplo (1000 por defecto; usa 25 mientras iteras). <x2/> / <x3/> generan una mitad. <x4/> ejecuta después la suite generada, omitiendo las pruebas de volumen con carga masiva.",
+ "991dbc05e8": "lista los archivos que escribiría sin escribirlos. <x1/> fija el tamaño de los datos de ejemplo (1000 por defecto; usa 25 mientras iteras). <x2/> / <x3/> generan una mitad. <x4/> arranca después toda la aplicación, ejecuta todas las pruebas de extremo a extremo generadas y la detiene de nuevo; <x5/> hace lo mismo sin la prueba de volumen.",
  "6a121c0efc": "Vía B: el navegador",
  "a515220a36": "El generador se entrega como una aplicación en sí. Ejecuta <x1/> en la raíz del repositorio y abre <x2/>. Guía un proyecto por seis pasos: definir, descubrir, lógica, generar, mejorar y desplegar.",
  "a9d59b4991": "<g1>Inicia sesión.</g1> La primera cuenta que registres debe promoverse a administrador: <x2/>.",

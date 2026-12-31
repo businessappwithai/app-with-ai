@@ -176,7 +176,7 @@ FIRST, before any other tool. When in doubt, invoke the skill.
 | **Any QA / testing request** (modelling tool, generated app, recent changes) | `qa-lifecycle-workflows` — **mandatory**; never `/qa` or `/qa-only` |
 | CRUD and reports on the generated app and the generated reporting platform | `qa-app-with-ai` — run with `qa-lifecycle-workflows` |
 | Code review / diff check | `/review` |
-| Visual polish | `/design-review` |
+| Visual polish | `design:design-critique` and `design:accessibility-review` (gstack removed `/design-review`) |
 | Ship / deploy / PR | `/ship` or `/land-and-deploy` |
 | Docs after shipping | `/document-release` |
 | Save progress | `/context-save` |
@@ -2199,6 +2199,30 @@ Two things make it correct rather than merely present:
   about the screen, which is the worse failure because it reads as
   authoritative. `manual/__tests__/screen-layout.test.ts` holds both, and was
   verified non-vacuous by removing the filter and watching it fail.
+
+### Two manuals, one page, and a PDF of either
+
+The manual written at generation (`manual.html`) and the one the running application writes on request
+(`GET /api/bus/manual`, the dashboard's **Open the manual**) are the same document. `manual/page.ts` is its one page:
+words, layout, styles and the few lines of script that search the contents. Two things only gather its data.
+
+| Piece | Where |
+|---|---|
+| The page, from plain data | `generator/src/manual/page.ts`, **byte copy** `templates/common/manual-page.ts` (edit the first, then `cp`). It imports nothing, because the browser bundle and the backend both carry it |
+| Data from the model | `manual/index.ts` |
+| Data from the running dictionary, for the reader's roles | `backend/src/modules/bus/manual.service.ts.hbs`: only what `CapabilityService` lets the caller read, in labels, never a table or column name |
+| The PDF | `templates/common/manual-pdf.ts` with `takumi-pdf` (MIT, React and HTML, a Rust engine: the 95-page CRM manual takes under a second) and `manual-fonts.ts`. The page's `@media print` is its layout |
+| Served | `GET /api/bus/manual.pdf`; **Download as PDF** on the page and on the dashboard. A phone is refused both |
+| On the website and in a tab | `website/assets/vendor/manual-pdf/`, committed, loaded when the button is pressed. `manualPdfUrl` tells the manual where it is; a manual with no such address prints itself instead |
+
+- **`bun run vendor:manual-pdf`** writes the fonts and the website's module; each script has `--check`, which CI runs. Do it after
+  changing `manual-pdf.ts`, a font or the version of `takumi-pdf`, which is pinned in two manifests.
+- **`generatedAt` stays a whole ISO instant in the file.** CI blanks those to compare two generations.
+- **takumi reads a subset of CSS.** A property it lacks is ignored with a line on the console; look at the PDF after changing
+  the print styles.
+
+Held by `manual/__tests__/manual-page.test.ts`, generated suite `37-manual` (each role is told about exactly what it may read) and
+a browser case in the generated `ui/application.test.ts`.
 
 ## The chat assistant's skills — `manual/skills.ts`
 

@@ -1,4 +1,8 @@
 {
+ "08f28c83cc": "Copy the prompt",
+ "7b25c22860": "Then bring the file back",
+ "36450ffa32": "Upload the <x1/> and press Generate, then Run. The first time PostgreSQL loads it takes a few seconds; after that it is instant.",
+ "11c401eb9d": "The browser run is a demo. The same page&rsquo;s <g1>Download the deployable app (.zip)</g1> gives you the production source of all four applications and one script that starts them, on Docker Desktop or any cloud server with Docker &mdash; <g2>what is in it and how to run it</g2>.",
  "7ddf56ff83": "Got a report instead of a file? Some models can only answer with a document. Copy its <x1/> block into the <g2>checker page</g2>, check it, and download it as a <x3/> from there.",
  "b5a913f81a": "<g1>See It Step by Step &rarr;</g1> <g2>Upload Your Model &amp; Run It &rarr;</g2> <g3>Check the file first &rarr;</g3> <g4>Read llms.txt yourself &rarr;</g4>",
  "cdfa4e39ed": "Not ready to write your own? <g1>Run the seventeen-entity CRM</g1> the guide builds &mdash; same page, one click, no file needed.",
@@ -172,9 +176,5 @@
  "68771cff4c": "Indexes accumulate for read performance until every write has to maintain all of them. Storage and write latency grow together, and nobody owns the trade-off.",
  "ea9e908f4a": "ORM used past its limits",
  "e4c71009e9": "A sophisticated ORM speeds development and, used carelessly, produces N+1 queries, hidden database behaviour, unoptimizable queries and performance problems that are hard to even locate.",
- "c752bd22a4": "APIs redesigned instead of hardened",
- "0de244a12b": "One failed request leads to a changed API contract, when the real requirement was a retry strategy, a timeout policy, an idempotency key, or a defined failure mode.",
- "deb19f5168": "Audit data in the wrong place",
- "0f751eff59": "Audit rows land in the operational store because it is convenient. The transactional database grows, queries get slower, and the cost of that convenience is paid every day afterwards.",
- "851fe4f584": "Knowledge that cannot be retrieved"
+ "c752bd22a4": "APIs redesigned instead of hardened"
 }

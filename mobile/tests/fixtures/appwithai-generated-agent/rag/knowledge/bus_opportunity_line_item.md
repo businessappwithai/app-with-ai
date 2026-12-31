@@ -17,7 +17,7 @@ Opened in the **Opportunity** window, on the **Opportunity Line Item** tab.
 - **Quantity**, Amount, required — How many. The line total is this number multiplied by the unit price, less discount. It is required. A decimal is allowed, for example days of professional services or a number of seats.
 - **Unit Price**, Amount, required — The price for one, before any discount on this line. Start from the product’s list price and change it only for what was agreed. It is required. Enter it in the currency of the deal; nothing copies it from the product for you.
 - **Discount Percent**, Amount — The discount applied to this line, as a percentage. Leave it empty when the customer pays the unit price in full. Enter a number such as 10 for ten percent.
-- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it. The screen works it out as you type and it is not stored, so use it to check the line before adjusting the deal's amount.
+- **Line Total**, Computed (read only), read only, Worked out on screen, not stored: Quantity × Unit Price × (100 - Discount Percent) ÷ 100, rounded to 2 decimal places. — Quantity times unit price, less the discount. Calculated — do not type into it. The screen works it out as you type and it is not stored, so use it to check the line before adjusting the deal's amount.
 
 ## Related records
 - Belongs to one Opportunity.

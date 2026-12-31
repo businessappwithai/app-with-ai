@@ -490,6 +490,7 @@
   "dashboard.deleteAllRecords": "删除所有记录",
   "dashboard.deletedRecordSAcrossTable": "已从 {tables} 个表中删除 {deleted} 条记录",
   "dashboard.deletesEveryBusinessRecordLeaves": "删除所有业务记录，应用本身保持不变。",
+  "dashboard.downloadTheManual": "下载 PDF",
   "dashboard.editAccessControls": "编辑访问控制",
   "dashboard.everyBusinessRecordDeletedSeeded": "所有业务记录都将被删除——包括初始数据和您添加的内容。模型、字典、规则和账户不受影响。此操作无法撤销。",
   "dashboard.everyKindRecordKeepsEvery": "{appname} 保存的每一类记录、其中的每个字段、它运行的流程和做出的决定——均出自生成本应用的同一模型。",

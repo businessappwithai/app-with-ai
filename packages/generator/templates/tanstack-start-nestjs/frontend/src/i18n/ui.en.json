@@ -484,6 +484,7 @@
   "dashboard.deleteAllRecords": "Delete all records",
   "dashboard.deletedRecordSAcrossTable": "Deleted {deleted} record(s) across {tables} table(s)",
   "dashboard.deletesEveryBusinessRecordLeaves": "Deletes every business record and leaves the application itself in place.",
+  "dashboard.downloadTheManual": "Download as PDF",
   "dashboard.editAccessControls": "Edit access controls",
   "dashboard.everyBusinessRecordDeletedSeeded": "Every business record is deleted — the seeded rows and anything you have added. The model, the dictionary, the rules and the accounts are untouched. This cannot be undone.",
   "dashboard.everyKindRecordKeepsEvery": "Every kind of record {appname} keeps, every field on it, the processes it runs and the decisions it makes — written from the same model this application was generated from.",

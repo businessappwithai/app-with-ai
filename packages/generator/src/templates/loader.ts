@@ -116,11 +116,17 @@ export class TemplateLoader {
      * This emits the **complete** literal, quotes included — `{{tsString x}}`,
      * never `'{{tsString x}}'` — so there is no way to use it and still own the
      * quoting. JSON.stringify does the escaping, which also settles backslashes
-     * and control characters; newlines are folded to spaces first because these
-     * are one-line descriptions and a literal newline is a syntax error.
+     * and control characters. A line break inside a paragraph is folded to a
+     * space; the blank line between two is kept, because help is written in
+     * paragraphs and the application shows them.
      */
     Handlebars.registerHelper("tsString", (value: unknown) =>
-      JSON.stringify(value == null ? "" : String(value).replace(/\r?\n/g, " "))
+      JSON.stringify(
+        String(value ?? "")
+          .split(/(?:[ \t]*\r?\n){2,}/)
+          .map((paragraph) => paragraph.replace(/\r?\n/g, " "))
+          .join("\n\n")
+      )
     );
 
     // ========================================================================
@@ -140,8 +146,9 @@ export class TemplateLoader {
     // default: coordinates, differences and balances are signed by nature. Without
     // this a Project Site at latitude -33.9 (half the world) was refused with
     // "Latitude must not be negative" and its create answered 400.
-    Handlebars.registerHelper("isSignedColumn", (name: unknown) =>
-      typeof name === "string" && SIGNED_COLUMN.test(name)
+    Handlebars.registerHelper(
+      "isSignedColumn",
+      (name: unknown) => typeof name === "string" && SIGNED_COLUMN.test(name)
     );
 
     // System columns added deterministically by the seed template for every entity —
@@ -149,10 +156,15 @@ export class TemplateLoader {
     // any LLM-declared versions in the main attributes loop, ensuring the
     // system fields block is always the sole, authoritative source.
     const TEMPLATE_SYSTEM_COLUMNS = new Set([
-      "is_active", "created_by", "created_at", "updated_by", "updated_at",
+      "is_active",
+      "created_by",
+      "created_at",
+      "updated_by",
+      "updated_at",
     ]);
-    Handlebars.registerHelper("isSystemColumn", (name: unknown) =>
-      typeof name === "string" && TEMPLATE_SYSTEM_COLUMNS.has(name)
+    Handlebars.registerHelper(
+      "isSystemColumn",
+      (name: unknown) => typeof name === "string" && TEMPLATE_SYSTEM_COLUMNS.has(name)
     );
 
     // ========================================================================

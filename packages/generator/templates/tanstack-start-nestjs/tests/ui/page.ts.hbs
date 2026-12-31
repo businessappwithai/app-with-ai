@@ -82,6 +82,11 @@ export class Page {
     await this.view.navigate(url);
   }
 
+  /** The window at another size: a phone is 390 wide. */
+  async size(width: number, height: number): Promise<void> {
+    await this.view.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  }
+
   /** Another person at the same screen: nothing of the last one's session is left. */
   async forget(): Promise<void> {
     await this.view.cdp("Network.clearBrowserCookies");

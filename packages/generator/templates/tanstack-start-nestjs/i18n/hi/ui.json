@@ -497,6 +497,7 @@
   "dashboard.deleteAllRecords": "सभी रिकॉर्ड हटाएँ",
   "dashboard.deletedRecordSAcrossTable": "{tables} तालिकाओं से {deleted} रिकॉर्ड हटाए गए",
   "dashboard.deletesEveryBusinessRecordLeaves": "हर व्यावसायिक रिकॉर्ड हटाता है, एप्लिकेशन जस का तस रहता है।",
+  "dashboard.downloadTheManual": "PDF डाउनलोड करें",
   "dashboard.editAccessControls": "पहुँच नियंत्रण संपादित करें",
   "dashboard.everyBusinessRecordDeletedSeeded": "हर व्यावसायिक रिकॉर्ड हट जाएगा — आरंभिक पंक्तियाँ और आपका जोड़ा हुआ सब। मॉडल, डिक्शनरी, नियम और खाते जस के तस रहेंगे। इसे पूर्ववत नहीं किया जा सकता।",
   "dashboard.everyKindRecordKeepsEvery": "{appname} जो हर तरह का रिकॉर्ड रखता है, उसका हर फ़ील्ड, उसकी प्रक्रियाएँ और उसके निर्णय — उसी मॉडल से लिखे गए जिससे यह एप्लिकेशन बना।",
