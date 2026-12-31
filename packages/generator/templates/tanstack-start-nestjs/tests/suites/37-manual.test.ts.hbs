@@ -17,9 +17,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
 import {
   entities,
-  type EntityMeta,
+  foreignKeyFields,
   harness,
   HttpClient,
+  lockedEntities,
   modelAllows,
   type RoleAccount,
   roleAccounts,
@@ -27,9 +28,11 @@ import {
 } from "../harness/index.ts";
 
 const roles = roleAccounts.filter((account) => !account.isAdmin);
-const idOf = (entity: EntityMeta) => `entity-${entity.tableName.replace(/^bus_/, "").replace(/_/g, "-")}`;
+/** Every record type of the model, the ones on a read-only tab included: they are read too. */
+const tables = [...entities.map((entity) => entity.route), ...lockedEntities.map((entity) => entity.route)];
+const readBy = (account: RoleAccount) => tables.filter((table) => modelAllows(account, table, "read"));
 const described = (html: string) => [...html.matchAll(/id="(entity-[^"]+)"/g)].map((match) => match[1] ?? "").sort();
-const expected = (list: EntityMeta[]) => list.map(idOf).sort();
+const expected = (list: string[]) => list.map((table) => `entity-${table.replace(/^bus_/, "").replace(/_/g, "-")}`).sort();
 
 async function signedIn(account: RoleAccount): Promise<HttpClient> {
   const client = await roleSession(account.email);
@@ -66,30 +69,33 @@ describe("the manual", () => {
   });
 
   it("describes every entity to the administrator", async () => {
-    expect(described(await manualFor(harness.client))).toEqual(expected(entities));
+    expect(described(await manualFor(harness.client))).toEqual(expected(tables));
   });
 
   it("is written in the words on the screens", async () => {
     const text = words(await manualFor(harness.client));
-    for (const entity of entities) expect(text).not.toContain(entity.tableName);
+    for (const table of tables) expect(text).not.toContain(table);
     expect(text).not.toMatch(/%%[a-z]/);
-    expect(text).not.toMatch(/\b[a-z]+_id\b/);
+    // The model's own reference columns, not anything ending in `_id`: a help text may well name
+    // `national_id` as one of the documents to choose from.
+    const codes = new Set(entities.flatMap((e) => foreignKeyFields(e).map((field) => field.name)));
+    const said = text.match(/\b[a-z][a-z0-9_]*_id\b/g) ?? [];
+    expect(said.filter((code) => codes.has(code))).toEqual([]);
   });
 
   for (const account of roles) {
     it(`describes to ${account.roleName} what that role may read, and nothing else`, async () => {
-      const readable = entities.filter((entity) => modelAllows(account, entity.route, "read"));
-      expect(described(await manualFor(await signedIn(account)))).toEqual(expected(readable));
+      expect(described(await manualFor(await signedIn(account)))).toEqual(expected(readBy(account)));
     });
   }
 
   it("is a PDF to download, and a shorter one for a role that reads less", async () => {
     const whole = await pdfFor(harness.client);
     const [fewest] = roles
-      .map((account) => ({ account, reads: entities.filter((e) => modelAllows(account, e.route, "read")).length }))
+      .map((account) => ({ account, reads: readBy(account).length }))
       .sort((a, b) => a.reads - b.reads);
     // Every role that reads everything gets the administrator's, less who may sign in.
-    if (fewest && fewest.reads < entities.length) {
+    if (fewest && fewest.reads < tables.length) {
       expect(await pdfFor(await signedIn(fewest.account))).toBeLessThan(whole);
     }
   });

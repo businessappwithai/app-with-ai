@@ -135,7 +135,9 @@ function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-background via-background to-muted/20 flex items-center justify-center p-4">
+    // Placed from the top, never centred: the seeded accounts arrive after the form is drawn, and a
+    // centred form jumped up as they did, so a press on Sign In at that moment landed on nothing.
+    <div className="relative min-h-screen bg-gradient-to-br from-background via-background to-muted/20 flex items-start justify-center px-4 pb-4 pt-20 sm:pt-[14vh]">
       {/* The theme is switchable before anyone has signed in. The choice is
           stored per browser rather than on the account, so there is nothing to
           wait for a session for — and the first screen of the application is a
