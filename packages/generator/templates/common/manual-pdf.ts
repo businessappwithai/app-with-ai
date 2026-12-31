@@ -17,8 +17,13 @@ const bytesOf = (base64: string): Uint8Array =>
 /** Read once, at the first PDF. */
 let fonts: Array<{ name: string; data: Uint8Array }> | undefined;
 
-const FOOTER = `<div style="display:flex;justify-content:space-between;width:100%;padding:0 18mm;font:11px Inter;color:#6b6b6b">
-<span>NAME</span><span><span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+/** The name and the page at the foot of every page but the cover. */
+function footer(name: string): string {
+  const words = name.replace(/[^\p{L}\p{N}\p{P}\p{S} ]/gu, " ").replace(/["\\<]/g, (one) => `\\${one.charCodeAt(0).toString(16)} `);
+  const style = "font: 11px Inter; color: #6b6b6b;";
+  return `@page { @bottom-left { content: "${words}"; ${style} } @bottom-right { content: counter(page) " of " counter(pages); ${style} } }
+@page :first { @bottom-left { content: none; } @bottom-right { content: none; } }`;
+}
 
 /** `html` is what `renderManualPage` returned. */
 export async function manualPdf(html: string): Promise<Uint8Array> {
@@ -26,6 +31,7 @@ export async function manualPdf(html: string): Promise<Uint8Array> {
   const name = html.match(/<h1>([\s\S]*?)<\/h1>/)?.[1] ?? "";
   const made = html.match(/<time datetime="([^"]+)"/)?.[1];
   const page = html
+    .replace("</style>", () => `${footer(plain(name))}</style>`)
     .replace(/<script>[\s\S]*?<\/script>/g, "")
     // A script does this on screen, in the reader's own language.
     .replace(/(<time [^>]*>)[^<]*/, (_, tag: string) =>
@@ -34,7 +40,6 @@ export async function manualPdf(html: string): Promise<Uint8Array> {
   return render(page, {
     size: "a4",
     fonts,
-    footer: FOOTER.replace("NAME", () => name),
     outline: true,
     // Headings, lists and tables marked as such, for a screen reader.
     tagged: true,

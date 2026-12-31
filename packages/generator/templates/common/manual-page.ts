@@ -126,12 +126,31 @@ const STYLES = `
   color-scheme: light dark;
   --bg: #fafafa; --surface: #ffffff; --muted: #f5f5f5; --border: #e5e5e5;
   --text: #1a1a1a; --soft: #6b6b6b; --accent: #0d6e6e;
+  --band: #0d6e6e; --ink: #0d6e6e; --tint: #e2f1f0; --warn: #9a4316; --warn-tint: #fcebe1;
 }
+/* One colour for each business area, the same in the contents, its records, processes and reports. */
+.h0 { --band: #0d6e6e; --ink: #0d6e6e; --tint: #e2f1f0; }
+.h1 { --band: #1f5fa8; --ink: #1f5fa8; --tint: #e4eef9; }
+.h2 { --band: #6b47a8; --ink: #6b47a8; --tint: #eee8f8; }
+.h3 { --band: #a9501f; --ink: #a9501f; --tint: #fcebe1; }
+.h4 { --band: #3b7336; --ink: #3b7336; --tint: #e6f2e4; }
+.h5 { --band: #a23a6e; --ink: #a23a6e; --tint: #f9e7f0; }
+.h6 { --band: #85640a; --ink: #85640a; --tint: #f8f0d8; }
+.h7 { --band: #4a5b73; --ink: #4a5b73; --tint: #e8edf3; }
 @media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #1a1a1a; --surface: #1f1f1f; --muted: #2e2e2e; --border: #333333;
     --text: #fafafa; --soft: #a3a3a3; --accent: #1ad0d5;
+    --ink: #1ad0d5; --tint: #133a3b; --warn: #f2ac82; --warn-tint: #472f21;
   }
+  .h0 { --ink: #1ad0d5; --tint: #133a3b; }
+  .h1 { --ink: #8bbaf0; --tint: #1b3049; }
+  .h2 { --ink: #bda6ec; --tint: #332a48; }
+  .h3 { --ink: #f2ac82; --tint: #472f21; }
+  .h4 { --ink: #98cf91; --tint: #25391f; }
+  .h5 { --ink: #ec9ac1; --tint: #44283a; }
+  .h6 { --ink: #dfc065; --tint: #3c3319; }
+  .h7 { --ink: #b0bed1; --tint: #2b3440; }
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; accent-color: var(--accent); }
@@ -140,35 +159,52 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.6 Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
 }
-a { color: var(--accent); text-underline-offset: 3px; }
+a { color: var(--ink); text-underline-offset: 3px; }
 a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 .page { display: grid; grid-template-columns: 18rem minmax(0, 1fr); grid-template-rows: auto 1fr; max-width: 78rem; margin: 0 auto; }
-.cover { grid-column: 2; padding: 56px 48px 0 56px; }
+.cover { grid-column: 2; margin: 32px 48px 0 56px; padding: 48px; border-radius: 16px; color: #ffffff;
+         background: linear-gradient(135deg, #083f45 0%, #0d6e6e 60%, #1f7f93 100%); }
+.cover p { max-width: 40rem; font-size: 18px; }
+.cover .stamp { color: #cfe6e6; }
+.counts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 28px 0 0; }
+.counts div { display: flex; flex-direction: column-reverse; }
+.counts dt { font-size: 14px; color: #cfe6e6; }
+.counts dd { margin: 0; font: 600 32px/1.2 Newsreader, Georgia, serif; font-variant-numeric: tabular-nums; }
 main { grid-column: 2; padding: 0 48px 96px 56px; min-width: 0; }
 main p, main dd, main ol, main ul { max-width: 44rem; text-wrap: pretty; }
 h1, h2, h3, h4 { font-family: Newsreader, Georgia, "Times New Roman", serif; font-weight: 600;
                  line-height: 1.2; text-wrap: balance; }
 h1 { font-size: 44px; margin: 0 0 12px; letter-spacing: -0.01em; }
-h2 { font-size: 34px; margin: 0 0 12px; }
-h3 { font-size: 26px; margin: 0 0 8px; }
-h4 { font-size: 22px; margin: 0 0 8px; }
+h2 { font-size: 34px; margin: 0 0 12px; color: var(--ink); }
+h3 { font-size: 26px; margin: 0 0 8px; color: var(--ink); }
+h4 { font-size: 24px; margin: 0 0 16px; padding: 14px 20px; border-radius: 10px; background: var(--tint); color: var(--ink); }
 h5, h6 { font-size: 16px; font-weight: 600; line-height: 1.4; margin: 28px 0 4px; }
-h6 { font-size: 15px; color: var(--accent); }
+h6 { font-size: 15px; color: var(--ink); }
 p { margin: 0 0 12px; }
 section, [id^="process-"], [id^="reports-"] { scroll-margin-top: 24px; }
 main > section { margin-top: 72px; }
-.area { margin-top: 48px; padding-top: 24px; border-top: 2px solid var(--text); }
-.entity { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
-.area > .area-help + .entity, .area > h3 + .entity { margin-top: 24px; }
-.stamp, .meta, .area-help, .section-help, .detail, .marks { color: var(--soft); }
+.area { margin-top: 64px; }
+.area-head { padding: 24px 28px; border-radius: 12px; background: var(--band); color: #ffffff; }
+.area-head h3 { margin: 0; font-size: 30px; color: #ffffff; }
+.area-head p { margin: 6px 0 0; }
+.entity { margin-top: 48px; }
+.area > .area-head + .entity { margin-top: 24px; }
+.stamp, .meta, .section-help, .detail, .marks { color: var(--soft); }
 .stamp, .marks, .meta { font-size: 14px; }
 .detail { font-size: 15px; }
 .section-help { margin-bottom: 8px; }
 .button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 0 18px;
           border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--bg);
           font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.cover .button { margin-top: 28px; border-color: #ffffff; background: #ffffff; color: #0a4f55; }
+.cover .button:focus-visible { outline-color: #ffffff; }
+.tag { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 9px; border-radius: 6px; background: var(--tint); color: var(--ink);
+       font-size: 13px; font-weight: 500; line-height: 1.6; }
+.tag.must { background: var(--warn-tint); color: var(--warn); }
+.tag.end { background: var(--band); color: #ffffff; }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 12px; }
 
 .bar { display: none; }
 .toc { grid-column: 1; grid-row: 1 / 3; position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
@@ -176,9 +212,9 @@ main > section { margin-top: 72px; }
 .toc ul { list-style: none; margin: 0 0 20px; padding: 0; max-width: none; }
 .toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
 .toc a:hover { background: var(--muted); }
-.toc a[aria-current] { background: var(--muted); color: var(--accent); font-weight: 600; }
+.toc a[aria-current] { background: var(--tint); color: var(--ink); font-weight: 600; }
 .toc .product { font-weight: 700; margin: 0 10px 12px; }
-.toc .group { margin: 0 10px 4px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.toc .group { margin: 0 10px 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .find { margin: 0 10px 20px; }
 .find label { display: block; margin-bottom: 4px; font-size: 14px; color: var(--soft); }
 .find input { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
@@ -188,7 +224,7 @@ main > section { margin-top: 72px; }
 html.js time { white-space: nowrap; }
 html:not(.js) .find, html:not(.js) .bar button { display: none; }
 
-.facts { margin: 20px 0; padding: 12px 16px; background: var(--muted); border-radius: 8px; }
+.facts { margin: 20px 0; padding: 12px 20px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; }
 .facts div { display: grid; grid-template-columns: 11rem 1fr; gap: 12px; padding: 4px 0; }
 .facts dt { color: var(--soft); }
 .facts dd, .fields dd { margin: 0; }
@@ -196,23 +232,29 @@ html:not(.js) .find, html:not(.js) .bar button { display: none; }
 .field { display: grid; grid-template-columns: 13rem 1fr; gap: 24px; padding: 14px 0;
          border-bottom: 1px solid var(--border); }
 .field dt { font-weight: 600; }
-.marks { display: block; font-weight: 400; }
+.field .named { color: var(--ink); }
+.marks { display: block; margin-top: 4px; font-weight: 400; }
 .field dd p { margin: 0 0 6px; }
 .field dd p:last-child { margin-bottom: 0; }
 code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 0.86em;
        background: var(--muted); border-radius: 4px; padding: 1px 4px; }
 table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-thead th { text-align: left; color: var(--soft); font-weight: 600; padding: 8px 16px 8px 0;
-           border-bottom: 1px solid var(--border); }
+thead th { text-align: left; background: var(--tint); color: var(--ink); font-weight: 600; padding: 9px 14px; }
 td ul.plain { margin: 0; }
-td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .titles { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; }
 .layout { margin-top: 28px; }
 .layout summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
 .layout .wide { overflow-x: auto; }
 .missing { color: var(--soft); font-style: italic; }
 ul.plain { margin: 4px 0 12px; padding-left: 20px; }
-.process, .board, .about-one { margin-top: 32px; }
+.process, .about-one { margin-top: 32px; }
+.board { margin-top: 16px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.board h3 { font-size: 21px; }
+.steps { list-style: none; margin: 12px 0; padding: 0; }
+.steps li { display: flex; gap: 12px; padding: 6px 0; }
+.steps .n { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--band); color: #ffffff;
+            font-size: 13px; font-weight: 600; line-height: 26px; text-align: center; }
 footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--border);
          color: var(--soft); font-size: 14px; }
 
@@ -229,7 +271,7 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--border
   .toc .product { display: none; }
   .toc a { padding: 10px; }
   .find input { min-height: 44px; font-size: 16px; }
-  .cover { padding: 28px 20px 0; }
+  .cover { margin: 16px 16px 0; padding: 28px 24px; }
   main { padding: 0 20px 64px; }
   section, [id^="process-"], [id^="reports-"] { scroll-margin-top: 76px; }
   main > section { margin-top: 56px; }
@@ -238,37 +280,47 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--border
   h1 { font-size: 34px; }
   h2 { font-size: 29px; }
   h3 { font-size: 24px; }
-  h4 { font-size: 21px; }
+  h4 { font-size: 21px; padding: 12px 16px; }
+  .area-head { padding: 20px; }
+  .area-head h3 { font-size: 25px; }
+  .counts { gap: 12px 28px; }
   .field, .facts div { grid-template-columns: 1fr; gap: 4px; }
   .titles { grid-template-columns: 1fr; gap: 6px; }
   .stack, .stack tbody, .stack tr, .stack td { display: block; }
   .stack thead { display: none; }
   .stack tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
-  .stack td { display: grid; grid-template-columns: 7.5rem 1fr; gap: 12px; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+  .stack td { display: grid; grid-template-columns: 8.75rem 1fr; gap: 12px; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
   .stack td::before { content: attr(data-head); color: var(--soft); }
 }
 
 .targetPageNumber { display: none; }
 @page { size: A4; margin: 20mm 18mm; }
+@page :first { margin: 0; }
 @media print {
   body { background: #ffffff; font-size: 13px; line-height: 1.5; }
   .page, .toc { display: block; }
   .bar, .find, .button, .layout { display: none; }
-  main, .cover { padding: 0; }
+  main { padding: 0; }
   main p, main dd, main ol, main ul { max-width: none; }
-  .cover { padding-top: 60mm; }
-  h1 { font-size: 40px; }
+  .cover { margin: 0; padding: 78mm 22mm 0; width: 210mm; height: 297mm; border-radius: 0; break-after: page; }
+  .cover p { font-size: 17px; }
+  h1 { font-size: 52px; }
   h2 { font-size: 27px; }
   h3 { font-size: 22px; }
-  h4 { font-size: 19px; }
+  h4 { font-size: 21px; padding: 10px 16px; }
+  .area-head { padding: 18px 22px; }
+  .area-head h3 { font-size: 26px; }
+  .tag { font-size: 11px; padding: 0 7px; }
+  .steps .n { width: 20px; height: 20px; border-radius: 10px; font-size: 11px; line-height: 20px; }
+  .board { break-inside: avoid; }
   h5, h6 { font-size: 13px; margin-top: 20px; }
   h1, h2, h3, h4, h5, h6, thead { break-after: avoid; }
   .field, .facts, tr, li { break-inside: avoid; }
   .field { grid-template-columns: 11rem 1fr; padding: 8px 0; }
   .stamp, .marks, .meta, .detail, table, .toc .group, footer { font-size: 12px; }
   a { color: inherit; text-decoration: none; }
-  .toc { position: static; height: auto; padding: 0; border: 0; font-size: 13px; break-before: page; break-after: page; }
-  .toc .product { margin: 0 0 12px; font: 600 27px/1.2 Newsreader, Georgia, serif; }
+  .toc { position: static; height: auto; padding: 0; border: 0; font-size: 13px; break-after: page; }
+  .toc .product { margin: 0 0 12px; color: var(--ink); font: 600 27px/1.2 Newsreader, Georgia, serif; }
   .toc .group { margin: 12px 0 2px; }
   .toc ul { margin: 0 0 8px; }
   .toc a { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--border); border-radius: 0; }
@@ -276,12 +328,15 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--border
   main > section { margin-top: 0; break-before: page; }
   #overview { break-before: auto; }
   #working, #signing-in, #pending, #concurrent-edits, #entities, #processes, #how-it-was-built { break-before: auto; margin-top: 40px; }
-  .area { padding-top: 0; border-top: 0; }
-  .entity { break-before: page; margin-top: 0; padding-top: 0; border-top: 0; }
-  .area > h3 + .entity, .area > .area-help + .entity { break-before: auto; margin-top: 20px; }
+  .area { margin-top: 0; }
+  .entity { break-before: page; margin-top: 0; }
+  .area > .area-head + .entity { break-before: auto; margin-top: 20px; }
   footer { margin-top: 32px; }
 }
 `;
+
+/** How many `.h…` colours there are; a model with more areas goes round again. */
+const HUES = 8;
 
 /**
  * Search the contents by the name of a record type or of a field on it, mark the section on
@@ -414,16 +469,20 @@ ${rows
 </table>`;
 }
 
+const tag = (words: string, kind = ""): string =>
+  `<span class="tag${kind ? ` ${kind}` : ""}">${esc(words)}</span>`;
+
 function fieldEntry(field: ManualField): string {
   const detail: string[] = [];
-  if (field.choices?.length) detail.push(`Choices: ${field.choices.map(esc).join(", ")}.`);
   if (field.chosenFrom) detail.push(`Chosen from ${anchor(field.chosenFrom)} records.`);
   for (const note of field.notes ?? []) detail.push(esc(note));
   return `<div class="field">
-<dt>${esc(field.label)} <span class="marks">${[field.control, ...(field.marks ?? [])].map(esc).join(" &middot; ")}</span></dt>
+<dt>${esc(field.label)} <span class="marks">${[field.control, ...(field.marks ?? [])].map((mark) => tag(mark, mark === "Required" ? "must" : "")).join(" ")}</span></dt>
 <dd>${field.help ? prose(field.help) : '<p class="missing">No help was written for this field.</p>'}${
-    detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""
-  }</dd>
+    field.choices?.length
+      ? `<p class="choices">${field.choices.map((choice) => tag(choice)).join(" ")}</p>`
+      : ""
+  }${detail.length ? `<p class="detail">${detail.join(" ")}</p>` : ""}</dd>
 </div>`;
 }
 
@@ -449,15 +508,21 @@ ${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).j
 function lifecycleOf(entity: ManualEntity): string {
   const flow = entity.lifecycle;
   if (!flow || flow.moves.length === 0) return "";
+  const states = [
+    ...new Set([flow.first ?? "", ...flow.moves.flatMap((move) => [move.from, move.to])]),
+  ].filter(Boolean);
+  const path = [...states.filter((state) => !flow.last.includes(state)), ...flow.last];
+  const state = (name: string): string => tag(name, flow.last.includes(name) ? "end" : "");
   const starts = flow.first ? `A record starts at <b>${esc(flow.first)}</b>` : "";
   const ends = flow.last.length
     ? `${starts ? " and finishes" : "A record finishes"} at ${flow.last.map((state) => `<b>${esc(state)}</b>`).join(" or ")}`
     : "";
   return `<h5>The statuses it goes through</h5>
+<div class="path">${path.map(state).join(" ")}</div>
 <p>${starts}${ends}${starts || ends ? ". " : ""}Each button is named after the status it moves the record to, and there are no other moves:</p>
 ${table(
   ["When it is", "Button to press", "Who may press it"],
-  flow.moves.map((move) => [move.from, move.to, move.by].map(esc))
+  flow.moves.map((move) => [state(move.from), state(move.to), esc(move.by)])
 )}`;
 }
 
@@ -609,11 +674,19 @@ export function renderManualPage(page: ManualPage): string {
     text: entity.name,
   });
 
+  /** The colour of the area a record type belongs to; chapters about no area take the first. */
+  const hues = new Map(
+    page.areas.flatMap((area, i) =>
+      area.entities.map((entity) => [`entity-${entity.id}`, `h${i % HUES}`])
+    )
+  );
+  const hueOf = (to?: string): string => hues.get(to ?? "") ?? "h0";
+
   const tocEntry = (link: ManualLink): string =>
     `<li><a href="#${esc(link.to)}">${esc(link.text)}<span class="targetPageNumber"></span></a></li>`;
-  const tocList = (heading: string, links: ManualLink[]): string =>
+  const tocList = (heading: string, links: ManualLink[], hue = "h0"): string =>
     links.length
-      ? `<p class="group">${esc(heading)}</p>\n<ul>\n${links.map(tocEntry).join("\n")}\n</ul>`
+      ? `<p class="group ${hue}">${esc(heading)}</p>\n<ul class="${hue}">\n${links.map(tocEntry).join("\n")}\n</ul>`
       : "";
   const contents = `<nav class="toc" id="contents" aria-label="Contents">
 <p class="product">Contents</p>
@@ -627,7 +700,7 @@ ${[
     { to: "pending", text: "Sending a record, and Pending" },
     { to: "concurrent-edits", text: "Two people, one record" },
   ]),
-  ...page.areas.map((area) => tocList(area.name, area.entities.map(linkTo))),
+  ...page.areas.map((area, i) => tocList(area.name, area.entities.map(linkTo), `h${i % HUES}`)),
   tocList("Reference", [
     ...(rules.length ? [{ to: "rules", text: "Business rules" }] : []),
     ...(page.processes.length ? [{ to: "processes", text: "Processes" }] : []),
@@ -638,6 +711,16 @@ ${[
   .filter(Boolean)
   .join("\n")}
 </nav>`;
+
+  const counts = (
+    [
+      ["Kinds of record", entities.length],
+      ["Business areas", page.areas.length],
+      ["Rules", rules.length],
+      ["Processes", page.processes.length],
+      ["Reports", page.reports.length],
+    ] as Array<[string, number]>
+  ).filter(([, many]) => many > 0);
 
   const reportEntry = (report: ManualPage["reports"][number]): string =>
     `<div class="field"><dt>${esc(report.title)}</dt><dd>${report.help ? prose(report.help) : ""}</dd></div>`;
@@ -668,6 +751,9 @@ ${[
 <h1>${esc(page.name)}</h1>
 <p>${esc(page.description)}</p>
 <div class="stamp">Manual for version ${esc(page.version)} &middot; <time datetime="${esc(page.generatedAt)}">${esc(page.generatedAt)}</time></div>
+<dl class="counts">
+${counts.map(([what, many]) => `<div><dt>${what}</dt><dd>${many}</dd></div>`).join("\n")}
+</dl>
 ${
   page.pdf
     ? `<a class="button" href="${esc(page.pdf)}" download>Download as PDF</a>`
@@ -684,7 +770,7 @@ ${prose(page.about || page.description)}
 ${page.areas
   .map(
     (area) =>
-      `<div class="field"><dt>${esc(area.name)}</dt><dd>${area.help ? prose(area.help) : ""}<p class="detail">${area.entities.map((entity) => anchor(linkTo(entity))).join(", ")}</p></dd></div>`
+      `<div class="field ${hueOf(`entity-${area.entities[0]?.id}`)}"><dt class="named">${esc(area.name)}</dt><dd>${area.help ? prose(area.help) : ""}<p class="detail">${area.entities.map((entity) => anchor(linkTo(entity))).join(", ")}</p></dd></div>`
   )
   .join("\n")}
 </dl>
@@ -756,11 +842,11 @@ ${table(
 
 ${page.areas
   .map(
-    (area, i) => `<section id="area-${i + 1}" class="area">
-<h3>${esc(area.name)}</h3>
-${area.help ? `<p class="area-help">${esc(area.help)}</p>\n` : ""}${area.entities
-      .map((entity) => entitySection(entity, about(`entity-${entity.id}`).length))
-      .join("\n\n")}
+    (area, i) => `<section id="area-${i + 1}" class="area h${i % HUES}">
+<div class="area-head"><h3>${esc(area.name)}</h3>${area.help ? `\n<p>${esc(area.help)}</p>` : ""}</div>
+${area.entities
+  .map((entity) => entitySection(entity, about(`entity-${entity.id}`).length))
+  .join("\n\n")}
 </section>`
   )
   .join("\n\n")}
@@ -782,12 +868,12 @@ ${
 <p>A process works on more than one record. Its steps run in order and stop at the first that fails.</p>
 ${page.processes
   .map(
-    (process) => `<div id="process-${esc(process.id)}" class="process">
+    (process) => `<div id="process-${esc(process.id)}" class="process ${hueOf(process.on.to)}">
 <h3>${esc(process.name)}</h3>
 <p class="meta">On ${anchor(process.on)}${process.when ? `, ${esc(process.when)}` : ""}.</p>
 ${
   process.steps.length
-    ? `<ol>\n${process.steps.map((step) => `<li>${esc(step.label)}${step.type ? ` <span class="meta">${esc(step.type)}</span>` : ""}</li>`).join("\n")}\n</ol>`
+    ? `<ol class="steps">\n${process.steps.map((step, i) => `<li><span class="n">${i + 1}</span><span>${esc(step.label)}${step.type ? ` ${tag(step.type)}` : ""}</span></li>`).join("\n")}\n</ol>`
     : ""
 }
 </div>`
@@ -813,7 +899,7 @@ ${board.role ? `<p class="meta">For ${esc(board.role)}</p>\n` : ""}${board.help 
   .join("\n")}
 ${reportGroups
   .map(
-    (group) => `<div id="reports-${esc(group.id)}" class="about-one">
+    (group) => `<div id="reports-${esc(group.id)}" class="about-one ${hueOf(`entity-${group.id}`)}">
 <h3>${group.id === "other" ? esc(group.name) : `Reports about ${esc(group.name)}`}</h3>
 <dl class="fields">
 ${group.list.map(reportEntry).join("\n")}

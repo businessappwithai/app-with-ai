@@ -2217,6 +2217,8 @@ words, layout, styles and the few lines of script that search the contents. Two 
 
 - **`bun run vendor:manual-pdf`** writes the fonts and the website's module; each script has `--check`, which CI runs. Do it after
   changing `manual-pdf.ts`, a font or the version of `takumi-pdf`, which is pinned in two manifests.
+- **Each business area has one of eight colours** (`.h0` to `.h7` in the page), used for its records, processes and reports in
+  the contents, on the page and in the PDF. The test holds each to 4.5:1 for its words, light and dark.
 - **`generatedAt` stays a whole ISO instant in the file.** CI blanks those to compare two generations.
 - **takumi reads a subset of CSS.** A property it lacks is ignored with a line on the console; look at the PDF after changing
   the print styles.

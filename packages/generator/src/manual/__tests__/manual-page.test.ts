@@ -54,6 +54,37 @@ describe("the manual's page", () => {
     }
   });
 
+  it("gives each business area a colour its words can be read in, light and dark", () => {
+    const channel = (value: number) =>
+      value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    const light = (hex: string) =>
+      [1, 3, 5].reduce(
+        (sum, at, i) =>
+          sum +
+          channel(Number.parseInt(hex.slice(at, at + 2), 16) / 255) *
+            ([0.2126, 0.7152, 0.0722][i] ?? 0),
+        0
+      );
+    const contrast = (a: string, b: string) => {
+      const [dim = 0, bright = 0] = [light(a), light(b)].sort((x, y) => x - y);
+      return (bright + 0.05) / (dim + 0.05);
+    };
+    const rules = [...page.matchAll(/^\s*\.h\d \{ (.*) \}$/gm)].map((match) =>
+      Object.fromEntries(
+        [...(match[1] ?? "").matchAll(/--(\w+): (#\w{6})/g)].map((one) => [one[1], one[2] ?? ""])
+      )
+    );
+    expect(rules).toHaveLength(16);
+    for (const { band, ink = "", tint = "" } of rules) {
+      expect(contrast(ink, tint), `${ink} on ${tint}`).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(ink, band ? "#fafafa" : "#1a1a1a"),
+        `${ink} on the page`
+      ).toBeGreaterThanOrEqual(4.5);
+      if (band) expect(contrast("#ffffff", band), `white on ${band}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("needs nothing from outside itself", () => {
     expect(page).not.toMatch(/<(link|img)\b|<script[^>]+src=|@import|url\(/);
   });
