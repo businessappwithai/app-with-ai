@@ -187,14 +187,14 @@ function LoginPage() {
                 {t('login.emailAddress')}
               </Label>
               <div className="relative">
-                <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Mail className="pointer-events-none absolute start-3 z-10 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="ps-10 bg-background/80 backdrop-blur-sm border-border/60"
+                  className="ps-10 bg-background/80 border-border/60"
                   disabled={isPending || !ready}
                   autoComplete="email"
                   required
@@ -208,14 +208,14 @@ function LoginPage() {
                 {t('common.password')}
               </Label>
               <div className="relative">
-                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Lock className="pointer-events-none absolute start-3 z-10 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="password"
                   type="password"
                   placeholder={BULLET.repeat(8)}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="ps-10 bg-background/80 backdrop-blur-sm border-border/60"
+                  className="ps-10 bg-background/80 border-border/60"
                   disabled={isPending || !ready}
                   autoComplete="current-password"
                   required
