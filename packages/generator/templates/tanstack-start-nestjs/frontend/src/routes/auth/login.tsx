@@ -125,7 +125,12 @@ function LoginPage() {
       // change. A hard window.location.href navigation triggers Vite's dep
       // optimizer mid-load in development, which races with auth loading and
       // leaves the dashboard stuck on the spinner until the user presses Ctrl+R.
-      await refreshSession();
+      if (!(await refreshSession())) {
+        // Signed in, but the session cannot be read: said, or "Signing in..." would stay for good.
+        setError(t('common.unexpectedError'));
+        setIsPending(false);
+        return;
+      }
       setSignedIn(true);
     } catch (err: any) {
       const errorMessage = err?.message || t('common.unexpectedError');

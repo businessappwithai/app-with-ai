@@ -33,7 +33,8 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   signup: (email: string, password: string, name: string) => Promise<void>;
-  refreshSession: () => Promise<void>;
+  /** Who is signed in now; null when nobody is, or when it could not be found out. */
+  refreshSession: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
    * person who had just signed in back to the sign-in page. Only the first read,
    * made while the page is still hydrating, is non-urgent (see the mount effect).
    */
-  const refreshSession = async (urgent = true) => {
+  const refreshSession = async (urgent = true): Promise<User | null> => {
     try {
       // A read that failed (rate limited, backend restarting) says nothing about whether the
       // person is signed in. Only an answer of "no session" may end the one they have — and
@@ -68,15 +69,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
         await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
         ({ data, error } = await getSession());
       }
-      if (error && data == null && userRef.current) return;
+      if (error && data == null && userRef.current) return userRef.current;
       // Typed as User rather than unknown: `unknown ?? null` widens to
       // `{} | null`, which does not assign to `User | null`.
       const next = (data as { user?: User } | null)?.user ?? null;
       userRef.current = next;
       if (urgent) setUser(next);
       else startTransition(() => setUser(next));
+      return next;
     } catch (error) {
       log.error("Failed to refresh session", error);
+      return userRef.current;
     }
   };
 

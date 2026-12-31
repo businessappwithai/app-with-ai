@@ -45,6 +45,10 @@ const expected = (status: number, url: string) => status === 503 && new URL(url)
 export class Page {
   /** What went wrong behind the screen since `watched` last read it. */
   private problems: string[] = [];
+  /** What this page asked for and has not had yet, and what never came: said when a wait runs out. */
+  private readonly asked = new Map<string, { what: string; at: number }>();
+  private lost: string[] = [];
+  private document = "";
   private readonly view: Bun.WebView;
 
   private constructor() {
@@ -59,6 +63,32 @@ export class Page {
     page.view.addEventListener<{ response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
       const { status, url } = data.response;
       if (status >= 500 && !expected(status, url)) page.problems.push(`${status} from ${new URL(url).pathname}`);
+    });
+    page.view.addEventListener<{
+      requestId: string;
+      loaderId: string;
+      type?: string;
+      request: { method: string; url: string };
+    }>(
+      "Network.requestWillBeSent",
+      ({ data }) => {
+        if (data.type === "Document") {
+          page.asked.clear();
+          page.lost = [];
+          page.document = data.loaderId;
+        }
+        // The page being left may still ask for something; nobody waits for that.
+        if (data.loaderId !== page.document) return;
+        page.asked.set(data.requestId, { what: `${data.request.method} ${data.request.url.slice(0, 200)}`, at: Date.now() });
+      }
+    );
+    page.view.addEventListener<{ requestId: string }>("Network.loadingFinished", ({ data }) => {
+      page.asked.delete(data.requestId);
+    });
+    page.view.addEventListener<{ requestId: string; errorText: string }>("Network.loadingFailed", ({ data }) => {
+      const request = page.asked.get(data.requestId);
+      if (request) page.lost.push(`${request.what} (${data.errorText})`);
+      page.asked.delete(data.requestId);
     });
     page.view.addEventListener<{ exceptionDetails: { text: string; exception?: { description?: string } } }>(
       "Runtime.exceptionThrown",
@@ -116,10 +146,21 @@ export class Page {
       if (Date.now() > deadline) {
         const path = await this.evaluate<string>("location.pathname + location.search");
         const text = await this.evaluate<string>("(document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 400)");
-        throw new Error(`waited ${patience / 1000}s for ${what}, at ${path}, which shows: ${text}`);
+        throw new Error(
+          `waited ${patience / 1000}s for ${what}, at ${path}. ${await this.state()} It shows: ${text || "no words"}`
+        );
       }
       await sleep(50);
     }
+  }
+
+  /** Why a page may be standing still, in one line. */
+  private async state(): Promise<string> {
+    const page = await this.evaluate<string>(
+      `'The document is ' + document.readyState + ', its script ' + (Object.keys(document).some((key) => key.startsWith('__reactContainer')) ? 'runs' : 'never started') + (document.querySelector('.animate-spin') ? ', a spinner is on it' : '')`
+    );
+    const waiting = [...this.asked.values()].map(({ what, at }) => `${what} for ${Math.round((Date.now() - at) / 1000)}s`);
+    return `${page}. Unanswered: ${waiting.join(", ") || "nothing"}. Failed: ${this.lost.join(", ") || "nothing"}.`;
   }
 
   /** Is it on the page and drawn? */
