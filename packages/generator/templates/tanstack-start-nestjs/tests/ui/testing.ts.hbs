@@ -2,19 +2,43 @@
  * One browser page for a file of tests, and the rule every one of them keeps: nothing may
  * break behind the screen while it runs.
  *
+ * A page the browser stopped answering for fails the test that met it. The next test gets another
+ * one: with the same page, every test after it would fail for a reason of somebody else's.
+ *
  * Generated: {{now}}
  * Project: {{project.name}}
  */
 
 import { config } from "../harness/config.ts";
 import { harness } from "../harness/index.ts";
-import { afterAll, beforeAll, expect, it } from "../harness/testing.ts";
+import { afterAll, beforeAll, expect, it, sleep } from "../harness/testing.ts";
 import { Page } from "./page.ts";
 
 /** A page has more to wait for than a request. */
 export const UI_TIMEOUT_MS = Math.max(config.suiteTimeoutMs, 300_000);
 
 let open: Page | null = null;
+let prepare: ((page: Page) => Promise<void>) | undefined;
+
+/** None starts before the old one is gone, which takes a moment. */
+async function started(): Promise<Page> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await Page.open();
+    } catch (error) {
+      if (attempt >= 20) throw error;
+      await sleep(100);
+    }
+  }
+}
+
+/** A browser started anew: one that no longer answers may not take a new page either. */
+async function openAgain(): Promise<void> {
+  Bun.WebView.closeAll();
+  open = await started();
+  await prepare?.(open);
+}
+
 export const page = (): Page => {
   if (!open) throw new Error("no page is open: call withPage() in the describe");
   return open;
@@ -24,6 +48,7 @@ export const page = (): Page => {
 export function withPage(before?: (page: Page) => Promise<void>): void {
   beforeAll(async () => {
     await harness.setup();
+    prepare = before;
     open = await Page.open();
     await before?.(open);
   }, UI_TIMEOUT_MS);
@@ -35,6 +60,7 @@ export function withPage(before?: (page: Page) => Promise<void>): void {
 }
 
 const run = (name: string, test: (page: Page) => Promise<void>) => async () => {
+  if (page().dead) await openAgain();
   const at = page();
   at.watched();
   try {

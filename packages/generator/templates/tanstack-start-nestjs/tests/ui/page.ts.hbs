@@ -2,7 +2,8 @@
  * A browser page for `bun test`: Chromium driven by `Bun.WebView`, with nothing installed.
  *
  * Every wait is a condition, looked at until it holds: a page that is slower on a busy machine
- * takes longer, and does not fail. What a person must never see is collected while the test
+ * takes longer, and does not fail. The browser itself is given a limit as well: a question it never
+ * answers would hold the test for as long as the whole file may take. What a person must never see is collected while the test
  * works: an error thrown in the page, and an answer of 500 or more from the server.
  *
  * Generated: {{now}}
@@ -36,6 +37,12 @@ const backend = {
   argv: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-component-update"],
 };
 
+/** A browser started for the first time on a machine is read from the disk, which can take a while. */
+const START_MS = Math.max(PATIENCE_MS, 60_000);
+
+/** How long a picture may take. It is only made of a test that has failed already. */
+const PICTURE_MS = 10_000;
+
 const js = (value: unknown) => JSON.stringify(value);
 export const byTestId = (id: string) => `[data-testid="${id}"]`;
 
@@ -48,7 +55,12 @@ export class Page {
   /** What this page asked for and has not had yet, and what never came: said when a wait runs out. */
   private readonly asked = new Map<string, { what: string; at: number }>();
   private lost: string[] = [];
+  /** The last few changes it sent and how they were answered, whichever document sent them. */
+  private readonly sent = new Map<string, string>();
   private document = "";
+  private address = "about:blank";
+  /** The browser left a question unanswered, or is gone: nothing more can be asked of this page. */
+  private lostTouch = false;
   private readonly view: Bun.WebView;
 
   private constructor() {
@@ -57,11 +69,13 @@ export class Page {
 
   static async open(): Promise<Page> {
     const page = new Page();
-    await page.view.navigate("about:blank");
-    await page.view.cdp("Network.enable");
-    await page.view.cdp("Runtime.enable");
-    page.view.addEventListener<{ response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
+    await page.answer("opening the browser", () => page.view.navigate("about:blank"), START_MS);
+    await page.cdp("Network.enable");
+    await page.cdp("Runtime.enable");
+    page.view.addEventListener<{ requestId: string; response: { status: number; url: string } }>("Network.responseReceived", ({ data }) => {
       const { status, url } = data.response;
+      const change = page.sent.get(data.requestId);
+      if (change) page.sent.set(data.requestId, `${change} (${status})`);
       if (status >= 500 && !expected(status, url)) page.problems.push(`${status} from ${new URL(url).pathname}`);
     });
     page.view.addEventListener<{
@@ -76,6 +90,10 @@ export class Page {
           page.asked.clear();
           page.lost = [];
           page.document = data.loaderId;
+        }
+        if (data.request.method !== "GET") {
+          page.sent.set(data.requestId, `${data.request.method} ${new URL(data.request.url).pathname}`);
+          for (const old of [...page.sent.keys()].slice(0, -3)) page.sent.delete(old);
         }
         // The page being left may still ask for something; nobody waits for that.
         if (data.loaderId !== page.document) return;
@@ -101,6 +119,37 @@ export class Page {
     this.view.close();
   }
 
+  /** Whether the browser stopped answering, so that the next test needs another page. */
+  get dead(): boolean {
+    return this.lostTouch;
+  }
+
+  /**
+   * Ask the browser for something, and wait for the answer no longer than this. It takes one
+   * question at a time, so a page that left one unanswered cannot be asked another.
+   */
+  private async answer<T>(what: string, ask: () => Promise<T>, patience = PATIENCE_MS): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        this.lostTouch = true;
+        reject(new Error(`the browser gave no answer in ${patience / 1000}s to: ${what}, at ${this.address}. ${this.traffic()}`));
+      }, patience);
+    });
+    try {
+      return await Promise.race([ask(), late]);
+    } catch (error) {
+      if (/WebView (is )?closed|Chrome (process|connection)/.test(String(error))) this.lostTouch = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private cdp(method: string, params?: Record<string, unknown>): Promise<unknown> {
+    return this.answer(method, () => this.view.cdp(method, params));
+  }
+
   /** The problems seen so far, and start again. */
   watched(): string[] {
     const seen = this.problems;
@@ -109,26 +158,27 @@ export class Page {
   }
 
   async goto(url: string): Promise<void> {
-    await this.view.navigate(url);
+    this.address = url;
+    await this.answer("opening the page", () => this.view.navigate(url));
   }
 
   /** The window at another size: a phone is 390 wide. */
   async size(width: number, height: number): Promise<void> {
-    await this.view.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await this.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   }
 
   /** Another person at the same screen: nothing of the last one's session is left. */
   async forget(): Promise<void> {
-    await this.view.cdp("Network.clearBrowserCookies");
+    await this.cdp("Network.clearBrowserCookies");
   }
 
   /** Evaluate an expression in the page. A page being replaced under it is asked again. */
-  async evaluate<T>(expression: string): Promise<T> {
+  async evaluate<T>(expression: string, what = expression.slice(0, 200)): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.view.evaluate<T>(expression);
+        return await this.answer(what, () => this.view.evaluate<T>(expression));
       } catch (error) {
-        if (attempt >= 20) throw error;
+        if (this.lostTouch || attempt >= 20) throw error;
         await sleep(100);
       }
     }
@@ -140,27 +190,40 @@ export class Page {
     for (;;) {
       // An element says "it is there"; it cannot be carried out of the page itself.
       const value = await this.evaluate<T>(
-        `(async () => { const value = await (${expression}); return value instanceof Node ? true : value; })()`
+        `(async () => { const value = await (${expression}); return value instanceof Node ? true : value; })()`,
+        `is there ${what}?`
       );
       if (value) return value;
-      if (Date.now() > deadline) {
-        const path = await this.evaluate<string>("location.pathname + location.search");
-        const text = await this.evaluate<string>("(document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 400)");
-        throw new Error(
-          `waited ${patience / 1000}s for ${what}, at ${path}. ${await this.state()} It shows: ${text || "no words"}`
-        );
-      }
+      if (Date.now() > deadline) throw new Error(`waited ${patience / 1000}s for ${what}, at ${await this.standing()}`);
       await sleep(50);
     }
   }
 
-  /** Why a page may be standing still, in one line. */
-  private async state(): Promise<string> {
+  /** Where the page is and why it may be standing still: what a person looking at it would say. */
+  private async standing(): Promise<string> {
+    if (this.lostTouch) return `${this.address}. ${this.traffic()}`;
     const page = await this.evaluate<string>(
-      `'The document is ' + document.readyState + ', its script ' + (Object.keys(document).some((key) => key.startsWith('__reactContainer')) ? 'runs' : 'never started') + (document.querySelector('.animate-spin') ? ', a spinner is on it' : '')`
+      `(() => {
+        const said = (selector, most) => [...document.querySelectorAll(selector)]
+          .map((node) => (node.innerText ?? '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(0, most);
+        const script = Object.keys(document).some((key) => key.startsWith('__reactContainer')) ? 'runs' : 'never started';
+        return location.pathname + location.search
+          + '. The document is ' + document.readyState + ', opened ' + Math.round(performance.now() / 1000) + 's ago, its script ' + script
+          + (document.querySelector('.animate-spin') ? ', a spinner is on it' : '')
+          + '. Open over it: ' + (said('[role="dialog"], [role="alertdialog"]', 200) || 'nothing')
+          + '. Messages: ' + (said('[data-sonner-toast], [role="alert"]', 300) || 'none')
+          // The menu beside every page is long and always the same: the page itself is in <main>.
+          + '. It shows: ' + (said('main', 600) || said('body', 600) || 'no words');
+      })()`,
+      "what the page shows"
     );
+    return `${page}. ${this.traffic()}`;
+  }
+
+  /** What the page sent and what it still waits for. Known here: the page is not asked. */
+  private traffic(): string {
     const waiting = [...this.asked.values()].map(({ what, at }) => `${what} for ${Math.round((Date.now() - at) / 1000)}s`);
-    return `${page}. Unanswered: ${waiting.join(", ") || "nothing"}. Failed: ${this.lost.join(", ") || "nothing"}.`;
+    return `Last sent: ${[...this.sent.values()].join(", ") || "nothing"}. Unanswered: ${waiting.join(", ") || "nothing"}. Failed: ${this.lost.join(", ") || "nothing"}.`;
   }
 
   /** Is it on the page and drawn? */
@@ -191,22 +254,43 @@ export class Page {
       `${selector} to be there and enabled`,
       `(() => { const at = document.querySelector(${js(selector)}); return at && !at.disabled && at.getClientRects().length; })()`
     );
-    await this.view.scrollTo(selector);
-    await this.view.click(selector, { timeout: PATIENCE_MS });
+    try {
+      await this.answer(`scrolling to ${selector}`, () => this.view.scrollTo(selector));
+      await this.answer(`pressing ${selector}`, () => this.view.click(selector, { timeout: PATIENCE_MS }), PATIENCE_MS + 5_000);
+    } catch (error) {
+      throw new Error(`could not press ${selector}, at ${await this.standing()}`, { cause: error });
+    }
   }
 
-  /** Press the first element that matches and holds these words. */
+  /**
+   * Press the first element that matches and holds these words.
+   *
+   * It is found by a mark put on it, and a list drawn again (a search that has just been answered)
+   * takes the mark away with the element. So it is looked for anew until the press is made. A
+   * press that runs out of time was never made: nothing is pressed twice.
+   */
   async clickText(selector: string, words: string): Promise<void> {
-    await this.until(
-      `${selector} saying "${words}"`,
-      `(() => {
-        document.querySelectorAll('[data-e2e-here]').forEach((old) => old.removeAttribute('data-e2e-here'));
-        const at = [...document.querySelectorAll(${js(selector)})].find((node) => (node.textContent ?? '').includes(${js(words)}));
-        at?.setAttribute('data-e2e-here', '');
-        return Boolean(at);
-      })()`
-    );
-    await this.click("[data-e2e-here]");
+    const deadline = Date.now() + PATIENCE_MS;
+    for (;;) {
+      await this.until(
+        `${selector} saying "${words}"`,
+        `(() => {
+          document.querySelectorAll('[data-e2e-here]').forEach((old) => old.removeAttribute('data-e2e-here'));
+          const at = [...document.querySelectorAll(${js(selector)})].find((node) => (node.textContent ?? '').includes(${js(words)}));
+          at?.setAttribute('data-e2e-here', '');
+          return Boolean(at && !at.disabled && at.getClientRects().length);
+        })()`
+      );
+      try {
+        await this.answer(`scrolling to "${words}"`, () => this.view.scrollTo("[data-e2e-here]", { timeout: 1_000 }));
+        await this.answer(`pressing "${words}"`, () => this.view.click("[data-e2e-here]", { timeout: 1_000 }));
+        return;
+      } catch (error) {
+        if (this.lostTouch || Date.now() > deadline) {
+          throw new Error(`could not press ${selector} saying "${words}", at ${await this.standing()}`, { cause: error });
+        }
+      }
+    }
   }
 
   /**
@@ -242,8 +326,8 @@ export class Page {
       return;
     }
     await this.evaluate(`(() => { const at = document.querySelector(${js(selector)}); at.focus(); at.select(); return true; })()`);
-    if (value === "") await this.view.press("Backspace");
-    else await this.view.type(String(value));
+    if (value === "") await this.answer(`emptying ${selector}`, () => this.view.press("Backspace"));
+    else await this.answer(`typing in ${selector}`, () => this.view.type(String(value)));
     await this.evaluate(`(document.querySelector(${js(selector)}).blur(), true)`);
   }
 
@@ -254,7 +338,7 @@ export class Page {
     const folder = join(directory, "ui");
     mkdirSync(folder, { recursive: true });
     const file = join(folder, `${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 120)}.png`);
-    await Bun.write(file, await this.view.screenshot());
+    await Bun.write(file, await this.answer("a picture of the page", () => this.view.screenshot(), PICTURE_MS));
     console.log(`  the page as it was: ${file}`);
   }
 }

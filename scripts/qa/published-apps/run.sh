@@ -23,7 +23,7 @@ step() { # step <name> <log> <command...>
   shift 2
   if "$@" >"$log" 2>&1; then echo "PASS $model $name"; else
     echo "FAIL $model $name"
-    grep -aE '^\(fail\)|^(\w*[Ee]rror): |^  ✗|neither proved|did not start|behind the screen:' "$log" | cut -c1-600 | sort -u | head -n 200
+    grep -aE '^\(fail\)|^(\w*[Ee]rror): |^  ✗|neither proved|did not start|behind the screen:|timed out after|dangling process' "$log" | cut -c1-600 | sort -u | head -n 200
     tail -n 60 "$log"
     failed=1
     return 1
